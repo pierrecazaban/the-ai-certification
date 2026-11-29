@@ -669,8 +669,29 @@ export async function toolPass(input: { parrain?: string; espace?: boolean }) {
   return `${body}.${createHmac('sha256', key).update(body).digest('hex')}`;
 }
 
+const cleanName = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+
+/**
+ * Prénom et nom qu'un ambassadeur a donnés dans Smart Mail (29/11, écran « Votre nom » avant de programmer) : ils
+ * remplacent le prénom deviné d'après l'adresse (« Jf1246862 », « M »). Seulement sur un compte ambassadeur, jamais
+ * sur un étudiant ni sur l'admin. Le compte est retrouvé par son adresse ou par son numéro Smart Mail ; l'ambassadeur
+ * « court terme » (connu seulement par Smart Mail) prend aussi le prénom. Rend le nombre de comptes mis à jour.
+ */
+export async function setNameFromSmartMail(uid: number, email: string, firstName: string, lastName: string): Promise<number> {
+  const first = cleanName(firstName), last = cleanName(lastName);
+  if (!first || !last) return 0;
+  const rows = await sql(
+    `update users u set first_name = $3, last_name = $4
+      where u.role = 'ambassador' and (lower(u.email) = lower($2) or ($1 > 0 and u.id in (select user_id from ambassadors where smartmail_id = $1)))
+      returning u.id`,
+    [uid, email, first, last],
+  );
+  if (uid > 0) await sql('update short_ambassadors set first_name = $2 where smartmail_id = $1', [uid, first]);
+  return rows.length;
+}
+
 /** Reads the token Smart Mail signs for an ambassador who programmed their mails; null if not valid. */
-async function readSmartMailToken(t: string): Promise<{ uid: number; email: string; parrain: string } | null> {
+async function readSmartMailToken(t: string): Promise<{ uid: number; email: string; parrain: string; firstName: string; lastName: string } | null> {
   const key = await relancesKey();
   const [body, sig] = String(t || '').split('.');
   if (!key || !body || !sig) return null;
@@ -679,7 +700,11 @@ async function readSmartMailToken(t: string): Promise<{ uid: number; email: stri
   try {
     const d = JSON.parse(Buffer.from(body, 'base64url').toString());
     if (!(Number(d.exp) > Date.now() / 1000) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(d.email))) return null;
-    return { uid: Math.trunc(Number(d.uid)), email: String(d.email).toLowerCase(), parrain: String(d.parrain || '').toUpperCase() };
+    return {
+      uid: Math.trunc(Number(d.uid)), email: String(d.email).toLowerCase(), parrain: String(d.parrain || '').toUpperCase(),
+      // Prénom et nom donnés dans Smart Mail avant de programmer (29/11) ; vides pour les jetons d'avant.
+      firstName: cleanName(d.prenom), lastName: cleanName(d.nom),
+    };
   } catch {
     return null;
   }
@@ -702,9 +727,13 @@ export async function signInFromSmartMail(t: string): Promise<'ambassador' | 'st
   let id = found ? String(found.id) : '';
   if (!found) {
     const local = d.email.split('@')[0].split(/[._-]/)[0];
-    const u = await createAmbassadorAccount(d.email, null, local ? local.charAt(0).toUpperCase() + local.slice(1) : '');
+    const u = await createAmbassadorAccount(d.email, null, d.firstName || (local ? local.charAt(0).toUpperCase() + local.slice(1) : ''));
     if (!u) return false;
     id = u.id;
+  }
+  // Le prénom et le nom donnés dans Smart Mail (29/11) remplacent ceux devinés d'après l'adresse, aussi sur un compte d'avant.
+  if (d.firstName && d.lastName) {
+    await sql(`update users set first_name = $2, last_name = $3 where id = $1 and role = 'ambassador'`, [id, d.firstName, d.lastName]);
   }
   await ensureAmbassador(id, await parentFromToolCode(d.parrain));
   // Revenus visibles (22/11) : l'ambassadeur prend l'école de son adresse si elle est libre, pour toucher ses commissions.
