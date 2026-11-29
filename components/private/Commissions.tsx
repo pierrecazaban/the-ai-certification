@@ -95,8 +95,9 @@ export default async function Commissions({ id, msg }: { id: string; msg: string
         </section>
       )}
 
-      <section className="cx-card">
-        <h2>Ambassadeurs <small>({list.length})</small></h2>
+      {/* Replié par défaut et renommé « Commissions » (29/11, à sa demande) : la liste des ambassadeurs s'ouvre au clic. */}
+      <details className="cx-card cx-fold">
+        <summary><h2>Commissions <small>({list.length} ambassadeur{list.length > 1 ? 's' : ''})</small></h2></summary>
         <p className="help">
           Touchez un nom pour saisir une commission ou voir ses lignes. Un ambassadeur apparaît ici dès qu’il a ouvert son espace sur le site une fois.
         </p>
@@ -129,7 +130,7 @@ export default async function Commissions({ id, msg }: { id: string; msg: string
           })}
           {list.length === 0 && <li className="cm-empty">Aucun ambassadeur pour l’instant.</li>}
         </ul>
-      </section>
+      </details>
     </>
   );
 }
