@@ -2720,6 +2720,8 @@ html.chat-open { overflow: hidden; }
 .rv-btn { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; color: var(--navy); text-decoration: none; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; }
 .rv-btn:hover { border-color: var(--green); color: var(--navy); }
 .rv-tp-btn svg { flex: none; }
+.rv-tp-logo { display: inline-flex; align-items: center; gap: 4px; margin-left: -3px; font-weight: 800; color: #191919; letter-spacing: -.2px; }
+.rv-tp-logo svg { margin-top: -2px; }
 .rv-more-btn::after { content: ""; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
 .rv-more-btn[aria-expanded="true"]::after { transform: translateY(1px) rotate(-135deg); }
 .rv-all { display: grid; gap: 12px; }

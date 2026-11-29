@@ -67,8 +67,13 @@ export default async function Reviews({ stars, status = '' }: { stars: string; s
         key={only}
         open={only > 0}
         extra={
-          <a className="rv-btn rv-tp-btn" href={TRUSTPILOT_PAGE} target="_blank" rel="noopener noreferrer">
-            Voir les avis Trustpilot
+          <a className="rv-btn rv-tp-btn" href={TRUSTPILOT_PAGE} target="_blank" rel="noopener noreferrer" aria-label="Voir les avis Trustpilot (nouvel onglet)">
+            Voir les avis
+            {/* Logo Trustpilot (29/11) : l'étoile officielle (tracé Simple Icons, vert de la marque) et le nom. */}
+            <span className="rv-tp-logo" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="17" height="17"><path fill="#00B67A" d="M17.227 16.67l2.19 6.742-7.413-5.388 5.223-1.354zM24 9.31h-9.165L12.005.589l-2.84 8.723L0 9.3l7.422 5.397-2.84 8.714 7.422-5.388 4.583-3.326L24 9.311z" /></svg>
+              Trustpilot
+            </span>
             <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2 3 9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </a>
         }
