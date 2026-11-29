@@ -37,6 +37,9 @@ const LOGO: Record<string, string> = {
   'f308addc-3aa5-4713-93f9-a628716aba1d': 'mbs', 'b83534ff-eeb8-4a97-b728-8616de8cfe17': 'mcgill',
   'f954d4d8-574a-473d-8169-6630b38427b1': 'ipsa', '34839d62-d3f4-4fe1-8319-4d2d126b570a': 'escp',
   '707f203c-6246-4b77-96ea-fa8876dcad39': 'sdsu', 'ec9d0ebf-c205-4d16-8471-7532a0dd902f': 'ynov',
+  // 29/11 : Southwestern College (SWCCD, États-Unis), EDHEC, ICN.
+  '5b02d9cc-458f-49e4-8fbd-bee5239c291e': 'swc', 'domaine:swccd.edu': 'swc',
+  '94c51031-69d5-43e5-aad0-20ec89e239b0': 'edhec', '57c58a5b-4305-4ab0-a9d0-b17c1ca3332a': 'icn',
 };
 
 /** Le logo de l'école ; sans logo, son initiale sur une vignette grise. */
