@@ -3,11 +3,10 @@ import type { ReactNode } from 'react';
 import { GRADES, MIN_SAMPLE, conversionBySchool, type Grade, type SchoolConversion } from '@/lib/conversion';
 import { feedFreshness } from '@/lib/sendCalendar';
 
-// /admin › Envois & conversion (28/11, sous le calendrier depuis le 29/11) : pour chaque école, les e-mails Smart Mail reçus par ses élèves face à ses ventes, avec une
-// note de A à E (lib/conversion.ts). Mêmes briques que le reste de la console (tuiles, filtres, tableau) ; sur téléphone,
-// une liste à la place du tableau. Dessiné sur le serveur, sans script.
+// /admin › Envois & conversion (28/11) : pour chaque école, les e-mails Smart Mail reçus par ses élèves face à ses ventes
+// (lib/conversion.ts). Un seul bloc (29/11) : deux pastilles, « Ventes » (par défaut) et « Taux de conversion », choisissent
+// à la fois le podium et le tableau (ordre et colonnes). Sur téléphone, une liste à la place du tableau. Sans script.
 type Params = Record<string, string | string[] | undefined>;
-type Sort = 'mails' | 'ventes' | 'taux';
 
 // Espace insécable ordinaire entre les milliers (l'espace fine de fr-FR s'affiche mal dans la police du site).
 export const n = (v: number) => new Intl.NumberFormat('fr-FR', { useGrouping: 'always' } as Intl.NumberFormatOptions).format(Math.round(v)).replace(/\u202f/g, '\u00a0');
@@ -17,10 +16,12 @@ export const pct = (v: number | null) => (v === null ? '—'
   : `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: v < 1 ? 2 : v < 10 ? 1 : 0, minimumFractionDigits: v > 0 && v < 1 ? 2 : 0 }).format(v)} %`);
 const shortDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 const longDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
-// Même page que le calendrier (29/11) : `keep` garde son mois et son jour.
-// Plus de choix de période (29/11, à sa demande) : toujours depuis le début ; deux pastilles choisissent le podium affiché.
+// Même page que le calendrier (29/11) : `keep` garde son mois et son jour. Toujours depuis le début ; « Ventes » par défaut,
+// « Taux de conversion » écrit dans l'adresse (podium=taux) pour que le calendrier le garde.
 type PodiumKind = 'taux' | 'ventes';
-const href = (podium: PodiumKind, tri: Sort, keep = '') => `/admin?tab=envois${podium === 'ventes' ? '&podium=ventes' : ''}${tri === 'mails' ? '' : `&tri=${tri}`}${keep}#conversion`;
+const href = (podium: PodiumKind, keep = '') => `/admin?tab=envois${podium === 'taux' ? '&podium=taux' : ''}${keep}#conversion`;
+/** 1 830 € (chiffre d'affaires, sans centimes). */
+const eur = (cents: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(cents / 100).replace(/\u202f/g, '\u00a0');
 const BEST_SAMPLE = 1000;
 const SHOWN = 5; // écoles visibles avant « Voir les autres écoles »
 
@@ -59,7 +60,7 @@ type PodiumEntry = { s: SchoolConversion; value: string; sub: string };
 /** Podium de 3 écoles (29/11) : la 1re au centre et plus haute, la 2e à gauche, la 3e à droite ; logo, nom, chiffre. */
 function Podium({ title, total, entries }: { title: string; total: string; entries: PodiumEntry[] }) {
   return (
-    <section className="cx-card cv-podium">
+    <div className="cv-podium">
       <h3>{title} <small>· {total}</small></h3>
       {entries.length ? (
         <ol>
@@ -82,7 +83,7 @@ function Podium({ title, total, entries }: { title: string; total: string; entri
           })}
         </ol>
       ) : <p className="help">Pas encore assez de données.</p>}
-    </section>
+    </div>
   );
 }
 
@@ -93,77 +94,76 @@ export function GradeLetter({ grade, size = 'md', indicative = false }: { grade:
   return <span className={`cv-grade g-${grade.toLowerCase()} ${size}${indicative ? ' faint' : ''}`} title={title} role="img" aria-label={title}>{grade}</span>;
 }
 
-/** `afterTop` (29/11) : ce qui s'affiche sous les podiums, avant le tableau (le calendrier des e-mails). */
+/** `afterTop` (29/11) : ce qui s'affiche sous le bloc de la conversion (le calendrier des e-mails). */
 export default async function Conversion({ params, afterTop }: { params: Params; afterTop?: ReactNode }) {
-  const period = 'tout';
-  const podium: PodiumKind = params.podium === 'ventes' ? 'ventes' : 'taux';
-  const tri: Sort = params.tri === 'ventes' || params.tri === 'taux' ? params.tri : 'mails';
-  const [c, fresh] = await Promise.all([conversionBySchool(period), feedFreshness()]);
+  const view: PodiumKind = params.podium === 'taux' ? 'taux' : 'ventes';
+  const sales = view === 'ventes';
+  const [c, fresh] = await Promise.all([conversionBySchool('tout'), feedFreshness()]);
   const keep = ['mois', 'jour'].map((k) => (params[k] ? `&${k}=${encodeURIComponent(String(params[k]))}` : '')).join('');
 
   const contacted = c.schools.filter((s) => s.mails > 0);
   const others = c.schools.filter((s) => s.mails === 0 && s.sales > 0).sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name));
-  // « Sans ambassadeurs » (29/11) : les ventes des écoles qu'aucun ambassadeur n'a écrites, une ligne du tableau comptée
-  // dans le Total (elle remplace la liste repliée « Ventes sans e-mail Smart Mail »).
+  // « Sans ambassadeurs » (29/11) : les ventes des écoles qu'aucun ambassadeur n'a écrites, une ligne comptée dans le Total.
   const noAmbSales = others.reduce((t, s) => t + s.sales, 0);
+  const noAmbCents = others.reduce((t, s) => t + s.cents, 0);
   const noAmbNames = others.slice(0, 6).map((s) => s.name).join(', ') + (others.length > 6 ? ` et ${others.length - 6} autres` : '');
-  const order: Record<Sort, (a: SchoolConversion, b: SchoolConversion) => number> = {
-    mails: (a, b) => b.mails - a.mails || b.sales - a.sales,
-    ventes: (a, b) => b.sales - a.sales || b.mails - a.mails,
-    // Les notes indicatives (trop peu d'e-mails) passent après les autres.
-    taux: (a, b) => Number(a.indicative) - Number(b.indicative) || (b.rate ?? 0) - (a.rate ?? 0) || b.mails - a.mails,
-  };
-  contacted.sort(order[tri]);
+  // Taux : les notes indicatives (trop peu d'e-mails) passent après les autres. Ventes : puis chiffre d'affaires.
+  const byRate = (a: SchoolConversion, b: SchoolConversion) => Number(a.indicative) - Number(b.indicative) || (b.rate ?? 0) - (a.rate ?? 0) || b.mails - a.mails;
+  const bySales = (a: SchoolConversion, b: SchoolConversion) => b.sales - a.sales || b.cents - a.cents || b.mails - a.mails;
+  const rows = [...contacted].sort(sales ? bySales : byRate);
   // Podium du taux : les écoles d'au moins BEST_SAMPLE e-mails d'abord (2 ventes sur 450 e-mails ne disent pas grand-chose),
   // jamais une note indicative ni une école sans vente. Podium des ventes : toutes les écoles qui ont vendu.
-  const ranked = contacted.filter((s) => !s.indicative && s.sales > 0).sort(order.taux);
-  const byRate = [...ranked.filter((s) => s.mails >= BEST_SAMPLE), ...ranked.filter((s) => s.mails < BEST_SAMPLE)].slice(0, 3);
-  const bySales = c.schools.filter((s) => s.sales > 0).sort((a, b) => b.sales - a.sales || (b.rate ?? 0) - (a.rate ?? 0)).slice(0, 3);
+  const ranked = contacted.filter((s) => !s.indicative && s.sales > 0).sort(byRate);
+  const rateTop = [...ranked.filter((s) => s.mails >= BEST_SAMPLE), ...ranked.filter((s) => s.mails < BEST_SAMPLE)].slice(0, 3);
+  const salesTop = c.schools.filter((s) => s.sales > 0).sort(bySales).slice(0, 3);
   const span = c.from === c.to ? longDay(c.from) : `du ${shortDay(c.from)} au ${shortDay(c.to)}`;
-  const sortLink = (id: Sort, text: string) => (
-    <Link href={href(podium, id, keep)} className={`cv-sort${tri === id ? ' on' : ''}`} aria-current={tri === id ? 'true' : undefined}>{text}{tri === id ? ' ↓' : ''}</Link>
+  const cols = sales ? 3 : 4;
+  const more = rows.length > SHOWN;
+  const moreLabel = (
+    <label htmlFor="cv-more" className="cv-more">
+      <span className="cv-more-show">Voir les {plural(rows.length - SHOWN, 'autre école', 'autres écoles')}</span>
+      <span className="cv-more-hide">Réduire</span>
+    </label>
   );
 
   return (
-    // Un seul bloc ancré (#conversion) entre le calendrier et les envois programmés, mêmes écarts que la page.
+    // Un seul bloc ancré (#conversion) : en-tête et pastilles, podium, tableau ; le calendrier (afterTop) dessous.
     <div id="conversion" className="cv-block">
-      <div className="cx-toolbar cv-head">
-        <h2>Conversion par école <small>· {span}</small></h2>
-        <nav className="cx-pills" aria-label="Podium">
-          <Link href={href('taux', tri, keep)} aria-current={podium === 'taux' ? 'page' : undefined}>Taux de conversion</Link>
-          <Link href={href('ventes', tri, keep)} aria-current={podium === 'ventes' ? 'page' : undefined}>Ventes</Link>
-        </nav>
-      </div>
+      <section className="cx-card cv">
+        <div className="cx-toolbar cv-head">
+          <h2>Conversion par école <small>· {span}</small></h2>
+          <nav className="cx-pills" aria-label="Classement">
+            <Link href={href('ventes', keep)} aria-current={sales ? 'page' : undefined}>Ventes</Link>
+            <Link href={href('taux', keep)} aria-current={!sales ? 'page' : undefined}>Taux de conversion</Link>
+          </nav>
+        </div>
 
-      {/* Podium (29/11, à sa demande) à la place des 4 tuiles : les 3 meilleures écoles, avec leur logo ; un seul à la fois,
-          par taux ou par ventes selon la pastille choisie. */}
-      <div className="cv-podiums one">
-        {podium === 'ventes' ? (
-          <Podium title="Ventes" total={`${plural(c.sales, 'vente')} au total`}
-            entries={bySales.map((s) => ({ s, value: n(s.sales), sub: `${s.sales > 1 ? 'ventes' : 'vente'}${s.mails ? ` · ${pct(s.rate)}` : ' · sans e-mail'}` }))} />
+        {sales ? (
+          <Podium title="Ventes" total={`${plural(c.sales, 'vente')} · ${eur(c.cents)}`}
+            entries={salesTop.map((s) => ({ s, value: n(s.sales), sub: `${s.sales > 1 ? 'ventes' : 'vente'} · ${eur(s.cents)}` }))} />
         ) : (
           <Podium title="Taux de conversion" total={c.mails ? `${pct(c.rate)} sur l’ensemble` : 'aucun e-mail pour l’instant'}
-            entries={byRate.map((s) => ({ s, value: pct(s.rate), sub: `${plural(s.sales, 'vente')} · ${n(s.mails)} e-mails` }))} />
+            entries={rateTop.map((s) => ({ s, value: pct(s.rate), sub: `${plural(s.sales, 'vente')} · ${n(s.mails)} e-mails` }))} />
         )}
-      </div>
 
-      <section className="cx-card cv">
-        {contacted.length ? (
+        {rows.length || others.length ? (
           <>
-            {/* Replié (29/11, à sa demande) : les SHOWN premières écoles, les autres au dépliage (case à cocher, sans script). */}
-            {contacted.length > SHOWN && <input type="checkbox" id="cv-more" className="cv-more-toggle" />}
-            {/* Ordinateur : le tableau. */}
+            {/* Replié : les SHOWN premières écoles, les autres au dépliage (case à cocher, sans script). */}
+            {more && <input type="checkbox" id="cv-more" className="cv-more-toggle" />}
+            {/* Ordinateur : le tableau, ses colonnes selon la pastille. */}
             <table className="cx-table cv-table">
               <thead>
                 <tr>
                   <th>École</th>
-                  <th className="num">{sortLink('mails', 'E-mails')}</th>
-                  <th className="num">{sortLink('ventes', 'Ventes')}</th>
-                  <th className="num">{sortLink('taux', 'Taux')}</th>
+                  {sales ? (
+                    <><th className="num">Ventes ↓</th><th className="num">CA</th></>
+                  ) : (
+                    <><th className="num">E-mails</th><th className="num">Ventes</th><th className="num">Taux ↓</th></>
+                  )}
                 </tr>
               </thead>
               <tbody>
-                {contacted.map((s, i) => (
+                {rows.map((s, i) => (
                   <tr key={s.key} className={i >= SHOWN ? 'cv-extra' : undefined}>
                     <td>
                       <div className="cv-school">
@@ -174,22 +174,15 @@ export default async function Conversion({ params, afterTop }: { params: Params;
                         </div>
                       </div>
                     </td>
-                    <td className="num">{n(s.mails)}</td>
-                    <td className="num">{n(s.sales)}</td>
-                    <td className="num"><strong>{pct(s.rate)}</strong></td>
+                    {sales ? (
+                      <><td className="num"><strong>{n(s.sales)}</strong></td><td className="num">{eur(s.cents)}</td></>
+                    ) : (
+                      <><td className="num">{n(s.mails)}</td><td className="num">{n(s.sales)}</td><td className="num"><strong>{pct(s.rate)}</strong></td></>
+                    )}
                   </tr>
                 ))}
-                {/* Le lien de dépliage juste sous les écoles, avant « Sans ambassadeurs » (29/11, à sa demande). */}
-                {contacted.length > SHOWN && (
-                  <tr className="cv-more-row">
-                    <td colSpan={4}>
-                      <label htmlFor="cv-more" className="cv-more">
-                        <span className="cv-more-show">Voir les {plural(contacted.length - SHOWN, 'autre école', 'autres écoles')}</span>
-                        <span className="cv-more-hide">Réduire</span>
-                      </label>
-                    </td>
-                  </tr>
-                )}
+                {/* Le lien de dépliage juste sous les écoles, avant « Sans ambassadeurs ». */}
+                {more && <tr className="cv-more-row"><td colSpan={cols}>{moreLabel}</td></tr>}
                 {others.length > 0 && (
                   <tr className="cv-noamb">
                     <td>
@@ -198,59 +191,54 @@ export default async function Conversion({ params, afterTop }: { params: Params;
                         <div>Sans ambassadeurs<small title={others.map((s) => `${s.name} : ${plural(s.sales, 'vente')}`).join(' · ')}>{noAmbNames}</small></div>
                       </div>
                     </td>
-                    <td className="num">0</td>
-                    <td className="num">{n(noAmbSales)}</td>
-                    <td className="num">—</td>
+                    {sales ? (
+                      <><td className="num"><strong>{n(noAmbSales)}</strong></td><td className="num">{eur(noAmbCents)}</td></>
+                    ) : (
+                      <><td className="num">0</td><td className="num">{n(noAmbSales)}</td><td className="num">—</td></>
+                    )}
                   </tr>
                 )}
               </tbody>
               <tfoot>
                 <tr>
                   <td><div className="cv-school"><span className="cv-logo cv-logo-blank" aria-hidden="true" /><div><strong>Total</strong></div></div></td>
-                  <td className="num"><strong>{n(c.mails)}</strong></td>
-                  <td className="num"><strong>{n(c.sales)}</strong></td>
-                  <td className="num"><strong>{pct(c.rate)}</strong></td>
+                  {sales ? (
+                    <><td className="num"><strong>{n(c.sales)}</strong></td><td className="num"><strong>{eur(c.cents)}</strong></td></>
+                  ) : (
+                    <><td className="num"><strong>{n(c.mails)}</strong></td><td className="num"><strong>{n(c.sales)}</strong></td><td className="num"><strong>{pct(c.rate)}</strong></td></>
+                  )}
                 </tr>
               </tfoot>
             </table>
 
             {/* Téléphone : une ligne par école. */}
-            <div className="cv-sortbar">Trier : {sortLink('mails', 'E-mails')} {sortLink('ventes', 'Ventes')} {sortLink('taux', 'Taux')}</div>
             <ul className="cv-list">
-              {contacted.map((s, i) => (
+              {rows.map((s, i) => (
                 <li key={s.key} className={i >= SHOWN ? 'cv-extra' : undefined}>
                   <SchoolLogo s={s} />
                   <div className="cv-list-main">
                     <div className="cv-list-name">{s.name}{!s.known && <span className="cx-flag"> ⚑</span>}</div>
-                    <small>{plural(s.mails, 'e-mail')} · {plural(s.sales, 'vente')}</small>
+                    <small>{sales ? plural(s.sales, 'vente') : `${plural(s.mails, 'e-mail')} · ${plural(s.sales, 'vente')}`}</small>
                   </div>
-                  <strong>{pct(s.rate)}</strong>
+                  <strong>{sales ? eur(s.cents) : pct(s.rate)}</strong>
                 </li>
               ))}
-              {contacted.length > SHOWN && (
-                <li className="cv-more-row">
-                  <label htmlFor="cv-more" className="cv-more">
-                    <span className="cv-more-show">Voir les {plural(contacted.length - SHOWN, 'autre école', 'autres écoles')}</span>
-                    <span className="cv-more-hide">Réduire</span>
-                  </label>
-                </li>
-              )}
+              {more && <li className="cv-more-row">{moreLabel}</li>}
               {others.length > 0 && (
                 <li className="cv-noamb">
                   <span className="cv-logo cv-logo-none" aria-hidden="true">–</span>
                   <div className="cv-list-main"><div className="cv-list-name">Sans ambassadeurs</div><small>{plural(noAmbSales, 'vente')} · {noAmbNames}</small></div>
-                  <strong>—</strong>
+                  <strong>{sales ? eur(noAmbCents) : '—'}</strong>
                 </li>
               )}
               <li className="cv-list-total">
                 <span className="cv-logo cv-logo-blank" aria-hidden="true" />
-                <div className="cv-list-main"><div className="cv-list-name">Total</div><small>{plural(c.mails, 'e-mail')} · {plural(c.sales, 'vente')}</small></div>
-                <strong>{pct(c.rate)}</strong>
+                <div className="cv-list-main"><div className="cv-list-name">Total</div><small>{sales ? plural(c.sales, 'vente') : `${plural(c.mails, 'e-mail')} · ${plural(c.sales, 'vente')}`}</small></div>
+                <strong>{sales ? eur(c.cents) : pct(c.rate)}</strong>
               </li>
             </ul>
           </>
-        ) : <p className="help">Aucun e-mail Smart Mail sur la période{fresh.length ? '' : ' (les chiffres Smart Mail ne sont pas encore arrivés)'}.</p>}
-
+        ) : <p className="help">Aucun e-mail Smart Mail pour l’instant{fresh.length ? '' : ' (les chiffres Smart Mail ne sont pas encore arrivés)'}.</p>}
       </section>
 
       {afterTop}

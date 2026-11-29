@@ -3067,4 +3067,9 @@ a.sc-day.planned:hover { border-color: var(--navy); }
 /* Lien « Voir les N autres écoles » en ligne du tableau (29/11), avant « Sans ambassadeurs ». */
 .cv-table tr.cv-more-row td { padding-top: 12px; padding-bottom: 12px; }
 .cv-list li.cv-more-row { padding: 10px 0; }
+/* Conversion en un seul bloc (29/11) : en-tête et pastilles, podium, tableau dans la même carte. */
+.cx-card.cv > .cv-head { margin: 0 0 6px; }
+.cx-card.cv > .cv-podium { margin: 6px 0 18px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.cx-card.cv > .cv-podium ol { max-width: 640px; margin: 0 auto; }
+.cx-card.cv > .cv-podium h3 { text-align: center; margin-bottom: 18px; }
 

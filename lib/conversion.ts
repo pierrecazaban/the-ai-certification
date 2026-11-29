@@ -1,6 +1,7 @@
 import 'server-only';
 import { sql } from './db';
 import { GUEST_PAYMENT } from './guest';
+import { eurCentsSql } from './revenue';
 import type { FeedAccount } from './sendCalendar';
 
 // Taux de conversion par école (28/11) : les e-mails Smart Mail reçus par les élèves d'une école, face aux ventes de
@@ -49,6 +50,7 @@ export type SchoolConversion = {
   accounts: number;
   mails: number;
   sales: number;
+  cents: number; // chiffre d'affaires de ces ventes, en centimes d'euro (29/11, onglet Ventes)
   rate: number | null; // ventes / e-mails, en %
   perSale: number | null; // e-mails pour une vente
   grade: Grade | null;
@@ -66,6 +68,7 @@ export type Conversion = {
   mails: number;
   sales: number;
   salesContacted: number; // ventes des écoles qui ont reçu des e-mails sur la période
+  cents: number; // chiffre d'affaires de toutes les ventes, en centimes d'euro
   accounts: number;
   rate: number | null;
   perSale: number | null;
@@ -167,11 +170,12 @@ export async function conversionBySchool(period: Period): Promise<Conversion> {
     ? `extract(hour from ${col} at time zone 'Europe/Paris')::int::text`
     : `(${col} at time zone 'Europe/Paris')::date::text`);
   const paidAt = 'coalesce(paid_at, created_at)';
+  const eur = await eurCentsSql(); // montant en euros de chaque vente (autres devises converties), comme le chiffre d'affaires de l'admin
 
   const [sends, sales, feeds, unis] = await Promise.all([
     sql(`select source, account, ${bucket('hour')} as b, sum(sent)::int as n from smartmail_sends
          where hour >= ${parisStart(1)} and hour < ${parisStart(2)} group by 1, 2, 3`, [from, end]),
-    sql(`select university_id::text as u, ${bucket(paidAt)} as b, count(*)::int as n from registrations
+    sql(`select university_id::text as u, ${bucket(paidAt)} as b, count(*)::int as n, coalesce(sum(${eur}), 0)::int as cents from registrations
          where ${PAID} and ${paidAt} >= ${parisStart(1)} and ${paidAt} < ${parisStart(2)} group by 1, 2`, [from, end]),
     sql(`select source, accounts from smartmail_send_feed`),
     sql(`select id::text as id, coalesce(nullif(short_name, ''), name) as name, name as full_name, email_domains
@@ -217,7 +221,7 @@ export async function conversionBySchool(period: Period): Promise<Conversion> {
       const uni = uniBy.get(key);
       s = {
         key, name: uni?.name ?? (domain || 'École inconnue'), fullName: uni?.fullName ?? '', known: !!uni, domains: [], accounts: 0,
-        mails: 0, sales: 0, rate: null, perSale: null, grade: null, indicative: false,
+        mails: 0, sales: 0, cents: 0, rate: null, perSale: null, grade: null, indicative: false,
         series: { mails: Array(buckets.length).fill(0), sales: Array(buckets.length).fill(0) }, accountKeys: new Set(), domainSet: new Set(),
       };
       schools.set(key, s);
@@ -239,6 +243,7 @@ export async function conversionBySchool(period: Period): Promise<Conversion> {
     const s = school(canonicalSchool(String(r.u)));
     const n = Number(r.n);
     s.sales += n;
+    s.cents += Number(r.cents);
     const i = slot.get(String(r.b));
     if (i !== undefined) s.series.sales[i] += n;
   }
@@ -259,7 +264,7 @@ export async function conversionBySchool(period: Period): Promise<Conversion> {
   return {
     period, from: first, to, buckets, hourly,
     schools: list,
-    mails, sales: salesAll, salesContacted,
+    mails, sales: salesAll, salesContacted, cents: list.reduce((t, s) => t + s.cents, 0),
     accounts: list.reduce((t, s) => t + s.accounts, 0),
     // Total (29/11, à sa demande) : toutes les ventes, celles des écoles sans ambassadeur (aucun e-mail Smart Mail) comprises.
     rate: mails ? (salesAll / mails) * 100 : null,
