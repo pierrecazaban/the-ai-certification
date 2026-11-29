@@ -3200,4 +3200,18 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 @keyframes sc-hint-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(23, 39, 76, .28); } 50% { box-shadow: 0 0 0 6px rgba(23, 39, 76, 0); } }
 @media (prefers-reduced-motion: reduce) { .sc-hint-ic { animation: none; } }
 @media (max-width: 640px) { .sc-hint { font-size: 13px; padding: 8px 12px 8px 8px; } .sc-hint-ic { width: 26px; height: 26px; } }
+/* Calendrier sur téléphone (29/11, « pas responsive ») : nombres courts (4,1k), plus de flèche dans les cases (le bandeau
+   dit « Touchez »), rien ne déborde d'une case. */
+@media (max-width: 760px) {
+  .sc-grid { gap: 3px; }
+  .sc-day { min-width: 0; min-height: 54px; padding: 5px 4px; overflow: hidden; }
+  .sc-day.sel { padding: 4px 3px; }
+  a.sc-day::after { content: none; }
+  a.sc-day:hover { transform: none; }
+  .sc-total { font-size: 13px; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+  .sc-date { font-size: 11px; }
+  .sc-day.today .sc-date { padding: 0 6px; font-size: 11px; line-height: 1.5; }
+  .sc-dow { text-align: center; }
+}
+@media (max-width: 360px) { .sc-total { font-size: 12px; } .sc-day { padding: 4px 3px; } .sc-approx { display: none; } }
 

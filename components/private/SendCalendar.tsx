@@ -15,7 +15,8 @@ const server = (s: string) => SERVER[s] ?? s.replace(/^smartmail-/, '');
 
 // Espace insécable ordinaire entre les milliers (l'espace fine de fr-FR disparaît dans certains textes, 28/11).
 const n = (v: number) => new Intl.NumberFormat('fr-FR').format(v).replace(/\u202f/g, '\u00a0');
-const compact = (v: number) => (v < 10_000 ? n(v) : new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 1 }).format(v));
+// Version courte des cases sur téléphone (29/11) : 365 ; 4,1k ; 9,5k ; 12k (une case fait ~45 px de large).
+const compact = (v: number) => (v < 1000 ? n(v) : `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: v < 10_000 ? 1 : 0 }).format(v / 1000)}k`);
 const plural = (v: number, one: string, many = `${one}s`) => `${n(v)} ${v > 1 ? many : one}`;
 const parisDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 const longDay = (day: string, opts: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) =>
@@ -105,7 +106,7 @@ export default async function SendCalendar({ params, between, around }: { params
               <span className="sc-date">{Number(d.day.slice(8))}</span>
               {future && p > 0 && (
                 <>
-                  <strong className="sc-total"><span className="sc-full">≈ {n(p)}</span><span className="sc-short">≈{compact(p)}</span></strong>
+                  <strong className="sc-total"><span className="sc-full">≈ {n(p)}</span><span className="sc-short"><span className="sc-approx">≈</span>{compact(p)}</span></strong>
                   <small className="sc-line">prévus</small>
                 </>
               )}
