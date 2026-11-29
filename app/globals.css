@@ -3337,8 +3337,7 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 .gift-head { display: flex; align-items: center; gap: 14px; }
 .gift-head > div { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .gift-amount { font-size: 30px; font-weight: 800; letter-spacing: -.5px; color: var(--navy); }
-.gift-icon { flex: none; width: 44px; height: 44px; border-radius: 12px; background: #EAEFF8; position: relative; }
-.gift-icon::before, .gift-icon::after { content: ''; position: absolute; border-radius: 3px; }
+.gift-icon { flex: none; width: 56px; height: auto; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(140, 20, 20, .18)); }
 .gift-icon::before { left: 11px; right: 11px; top: 19px; bottom: 10px; background: linear-gradient(90deg, var(--green-dark) calc(50% - 2px), #fff calc(50% - 2px) calc(50% + 2px), var(--green-dark) calc(50% + 2px)); }
 .gift-icon::after { left: 9px; right: 9px; top: 13px; height: 6px; border-radius: 2px; background: linear-gradient(90deg, var(--green) calc(50% - 2px), #fff calc(50% - 2px) calc(50% + 2px), var(--green) calc(50% + 2px)); }
 .gift-lock { background: #F1F3F7; color: #5B6478; }
@@ -3420,3 +3419,9 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 /* Liste d'un compte qui prospecte (29/11) : un bouton Fermer en haut à droite. */
 .pa-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .gift-people li:not(.ok):not(.wait) > small { color: #9A3B32; font-weight: 700; cursor: help; }
+/* Images du cadeau (29/11) : boîte rouge et or (carte, tuile), Kai sous la pluie de billets (fenêtre d'arrivée). */
+.gift-kpi { position: relative; }
+.gift-kpi-img { position: absolute; top: 12px; right: 12px; width: 44px; height: auto; }
+.gift-pop-card { overflow: hidden; padding-top: 0; }
+.gift-pop-hero { display: block; width: calc(100% + 48px); max-width: none; margin: 0 -24px 8px; height: 230px; object-fit: cover; object-position: 50% 30%; background: #16171A; }
+.gift-pop-close { z-index: 1; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, .6); }

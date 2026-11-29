@@ -244,7 +244,7 @@ async function Earnings({ userId, amb, inviteUrl, preview }: { userId: string; a
         <div className="cx-kpi"><span>Paid to you</span><strong>{sum('paid')}</strong></div>
         {/* Toujours là (29/11), aussi une fois le cadeau récupéré. */}
         <a className="cx-kpi gift-kpi" href="#gift">
-          <span>Welcome gift</span><strong>{giftAmount()}</strong>
+          <img className="gift-kpi-img" src="/cadeau/cadeau.webp" alt="" width={44} height={42} /><span>Welcome gift</span><strong>{giftAmount()}</strong>
           <small>{gift.claimedAt ? 'In your balance' : `${Math.min(gift.count, GIFT_NEEDED)} of ${GIFT_NEEDED}`}</small>
         </a>
       </div>

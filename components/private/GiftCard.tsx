@@ -22,7 +22,7 @@ export default function GiftCard({ gift, inviteUrl, code, preview }: { gift: Gif
   return (
     <section id="gift" className="cx-card gift">
       <div className="gift-head">
-        <span className="gift-icon" aria-hidden="true" />
+        <img className="gift-icon" src="/cadeau/cadeau.webp" alt="" width={56} height={54} />
         <div>
           <span className="eyebrow">Welcome gift</span>
           <strong className="gift-amount">{amount}</strong>

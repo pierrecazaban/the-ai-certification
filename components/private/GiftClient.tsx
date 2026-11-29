@@ -47,7 +47,7 @@ export function GiftPopup({ amount, count, needed }: { amount: string; count: nu
     <div className="gift-pop" onClick={() => setOpen(false)}>
       <div className="gift-pop-card" role="dialog" aria-modal="true" aria-labelledby="gift-pop-title" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="gift-pop-close" aria-label="Close" onClick={() => setOpen(false)}>×</button>
-        <span className="gift-icon" aria-hidden="true" />
+        <img className="gift-pop-hero" src="/cadeau/kai-billets.webp" alt="" width={900} height={1005} />
         <span className="eyebrow">Welcome gift</span>
         <strong id="gift-pop-title" className="gift-pop-amount">{amount}</strong>
         <p>Invite <b>{needed} people from other schools</b> to get it.</p>
