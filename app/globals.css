@@ -3302,4 +3302,11 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 .ft-more-toggle:checked ~ .ft-more .ft-more-hide { display: inline; }
 .ft-more-toggle:checked ~ .ft-more::after { content: '▴'; }
 .ft-more-toggle:focus-visible ~ .ft-more { outline: 3px solid var(--gold-mid); outline-offset: 2px; border-radius: 4px; }
+/* Comptes qui prospectent (29/11) : photo ronde (ou initiale) à côté du nom, logo LinkedIn vers le profil. */
+.pa-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pa-avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--line); }
+.pa-initial { display: inline-grid; place-items: center; background: var(--navy); color: #fff; font-weight: 800; font-size: 15px; }
+.pa-name { display: inline-flex; align-items: center; gap: 6px; }
+.pa-li { display: inline-flex; line-height: 0; }
+.pa-li .nw-logo { border-radius: 3px; }
 

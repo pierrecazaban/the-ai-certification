@@ -36,8 +36,22 @@ export async function ProspectingAccounts({ params }: { params: Record<string, s
               return (
                 <tr key={String(a.id)}>
                   <td>
-                    <a href={`?tab=prospection&compte=${encodeURIComponent(String(a.id))}#comptes`}><strong>{a.id === 'pierre' ? 'Pierre' : String(a.name || 'Ambassadeur')}</strong></a>
-                    <small>{a.id === 'pierre' ? 'ton compte' : String(a.email ?? '')}</small>
+                    {/* Photo ronde (Pierre) ou initiale, et le logo LinkedIn qui mène au profil du compte (29/11). */}
+                    <div className="pa-who">
+                      {a.id === 'pierre'
+                        // eslint-disable-next-line @next/next/no-img-element
+                        ? <img className="pa-avatar" src="/equipe/pierre.jpg" alt="" width={36} height={36} loading="lazy" decoding="async" />
+                        : <span className="pa-avatar pa-initial" aria-hidden="true">{(String(a.name || 'A').trim()[0] ?? 'A').toUpperCase()}</span>}
+                      <div>
+                        <span className="pa-name">
+                          <a href={`?tab=prospection&compte=${encodeURIComponent(String(a.id))}#comptes`}><strong>{a.id === 'pierre' ? 'Pierre' : String(a.name || 'Ambassadeur')}</strong></a>
+                          {a.linkedin_url
+                            ? <a className="pa-li" href={String(a.linkedin_url)} target="_blank" rel="noopener noreferrer" title="Profil LinkedIn"><NetworkLogo network="linkedin" size={16} /></a>
+                            : <span className="pa-li"><NetworkLogo network="linkedin" size={16} /></span>}
+                        </span>
+                        <small>{a.id === 'pierre' ? 'ton compte' : String(a.email ?? '')}</small>
+                      </div>
+                    </div>
                   </td>
                   <td><span className={`cx-badge tone-${st.tone}`}>{st.label}</span>{a.reason ? <small>{String(a.reason)}</small> : null}</td>
                   <td className="num">{Number(a.invites_today)} / {Number(a.invites_week)}</td>
