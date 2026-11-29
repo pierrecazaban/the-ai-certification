@@ -2678,6 +2678,14 @@ html.chat-open { overflow: hidden; }
 .cm-list li:first-child { border-top: 0; }
 .cm-list a { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; text-decoration: none; color: inherit; }
 .cm-list a:hover { background: var(--cream); color: inherit; }
+/* « Commissions » repliées (29/11) : les deux premiers ambassadeurs toujours là, les autres au dépliage. */
+.cm-more-toggle { position: absolute; opacity: 0; pointer-events: none; }
+.cm-fold .cm-list li.cm-extra { display: none; }
+.cm-more-toggle:checked ~ .cm-list li.cm-extra { display: block; }
+.cm-more { display: inline-block; margin-top: 10px; font-weight: 700; color: var(--navy); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.cm-more-hide, .cm-more-toggle:checked ~ .cm-more .cm-more-show { display: none; }
+.cm-more-toggle:checked ~ .cm-more .cm-more-hide { display: inline; }
+.cm-more-toggle:focus-visible ~ .cm-more { outline: 2px solid var(--navy); outline-offset: 3px; border-radius: 4px; }
 .cm-empty { padding: 16px 14px; color: var(--muted); }
 .cm-who { min-width: 0; display: grid; gap: 2px; }
 .cm-who strong, .cm-who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

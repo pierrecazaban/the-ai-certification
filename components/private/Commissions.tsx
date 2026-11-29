@@ -52,6 +52,8 @@ function Notice({ msg }: { msg: string }) {
 const sums = (parts: { cents: number; currency: string }[]) =>
   parts.filter((p) => p.cents !== 0).map((p) => money(p.cents, p.currency)).join(' · ') || money(0, 'EUR');
 
+const CM_SHOWN = 2; // ambassadeurs toujours visibles dans « Commissions » repliées (29/11)
+
 export default async function Commissions({ id, msg }: { id: string; msg: string }) {
   if (UUID.test(id)) {
     const detail = await Detail({ id, msg });
@@ -95,18 +97,20 @@ export default async function Commissions({ id, msg }: { id: string; msg: string
         </section>
       )}
 
-      {/* Replié par défaut et renommé « Commissions » (29/11, à sa demande) : la liste des ambassadeurs s'ouvre au clic. */}
-      <details className="cx-card cx-fold">
-        <summary><h2>Commissions <small>({list.length} ambassadeur{list.length > 1 ? 's' : ''})</small></h2></summary>
+      {/* « Commissions » (29/11, à sa demande) : replié, mais les deux premiers ambassadeurs restent toujours visibles ; les
+          autres au dépliage (case à cocher, sans script). */}
+      <section className="cx-card cm-fold">
+        {list.length > CM_SHOWN && <input type="checkbox" id="cm-more" className="cm-more-toggle" />}
+        <h2>Commissions <small>({list.length} ambassadeur{list.length > 1 ? 's' : ''})</small></h2>
         <p className="help">
           Touchez un nom pour saisir une commission ou voir ses lignes. Un ambassadeur apparaît ici dès qu’il a ouvert son espace sur le site une fois.
         </p>
         <ul className="cm-list">
-          {list.map(({ who, lines }) => {
+          {list.map(({ who, lines }, i) => {
             const auto = lines.reduce((s, l) => s + Number(l.auto_lines), 0);
             const negative = lines.some((l) => Number(l.available) < 0);
             return (
-              <li key={who.user_id}>
+              <li key={who.user_id} className={i >= CM_SHOWN ? 'cm-extra' : undefined}>
                 <Link href={href(`&id=${who.user_id}`)}>
                   <span className="cm-who">
                     <strong>{fullName(who)}</strong>
@@ -130,7 +134,13 @@ export default async function Commissions({ id, msg }: { id: string; msg: string
           })}
           {list.length === 0 && <li className="cm-empty">Aucun ambassadeur pour l’instant.</li>}
         </ul>
-      </details>
+        {list.length > CM_SHOWN && (
+          <label htmlFor="cm-more" className="cm-more">
+            <span className="cm-more-show">Voir les {list.length - CM_SHOWN} autres ambassadeur{list.length - CM_SHOWN > 1 ? 's' : ''}</span>
+            <span className="cm-more-hide">Réduire</span>
+          </label>
+        )}
+      </section>
     </>
   );
 }
