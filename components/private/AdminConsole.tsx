@@ -108,7 +108,6 @@ export default async function AdminConsole({ admin, params }: { admin: User; par
             <nav className="cx-jump ev-jump" aria-label="Sur cette page">
               <a href="#conversion">Conversion</a>
               <a href="#calendrier">Calendrier</a>
-              <a href="#prevus">Envois programmés</a>
             </nav>
             <SendCalendar params={params} around={(calendar) => <Conversion params={params} afterTop={calendar} />} />
           </>

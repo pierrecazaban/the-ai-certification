@@ -1,7 +1,7 @@
 import 'server-only';
 import { sql } from './db';
 import { GUEST_PAYMENT } from './guest';
-import { schoolNamesOfDomains } from './conversion';
+import { canonicalSchool, schoolsOfDomains } from './conversion';
 
 // Calendrier des envois (28/11) : les e-mails partis chaque jour, heure de Paris.
 // - Smart Mail : chaque serveur envoie toutes les 10 minutes ses mails reçus par les élèves, compte par compte et heure
@@ -80,22 +80,27 @@ export async function calendarMonth(month: string): Promise<CalendarDay[]> {
   });
 }
 
-/** Le détail d'un jour (AAAA-MM-JJ) : Smart Mail compte par compte avec ses 24 heures, les ventes. */
+/** Le détail d'un jour (AAAA-MM-JJ) : Smart Mail compte par compte avec ses 24 heures, les ventes (au total et par école). */
 export async function calendarDay(day: string) {
   const next = new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-  const [hours, feeds, [sales]] = await Promise.all([
+  const [hours, feeds, [sales], salesRows] = await Promise.all([
     sql(`select source, account, extract(hour from hour at time zone 'Europe/Paris')::int as h, sum(sent)::int as n from smartmail_sends
          where hour >= ${parisStart(1)} and hour < ${parisStart(2)} group by 1, 2, 3`, [day, next]),
     sql(`select source, accounts, received_at from smartmail_send_feed order by source`),
     sql(`select count(*)::int as n from registrations
          where status = 'paid' and payment_id is distinct from '${GUEST_PAYMENT}' and ${NOT_TEST}
            and coalesce(paid_at, created_at) >= ${parisStart(1)} and coalesce(paid_at, created_at) < ${parisStart(2)}`, [day, next]),
+    sql(`select r.university_id::text as u, coalesce(nullif(u.short_name, ''), u.name) as name, count(*)::int as n
+         from registrations r left join universities u on u.id = r.university_id
+         where r.status = 'paid' and r.payment_id is distinct from '${GUEST_PAYMENT}' and ${NOT_TEST.replaceAll('payment_id', 'r.payment_id')}
+           and coalesce(r.paid_at, r.created_at) >= ${parisStart(1)} and coalesce(r.paid_at, r.created_at) < ${parisStart(2)} group by 1, 2`, [day, next]),
   ]);
   const names = new Map<string, FeedAccount>();
   for (const f of feeds) for (const a of (f.accounts as FeedAccount[]) ?? []) names.set(`${f.source}:${a.id}`, a);
   // Même rattachement que l'onglet Conversion (sous-domaines, MBS = « Mbs Education »…).
-  const schoolNames = await schoolNamesOfDomains([...new Set([...names.values()].map((a) => a.domain).filter(Boolean))]);
-  const schoolOf = (domain: string) => schoolNames.get(domain.toLowerCase()) ?? '';
+  const schools = await schoolsOfDomains([...new Set([...names.values()].map((a) => a.domain).filter(Boolean))]);
+  const schoolOf = (domain: string) => schools.get(domain.toLowerCase())?.name ?? '';
+  const schoolIdOf = (domain: string) => schools.get(domain.toLowerCase())?.id ?? '';
   const accounts = new Map<string, { source: string; account: number; hours: number[]; total: number }>();
   for (const r of hours) {
     const key = `${r.source}:${r.account}`;
@@ -107,9 +112,11 @@ export async function calendarDay(day: string) {
   return {
     accounts: [...accounts.entries()].map(([key, a]) => {
       const info = names.get(key);
-      return { ...a, domain: info?.domain ?? '', firstName: info?.first_name ?? '', school: schoolOf(info?.domain ?? ''), active: info?.active ?? true };
+      return { ...a, domain: info?.domain ?? '', firstName: info?.first_name ?? '', school: schoolOf(info?.domain ?? ''), schoolId: schoolIdOf(info?.domain ?? ''), active: info?.active ?? true };
     }).sort((a, b) => b.total - a.total),
     sales: Number(sales?.n ?? 0),
+    // Ventes du jour par école (29/11, carte d'un jour) : même école que la conversion (MBS = « Mbs Education »…).
+    salesBySchool: salesRows.map((r) => ({ id: canonicalSchool(String(r.u ?? '')), name: String(r.name ?? ''), n: Number(r.n) })),
     feeds: feeds.map((f) => ({ source: String(f.source), at: new Date(f.received_at) })),
   };
 }
@@ -133,7 +140,7 @@ export type PlanTask = {
 export type PlanEvent = { at: number; n: number };
 export type PlanState = 'programme' | 'reconnexion' | 'retard' | 'pause' | 'erreur' | 'arrete';
 export type PlannedAccount = PlanTask & {
-  source: string; key: string; domain: string; firstName: string; school: string; active: boolean;
+  source: string; key: string; domain: string; firstName: string; school: string; schoolId: string; active: boolean;
   state: PlanState; events: PlanEvent[]; perDay: number; endsAt: number | null;
 };
 
@@ -232,13 +239,17 @@ export async function sendPlan(): Promise<PlannedAccount[]> {
       const perDay = state === 'programme' ? Math.min(t.maxDay > 0 ? t.maxDay : Number.POSITIVE_INFINITY, t.perSend * packs, left) : 0;
       const done = t.remaining > 0 && events.reduce((s, e) => s + e.n, 0) >= t.remaining;
       rows.push({
-        ...t, source: String(f.source), key: `${f.source}:${t.id}`, domain: info?.domain ?? '', firstName: info?.first_name ?? '', school: '',
+        ...t, source: String(f.source), key: `${f.source}:${t.id}`, domain: info?.domain ?? '', firstName: info?.first_name ?? '', school: '', schoolId: '',
         active: info?.active ?? true, state, events, perDay, endsAt: done && events.length ? events[events.length - 1].at : null,
       });
     }
   }
-  const names = await schoolNamesOfDomains([...new Set(rows.map((r) => r.domain).filter(Boolean))]);
-  for (const r of rows) r.school = names.get(r.domain.toLowerCase()) ?? '';
+  const schools = await schoolsOfDomains([...new Set(rows.map((r) => r.domain).filter(Boolean))]);
+  for (const r of rows) {
+    const x = schools.get(r.domain.toLowerCase());
+    r.school = x?.name ?? '';
+    r.schoolId = x?.id ?? '';
+  }
   return rows.sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || (a.events[0]?.at ?? Infinity) - (b.events[0]?.at ?? Infinity) || b.remaining - a.remaining);
 }
 

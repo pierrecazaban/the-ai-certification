@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { SchoolLogo } from '@/components/private/SchoolLogo';
+import ModalEscape from '@/components/private/ModalEscape';
 import type { ReactNode } from 'react';
 import { calendarDay, calendarMonth, feedFreshness, plannedByDay, sendPlan, type CalendarDay, type PlannedAccount, type PlanState } from '@/lib/sendCalendar';
 
@@ -50,29 +52,6 @@ function SketchBar({ t, max, seed }: { t: number; max: number; seed: number }) {
   );
 }
 
-/** 24 barres, une par heure de Paris. */
-function Hours({ hours, w = 120, h = 26, axis = false }: { hours: number[]; w?: number; h?: number; axis?: boolean }) {
-  const max = Math.max(1, ...hours);
-  const top = axis ? 14 : 0, bottom = axis ? 16 : 0, inner = h - top - bottom;
-  const bw = w / 24;
-  return (
-    <svg className="sc-hours" viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img"
-      aria-label={hours.map((v, i) => (v ? `${i} h : ${v}` : '')).filter(Boolean).join(', ') || 'aucun envoi'}>
-      {axis && <line x1={0} x2={w} y1={top + inner} y2={top + inner} stroke="var(--line)" />}
-      {hours.map((v, i) => {
-        const bh = v ? Math.max(2, (v / max) * inner) : 0;
-        return (
-          <g key={i}>
-            {v > 0 && <rect x={i * bw + bw * 0.14} y={top + inner - bh} width={bw * 0.72} height={bh} rx={Math.min(2, bw * 0.2)} fill="var(--navy)"><title>{`${i} h – ${i + 1} h : ${n(v)}`}</title></rect>}
-            {axis && v > 0 && v === max && <text x={i * bw + bw / 2} y={top + inner - bh - 3} textAnchor="middle" className="sc-axis">{n(v)}</text>}
-            {axis && i % 3 === 0 && <text x={i * bw + bw / 2} y={h - 3} textAnchor="middle" className="sc-axis">{i} h</text>}
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
 /** `between` : ce qui s'affiche entre le calendrier et les envois programmés (la conversion par école, 29/11).
  *  `around` (29/11) : place la carte du calendrier ailleurs (sous les podiums de la conversion) ; remplace `between`. */
 export default async function SendCalendar({ params, between, around }: { params: Params; between?: ReactNode; around?: (calendar: ReactNode) => ReactNode }) {
@@ -80,10 +59,13 @@ export default async function SendCalendar({ params, between, around }: { params
   const askedMonth = String(params.mois ?? '');
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(askedMonth) ? askedMonth : today.slice(0, 7);
   const askedDay = String(params.jour ?? '');
-  const day = /^\d{4}-\d{2}-\d{2}$/.test(askedDay) && askedDay.startsWith(month) && !Number.isNaN(Date.parse(askedDay))
-    ? askedDay : today.startsWith(month) ? today : '';
+  // Jour choisi : seulement quand on clique un jour (29/11) ; les envois du jour sont déjà dans « Prochains envois ».
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(askedDay) && askedDay.startsWith(month) && !Number.isNaN(Date.parse(askedDay)) ? askedDay : '';
   const keep = ['podium'].map((k) => (params[k] ? `&${k}=${encodeURIComponent(String(params[k]))}` : '')).join('');
   const go = (month: string, day?: string) => href(month, day, keep);
+  // Carte d'un jour (29/11) : ouverte par-dessus la page, sans faire défiler ; fermée en revenant au mois.
+  const dayHref = (d: string) => `/admin?tab=envois&mois=${month}&jour=${d}${keep}`;
+  const closeHref = `/admin?tab=envois&mois=${month}${keep}`;
 
   const [days, fresh, plan] = await Promise.all([
     calendarMonth(month), feedFreshness(),
@@ -168,7 +150,7 @@ export default async function SendCalendar({ params, between, around }: { params
           const cls = `sc-day${!future && t > 0 ? ' has-bar' : ''}${d.day === today ? ' today' : ''}${d.day === day ? ' sel' : ''}${future ? (p ? ' planned' : ' future') : ''}`;
           return future && !p
             ? <div key={d.day} className={cls} aria-hidden="true">{body}</div>
-            : <Link key={d.day} className={cls} href={go(month, d.day)} aria-label={label} aria-current={d.day === day ? 'date' : undefined}>{body}</Link>;
+            : <Link key={d.day} className={cls} href={dayHref(d.day)} scroll={false} aria-label={label} aria-current={d.day === day ? 'date' : undefined}>{body}</Link>;
         })}
       </div>
 
@@ -180,76 +162,20 @@ export default async function SendCalendar({ params, between, around }: { params
             : '⚑ Aucun chiffre Smart Mail reçu pour l’instant.'}</strong></p>
         )}
       </div>
+
+      {/* « À débloquer » reste visible sous la grille (il y tient : Ynov, ECE, ICN…). */}
+      <Unblock plan={plan} />
+
+      {/* Le jour choisi : une carte par-dessus la page, fond transparent (29/11). */}
+      {day && <DayModal day={day} today={today} plan={plan} close={closeHref} />}
+
     </section>
   );
 
   return (
     <>
       {around ? around(calendar) : <>{calendar}{between}</>}
-
-      <Planned plan={plan} />
-
-      {day && <DayDetail day={day} today={today} plan={plan} />}
     </>
-  );
-}
-
-async function DayDetail({ day, today, plan }: { day: string; today: string; plan: PlannedAccount[] }) {
-  const coming = dayEvents(plan, day);
-  if (day > today) {
-    const sum = coming.reduce((s, e) => s + e.n, 0);
-    return (
-      <section className="cx-card sc-detail" id="jour">
-        <h2>{longDay(day)} <small>· ≈ {plural(sum, 'e-mail')} prévu{sum > 1 ? 's' : ''}</small></h2>
-        {coming.length ? <ComingTable events={coming} /> : <p className="help">Rien de programmé ce jour-là.</p>}
-      </section>
-    );
-  }
-  const d = await calendarDay(day);
-  const smTotal = d.accounts.reduce((s, a) => s + a.total, 0);
-  const hours = Array.from({ length: 24 }, (_, i) => d.accounts.reduce((s, a) => s + a.hours[i], 0));
-  const first = hours.findIndex((v) => v > 0), last = 23 - [...hours].reverse().findIndex((v) => v > 0);
-
-  return (
-    <section className="cx-card sc-detail" id="jour">
-      <h2>{longDay(day)} <small>· {plural(smTotal, 'e-mail')}</small></h2>
-      <div className="sc-sum">
-        <div><span>Envoyés</span><strong>{n(smTotal)}</strong><small>{d.accounts.length ? `${plural(d.accounts.length, 'compte')}${first >= 0 ? `, de ${first} h à ${last + 1} h` : ''}` : 'aucun envoi'}</small></div>
-        <div><span>Ventes du jour</span><strong>{n(d.sales)}</strong><small>payées, hors invités et tests</small></div>
-      </div>
-
-      {coming.length > 0 && (
-        <>
-          <h3 className="sc-h3">Encore prévus aujourd’hui · ≈ {plural(coming.reduce((s, e) => s + e.n, 0), 'e-mail')}</h3>
-          <ComingTable events={coming} />
-        </>
-      )}
-
-      <h3 className="sc-h3">Heure par heure</h3>
-      {smTotal ? (
-        <>
-          <div className="sc-dayhours"><Hours hours={hours} w={720} h={110} axis /></div>
-          <div className="cx-scroll">
-            <table className="cx-table">
-              <thead><tr><th>École</th><th>Compte</th><th>Serveur</th><th>Heures</th><th className="num">Mails</th></tr></thead>
-              <tbody>
-                {d.accounts.map((a) => (
-                  <tr key={`${a.source}:${a.account}`}>
-                    <td>{a.school || a.domain || '—'}{a.school && a.domain ? <small>{a.domain}</small> : null}</td>
-                    <td>{a.firstName ? a.firstName[0].toUpperCase() + a.firstName.slice(1) : `Compte n° ${a.account}`}<small>{a.firstName ? `n° ${a.account}` : ''}{a.firstName && !a.active ? ' · ' : ''}{a.active ? '' : 'compte fermé'}</small></td>
-                    <td>{server(a.source)}</td>
-                    <td><Hours hours={a.hours} /></td>
-                    <td className="num"><strong>{n(a.total)}</strong></td>
-                  </tr>
-                ))}
-                {d.accounts.length > 1 && <tr><td colSpan={4}><strong>Total</strong></td><td className="num"><strong>{n(smTotal)}</strong></td></tr>}
-              </tbody>
-            </table>
-          </div>
-        </>
-      ) : <p className="help">Aucun e-mail ce jour-là{d.feeds.length ? '' : ' (les chiffres Smart Mail ne sont pas encore arrivés)'}.</p>}
-
-    </section>
   );
 }
 
@@ -291,103 +217,109 @@ function dayEvents(plan: PlannedAccount[], day: string): Coming[] {
   return out.sort((x, y) => x.at - y.at);
 }
 
-function ComingTable({ events }: { events: Coming[] }) {
+/** Comptes bloqués : tout envoi arrêté qui a encore des élèves, et toute erreur, même liste vide (Jaspreet, 29/11 : tri
+ *  échoué). Programmations annulées masquées partout (29/11, à sa demande) : un arrêt voulu, pas un blocage. */
+const stuckOf = (plan: PlannedAccount[]) => plan.filter((a) => !/Programmation annulée/i.test(a.message)
+  && (a.state === 'reconnexion' || a.state === 'retard' || a.state === 'erreur' || a.state === 'pause')
+  && (a.remaining > 0 || a.collecting !== null || a.state === 'erreur'));
+
+/** La carte d'un jour (29/11), par-dessus la page : passé = ce qui est parti, école par école (logo, e-mails, ventes) ;
+ *  à venir = les envois programmés ce jour-là ; aujourd'hui = les deux. Fond flouté cliquable et Échap pour fermer. */
+async function DayModal({ day, today, plan, close }: { day: string; today: string; plan: PlannedAccount[]; close: string }) {
+  const past = day <= today;
+  const coming = dayEvents(plan, day);
+  const d = past ? await calendarDay(day) : null;
+  // Une ligne par école : e-mails de ses comptes, ventes du jour (aussi pour une école sans e-mail ce jour-là).
+  const rows = new Map<string, { id: string; name: string; mails: number; sales: number }>();
+  for (const a of d?.accounts ?? []) {
+    const k = a.schoolId || a.school || a.domain || `${a.source}:${a.account}`;
+    const r = rows.get(k) ?? { id: a.schoolId, name: a.school || a.domain || '—', mails: 0, sales: 0 };
+    r.mails += a.total;
+    rows.set(k, r);
+  }
+  for (const v of d?.salesBySchool ?? []) {
+    const r = rows.get(v.id) ?? { id: v.id, name: v.name || '—', mails: 0, sales: 0 };
+    r.sales += v.n;
+    rows.set(v.id, r);
+  }
+  const list = [...rows.values()].sort((a, b) => b.mails - a.mails || b.sales - a.sales);
+  const maxMails = Math.max(1, ...list.map((r) => r.mails));
+  const sent = list.reduce((t, r) => t + r.mails, 0);
+  const planned = coming.reduce((t, e) => t + e.n, 0);
   return (
-    <>
-      <table className="cx-table cv-table">
-        <thead><tr><th>Heure</th><th>École</th><th>Compte</th><th>Serveur</th><th className="num">E-mails</th></tr></thead>
-        <tbody>
-          {events.map((e) => (
-            <tr key={`${e.a.key}:${e.at}`}>
-              <td>{hmFr(e.at)}</td><td>{who(e.a)}</td><td>{accountName(e.a)}</td><td>{server(e.a.source)}</td>
-              <td className="num">≈ {n(e.n)}{e.a.remaining === 0 && e.a.collecting !== null ? <small>liste en cours</small> : null}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <ul className="cv-list">
-        {events.map((e) => (
-          <li key={`${e.a.key}:${e.at}`}>
-            <div className="cv-list-main"><div className="cv-list-name">{who(e.a)}</div><small>{hmFr(e.at)} · {accountName(e.a)} · {server(e.a.source)}</small></div>
-            <strong>≈ {n(e.n)}</strong>
+    <div className="md" role="dialog" aria-modal="true" aria-labelledby="md-title">
+      <Link href={close} scroll={false} className="md-backdrop" aria-label="Fermer" />
+      <ModalEscape close={close} />
+      <div className="md-card">
+        <div className="md-head">
+          <h3 id="md-title">{longDay(day, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
+          <Link href={close} scroll={false} className="md-close" aria-label="Fermer">×</Link>
+        </div>
+        <div className="md-pills">
+          {past && <span className="sc-pill sent"><b>{n(sent)}</b> envoyés</span>}
+          {past && <span className="sc-pill sales"><b>{n(d?.sales ?? 0)}</b> vente{(d?.sales ?? 0) > 1 ? 's' : ''}</span>}
+          {planned > 0 && <span className="sc-pill plan"><b>≈ {n(planned)}</b> {past ? 'encore prévus' : 'prévus'}</span>}
+        </div>
+
+        {past && (list.length ? (
+          <>
+            {coming.length > 0 && <h4>Envoyés</h4>}
+            <ul className="md-list">
+              {list.map((r) => (
+                <li key={r.id || r.name}>
+                  <SchoolLogo s={{ key: r.id, name: r.name }} />
+                  <div className="md-main">
+                    <b>{r.name}</b>
+                    {r.mails > 0 && <i className="md-bar" aria-hidden="true"><i style={{ width: `${Math.max(3, (r.mails / maxMails) * 100)}%` }} /></i>}
+                  </div>
+                  <div className="md-num">
+                    <b>{r.mails ? n(r.mails) : '—'}</b>
+                    {r.sales > 0 && <small className="md-sales">{plural(r.sales, 'vente')}</small>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : !coming.length && <p className="help">Aucun e-mail ce jour-là.</p>)}
+
+        {coming.length > 0 && (
+          <>
+            {past && <h4>{day === today ? 'Ce soir' : 'Prévus'}</h4>}
+            <ul className="md-list">
+              {coming.map((e) => (
+                <li key={`${e.a.key}:${e.at}`}>
+                  <SchoolLogo s={{ key: e.a.schoolId, name: who(e.a) }} />
+                  <div className="md-main"><b>{who(e.a)}</b><small>{accountName(e.a)} · {server(e.a.source)}</small></div>
+                  <div className="md-num"><b>{hmFr(e.at)}</b><small>≈ {n(e.n)} e-mails</small></div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {!past && !coming.length && <p className="help">Rien de programmé ce jour-là.</p>}
+
+      </div>
+    </div>
+  );
+}
+
+/** « À débloquer » (29/11) : les comptes qui n'enverront pas tout seuls, « École : statut », le message de Smart Mail au
+ *  survol. Gardé visible sous le calendrier à sa demande (Ynov, ECE, ICN surtout). */
+function Unblock({ plan }: { plan: PlannedAccount[] }) {
+  const stuck = stuckOf(plan);
+  if (!stuck.length) return null;
+  const waiting = stuck.reduce((t, a) => t + a.remaining, 0);
+  return (
+    <div className="sc-unblock">
+      <h3 className="sc-h3">À débloquer · {plural(stuck.length, 'compte')}, {n(waiting)} élèves en attente</h3>
+      <ul className="sp-stuck">
+        {stuck.map((a) => (
+          <li key={a.key} title={`${accountName(a)} (${server(a.source)}) · ${remainingText(a)} élèves restants · ${a.message}`}>
+            <span className="sp-school">{who(a)}</span> : <span className={`cx-badge tone-${STATE[a.state].tone}`}>{shortStatus(a)}</span>
           </li>
         ))}
       </ul>
-    </>
+    </div>
   );
 }
 
-/** Ce que chaque compte Smart Mail va envoyer, et les envois arrêtés qu'il faut relancer. */
-function Planned({ plan }: { plan: PlannedAccount[] }) {
-  const on = plan.filter((a) => a.state === 'programme');
-  // À débloquer : tout envoi arrêté qui a encore des élèves, et toute erreur, même liste vide (Jaspreet, 29/11 : tri échoué).
-  // Programmations annulées masquées partout (29/11, à sa demande) : un arrêt voulu, pas un blocage (NEOMA de Celina sur
-  // Paris, compte fermé et envoi annulé le 22/11 sans rien envoyer ; gmail.com n° 9, annulé le 14/11).
-  const shown = plan.filter((a) => !/Programmation annulée/i.test(a.message));
-  const stuck = shown.filter((a) => (a.state === 'reconnexion' || a.state === 'retard' || a.state === 'erreur' || a.state === 'pause') && (a.remaining > 0 || a.collecting !== null || a.state === 'erreur'));
-  const stopped = shown.filter((a) => a.state === 'arrete' && a.remaining > 0);
-  const perDay = on.reduce((s, a) => s + (Number.isFinite(a.perDay) ? a.perDay : 0), 0);
-  const waiting = stuck.reduce((s, a) => s + a.remaining, 0);
-  return (
-    <section className="cx-card sc-detail" id="prevus">
-      <h2>Envois programmés <small>· {on.length ? `${plural(on.length, 'compte')}, ≈ ${n(perDay)} e-mails par jour` : 'aucun'}</small></h2>
-      {on.length > 0 ? (
-        <>
-          <table className="cx-table cv-table">
-            <thead><tr><th>École</th><th>Compte</th><th>Prochain envoi</th><th className="num">Par envoi</th><th>Rythme</th><th className="num">Élèves restants</th><th>Fin estimée</th></tr></thead>
-            <tbody>
-              {on.map((a) => (
-                <tr key={a.key}>
-                  <td>{who(a)}{a.school && a.domain ? <small>{a.domain}</small> : null}</td>
-                  <td>{accountName(a)}<small>{server(a.source)}</small></td>
-                  <td className="sp-next"><strong>{a.events[0] ? when(a.events[0].at) : '—'}</strong></td>
-                  <td className="num">{n(a.perSend)}</td>
-                  <td>{every(a.everyMin)}<small>{a.startHour} h – {a.endHour} h{a.maxDay ? ` · ${n(a.maxDay)} max par jour` : ''}</small></td>
-                  <td className="num">{remainingText(a)}</td>
-                  <td>{endText(a)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <ul className="cv-list">
-            {on.map((a) => (
-              <li key={a.key}>
-                <div className="cv-list-main">
-                  <div className="cv-list-name">{who(a)}</div>
-                  <small>{accountName(a)} · {n(a.perSend)} par envoi, {every(a.everyMin).replace('1 envoi par jour', '1 fois par jour')} · {remainingText(a)} restants</small>
-                </div>
-                <strong className="sp-next">{a.events[0] ? when(a.events[0].at) : '—'}</strong>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : <p className="help">Aucun envoi programmé pour l’instant.</p>}
-
-      {stuck.length > 0 && (
-        <>
-          <h3 className="sc-h3">À débloquer · {plural(stuck.length, 'compte')}, {n(waiting)} élèves en attente</h3>
-          {/* Compact (29/11) : « École : statut » ; le message de Smart Mail et le reste au survol. */}
-          <ul className="sp-stuck">
-            {stuck.map((a) => (
-              <li key={a.key} title={`${accountName(a)} (${server(a.source)}) · ${remainingText(a)} élèves restants · ${a.message}`}>
-                <span className="sp-school">{who(a)}</span> : <span className={`cx-badge tone-${STATE[a.state].tone}`}>{shortStatus(a)}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-
-      {stopped.length > 0 && (
-        <details className="cv-details">
-          <summary>Comptes arrêtés avec des élèves restants · {plural(stopped.length, 'compte')}, {n(stopped.reduce((s, a) => s + a.remaining, 0))} élèves</summary>
-          <ul className="cv-plain">{stopped.map((a) => <li key={a.key}><span>{who(a)} · {accountName(a)}{a.active ? '' : ' (compte fermé)'}</span><span>{plural(a.remaining, 'restant')} · {a.message}</span></li>)}</ul>
-        </details>
-      )}
-
-      <p className="help cv-help">
-        Prévisions d’après la programmation de chaque compte dans Smart Mail (prochain envoi, élèves par envoi, attente entre deux envois, plafond par jour, fenêtre horaire), mises à jour toutes les 10 minutes.
-        Un envoi peut partir quelques minutes plus tard, ou pas du tout si l’ambassadeur doit se reconnecter.
-      </p>
-    </section>
-  );
-}

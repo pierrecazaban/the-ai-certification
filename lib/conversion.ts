@@ -145,8 +145,8 @@ async function schoolIdsOfDomains(domains: string[], unis: Record<string, any>[]
   return schoolOfDomain;
 }
 
-/** Pour le calendrier des envois : domaine d'un compte Smart Mail → nom court de son école (mêmes règles qu'ici). */
-export async function schoolNamesOfDomains(domains: string[]): Promise<Map<string, string>> {
+/** Pour le calendrier des envois : domaine d'un compte Smart Mail → son école (id et nom court), mêmes règles qu'ici. */
+export async function schoolsOfDomains(domains: string[]): Promise<Map<string, { id: string; name: string }>> {
   if (!domains.length) return new Map();
   const unis = await sql(`select id::text as id, coalesce(nullif(short_name, ''), name) as name, email_domains
                           from universities where cardinality(email_domains) > 0`);
@@ -158,7 +158,12 @@ export async function schoolNamesOfDomains(domains: string[]): Promise<Map<strin
       names.set(String(u.id), String(u.name));
     }
   }
-  return new Map([...ids].map(([d, id]) => [d, names.get(id) ?? '']));
+  return new Map([...ids].map(([d, id]) => [d, { id, name: names.get(id) ?? '' }]));
+}
+
+/** Domaine d'un compte Smart Mail → nom court de son école. */
+export async function schoolNamesOfDomains(domains: string[]): Promise<Map<string, string>> {
+  return new Map([...(await schoolsOfDomains(domains))].map(([d, x]) => [d, x.name]));
 }
 
 export async function conversionBySchool(period: Period): Promise<Conversion> {

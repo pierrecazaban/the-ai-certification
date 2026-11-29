@@ -3072,4 +3072,33 @@ a.sc-day.planned:hover { border-color: var(--navy); }
 .cx-card.cv > .cv-podium { margin: 6px 0 18px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
 .cx-card.cv > .cv-podium ol { max-width: 640px; margin: 0 auto; }
 .cx-card.cv > .cv-podium h3 { text-align: center; margin-bottom: 18px; }
+/* Carte d'un jour du calendrier (29/11) : par-dessus la page, fond transparent flouté ; logos des écoles ; sur téléphone,
+   elle monte du bas de l'écran. */
+.md { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; }
+.md-backdrop { position: absolute; inset: 0; background: rgba(15, 23, 42, .28); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.md-card { position: relative; width: min(520px, 100%); max-height: min(82vh, 720px); overflow: auto; background: #fff; border-radius: 18px;
+  padding: 18px 22px 16px; box-shadow: 0 30px 80px -24px rgba(15, 23, 42, .5); }
+.md-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.md-head h3 { margin: 0; font-size: 19px; letter-spacing: -.2px; }
+.md-close { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; color: var(--muted); text-decoration: none; font-size: 22px; line-height: 1; }
+.md-close:hover { background: var(--cream); color: var(--navy); }
+.md-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.md-card h4 { margin: 14px 0 2px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
+.md-list { list-style: none; margin: 0; padding: 0; }
+.md-list li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.md-list li:last-child { border-bottom: 0; }
+.md-main { display: grid; gap: 5px; min-width: 0; }
+.md-main b { font-size: 14.5px; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.md-main small { color: var(--muted); font-size: 12.5px; }
+.md-bar { display: block; height: 5px; border-radius: 999px; background: #EEF2F8; overflow: hidden; }
+.md-bar > i { display: block; height: 100%; border-radius: inherit; background: #8FA8D8; }
+.md-num { display: grid; gap: 2px; justify-items: end; text-align: right; }
+.md-num b { font-size: 15px; color: var(--navy); font-variant-numeric: tabular-nums; }
+.md-num small { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.md-num small.md-sales { color: var(--violet); font-weight: 700; }
+.sc-unblock { margin-top: 16px; padding-top: 2px; border-top: 1px solid var(--line); }
+@media (max-width: 640px) {
+  .md { place-items: end center; padding: 0; }
+  .md-card { width: 100%; max-height: 85vh; border-radius: 18px 18px 0 0; padding: 16px 16px 20px; }
+}
 
