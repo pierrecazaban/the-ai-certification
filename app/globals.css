@@ -3004,4 +3004,8 @@ a.sc-day.planned:hover { border-color: var(--navy); }
   .sc-day.sel.has-bar { padding-right: 4px; }
   .sc-day { min-height: 58px; }
 }
+/* Conversion par école (29/11) : logo de l'école à la place de la lettre A à E. */
+.cv-logo { flex: none; width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: #fff; object-fit: cover; }
+.cv-logo-none { display: inline-grid; place-items: center; font-size: 13px; font-weight: 800; color: #8A93A8; background: var(--cream); }
+.cv-logo-blank { visibility: hidden; }
 

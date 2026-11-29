@@ -28,6 +28,25 @@ const gradeRule = (g: Grade) => {
   return `1 vente pour ${n(GRADES[i - 1].perSale + 1)} à ${n(GRADES[i].perSale)} e-mails`;
 };
 
+// Logos des écoles (29/11, fournis par lui) : public/ecoles/<nom>.png (128 px, carrés), par id d'école de la conversion.
+// Ils remplacent la lettre A à E sur chaque ligne ; la note reste dans la tuile du taux global et le barème.
+const LOGO: Record<string, string> = {
+  '798eec0b-ef1d-41dc-98bb-872dbe857c1c': 'bsb', '826a2869-d10b-49e0-a6fa-1a525f42523d': 'neoma',
+  'cc5a68c4-d50c-4fc5-805b-76788601b320': 'skema', '5490c8e0-9271-419e-820c-e67d5d751220': 'ieseg',
+  '7a6a5b54-32c3-4d88-bd1d-160b155e20a9': 'essec', 'd5f25c47-3b8e-491a-b721-3ba5a2a72523': 'ece',
+  'f308addc-3aa5-4713-93f9-a628716aba1d': 'mbs', 'b83534ff-eeb8-4a97-b728-8616de8cfe17': 'mcgill',
+  'f954d4d8-574a-473d-8169-6630b38427b1': 'ipsa', '34839d62-d3f4-4fe1-8319-4d2d126b570a': 'escp',
+  '707f203c-6246-4b77-96ea-fa8876dcad39': 'sdsu', 'ec9d0ebf-c205-4d16-8471-7532a0dd902f': 'ynov',
+};
+
+/** Le logo de l'école ; sans logo, son initiale sur une vignette grise. */
+function SchoolLogo({ s }: { s: SchoolConversion }) {
+  const file = LOGO[s.key];
+  // eslint-disable-next-line @next/next/no-img-element
+  if (file) return <img className="cv-logo" src={`/ecoles/${file}.png`} alt="" width={32} height={32} loading="lazy" decoding="async" />;
+  return <span className="cv-logo cv-logo-none" aria-hidden="true">{(s.name.match(/[A-Za-zÀ-ÿ0-9]/)?.[0] ?? '?').toUpperCase()}</span>;
+}
+
 /** La note, en lettre sur une pastille sobre. Contour pointillé : trop peu d'e-mails pour qu'elle soit fiable. */
 export function GradeLetter({ grade, size = 'md', indicative = false }: { grade: Grade | null; size?: 'md' | 'lg'; indicative?: boolean }) {
   if (!grade) return <span className={`cv-grade cv-none ${size}`} title="Aucun e-mail Smart Mail sur la période">–</span>;
@@ -102,7 +121,7 @@ export default async function Conversion({ params }: { params: Params }) {
                   <tr key={s.key}>
                     <td>
                       <div className="cv-school">
-                        <GradeLetter grade={s.grade} indicative={s.indicative} />
+                        <SchoolLogo s={s} />
                         <div>
                           {s.name}{!s.known && <span className="cx-flag" title="Aucune école du site n’a ce domaine"> ⚑</span>}
                           <small>{[s.domains.join(', '), plural(s.accounts, 'compte')].filter(Boolean).join(' · ')}</small>
@@ -117,7 +136,7 @@ export default async function Conversion({ params }: { params: Params }) {
               </tbody>
               <tfoot>
                 <tr>
-                  <td><div className="cv-school"><GradeLetter grade={c.grade} /><div><strong>Total</strong></div></div></td>
+                  <td><div className="cv-school"><span className="cv-logo cv-logo-blank" aria-hidden="true" /><div><strong>Total</strong></div></div></td>
                   <td className="num"><strong>{n(c.mails)}</strong></td>
                   <td className="num"><strong>{n(c.salesContacted)}</strong></td>
                   <td className="num"><strong>{pct(c.rate)}</strong></td>
@@ -130,7 +149,7 @@ export default async function Conversion({ params }: { params: Params }) {
             <ul className="cv-list">
               {contacted.map((s) => (
                 <li key={s.key}>
-                  <GradeLetter grade={s.grade} indicative={s.indicative} />
+                  <SchoolLogo s={s} />
                   <div className="cv-list-main">
                     <div className="cv-list-name">{s.name}{!s.known && <span className="cx-flag"> ⚑</span>}</div>
                     <small>{plural(s.mails, 'e-mail')} · {plural(s.sales, 'vente')}</small>
@@ -139,7 +158,7 @@ export default async function Conversion({ params }: { params: Params }) {
                 </li>
               ))}
               <li className="cv-list-total">
-                <GradeLetter grade={c.grade} />
+                <span className="cv-logo cv-logo-blank" aria-hidden="true" />
                 <div className="cv-list-main"><div className="cv-list-name">Total</div><small>{plural(c.mails, 'e-mail')} · {plural(c.salesContacted, 'vente')}</small></div>
                 <strong>{pct(c.rate)}</strong>
               </li>
