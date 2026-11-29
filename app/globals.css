@@ -3086,7 +3086,11 @@ a.sc-day.planned:hover { border-color: var(--navy); }
   transform: translateY(105%); transition: transform .24s cubic-bezier(.4, 0, 1, 1); }
 .md.open .md-card { transform: none; transition: transform .34s cubic-bezier(.16, 1, .3, 1); }
 .md-card::before { content: ""; display: block; width: 40px; height: 4px; margin: -6px auto 12px; border-radius: 999px; background: #D5DBE6; }
-html.md-lock { overflow: hidden; }
+/* Page bloquée derrière la carte : seulement à la souris. Sur iPhone (29/11), overflow: hidden sur la page la faisait
+   remonter tout en haut derrière le flou : là, rien ne touche la page ; un glissé sur le fond flouté ne fait rien
+   (touch-action) et la carte défile seule, sans entraîner la page (overscroll-behavior). */
+@media (hover: hover) and (pointer: fine) { html.md-lock { overflow: hidden; } }
+.md-backdrop { touch-action: none; }
 .md-card:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) { .md, .md-backdrop, .md-card, .md.open .md-card { transition: none; } }
 .md-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }

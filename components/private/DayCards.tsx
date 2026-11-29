@@ -7,6 +7,8 @@ import { useEffect } from 'react';
 export default function DayCards({ close }: { close: string }) {
   useEffect(() => {
     const root = document.documentElement;
+    // Écran tactile (iPhone…) : pas de focus sur la carte à l'ouverture, Safari peut faire défiler la page pour la montrer.
+    const touch = window.matchMedia('(hover: none), (pointer: coarse)').matches;
     const opened = () => document.querySelector<HTMLElement>('.md.open');
     const select = (day: string | null) => {
       document.querySelectorAll('.sc-day.sel').forEach((el) => el.classList.remove('sel'));
@@ -20,7 +22,7 @@ export default function DayCards({ close }: { close: string }) {
       root.classList.remove('md-lock');
       history.replaceState(history.state, '', close);
       select(null);
-      document.querySelector<HTMLElement>(`[data-open-day="${m.dataset.dayCard}"]`)?.focus({ preventScroll: true });
+      if (!touch) document.querySelector<HTMLElement>(`[data-open-day="${m.dataset.dayCard}"]`)?.focus({ preventScroll: true });
     };
     const show = (day: string, href: string) => {
       const m = document.getElementById(`md-${day}`);
@@ -32,7 +34,7 @@ export default function DayCards({ close }: { close: string }) {
       root.classList.add('md-lock');
       history.replaceState(history.state, '', href);
       select(day);
-      m.querySelector<HTMLElement>('.md-card')?.focus({ preventScroll: true }); // Tab mène ensuite à la croix
+      if (!touch) m.querySelector<HTMLElement>('.md-card')?.focus({ preventScroll: true }); // Tab mène ensuite à la croix
       return true;
     };
     const onClick = (e: MouseEvent) => {
