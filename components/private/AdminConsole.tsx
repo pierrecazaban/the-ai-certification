@@ -21,7 +21,7 @@ import RevenueChart from '@/components/private/RevenueChart';
 import { payReminderStatus } from '@/lib/payReminder';
 import MailFrame from '@/components/private/MailFrame';
 import SendCalendar from '@/components/private/SendCalendar';
-import Conversion, { GradeLetter, n as nFr, pct } from '@/components/private/Conversion';
+import Conversion, { n as nFr, pct } from '@/components/private/Conversion';
 import { canonicalSchool, conversionBySchool, type Conversion as ConversionData } from '@/lib/conversion';
 
 // Admin console, rendered by app/[locale]/page.tsx for signed-in admins only.
@@ -217,14 +217,14 @@ async function Overview({ name, msg }: { name: string; msg: string }) {
                 <tr key={String(s.uid ?? s.school)}>
                   <td>{String(s.school)}</td><td className="num">{s.n}</td><td className="num">{s.today}</td>
                   <td>{c?.mails
-                    ? <><span className="cv-inline"><GradeLetter grade={c.grade} indicative={c.indicative} /> {pct(c.rate)}</span><small>{nFr(c.mails)} emails</small></>
+                    ? <><span className="cv-inline">{pct(c.rate)}</span><small>{nFr(c.mails)} emails</small></>
                     : <span className="help">no email</span>}</td>
                 </tr>
               );
             })}
             <tr>
               <td><strong>Total</strong></td><td className="num"><strong>{buyers.n}</strong></td><td className="num"><strong>{buyers.today}</strong></td>
-              <td>{conv?.mails ? <><span className="cv-inline"><GradeLetter grade={conv.grade} /> <strong>{pct(conv.rate)}</strong></span><small>{nFr(conv.mails)} emails</small></> : null}</td>
+              <td>{conv?.mails ? <><span className="cv-inline"><strong>{pct(conv.rate)}</strong></span><small>{nFr(conv.mails)} emails</small></> : null}</td>
             </tr>
           </tbody>
         </table>
