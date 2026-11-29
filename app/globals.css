@@ -3419,3 +3419,6 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
   .cv-table .cv-logo-total svg { width: 15px; height: 15px; }
   .cv-table tr.cv-more-row td { padding: 10px 0; }
 }
+
+/* Liste d'un compte qui prospecte (29/11) : un bouton Fermer en haut à droite. */
+.pa-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }

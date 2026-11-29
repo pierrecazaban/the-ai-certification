@@ -23,6 +23,8 @@ const CONTACT_STATUS: Record<string, { label: string; tone: string }> = {
 export async function ProspectingAccounts({ params }: { params: Record<string, string | string[] | undefined> }) {
   const accounts = await accountsOverview();
   const picked = typeof params.compte === 'string' ? accounts.find((a) => a.id === params.compte) : undefined;
+  // Un clic sur le nom ouvre la liste du compte, un second la referme (29/11).
+  const toggleHref = (id: string) => (picked?.id === id ? '?tab=prospection#comptes' : `?tab=prospection&compte=${encodeURIComponent(id)}#comptes`);
   return (
     <section className="cx-card" id="comptes">
       {/* Tous les comptes sont des comptes LinkedIn (29/11) : un grand logo LinkedIn devant le titre, plus de logo par ligne. */}
@@ -43,7 +45,7 @@ export async function ProspectingAccounts({ params }: { params: Record<string, s
                         ? <img className="pa-avatar" src="/equipe/pierre.jpg" alt="" width={36} height={36} loading="lazy" decoding="async" />
                         : <span className="pa-avatar pa-initial" aria-hidden="true">{(String(a.name || 'A').trim()[0] ?? 'A').toUpperCase()}</span>}
                       <div>
-                        <a href={`?tab=prospection&compte=${encodeURIComponent(String(a.id))}#comptes`}><strong>{a.id === 'pierre' ? 'Pierre Cazaban' : String(a.name || 'Ambassadeur')}</strong></a>
+                        <a href={toggleHref(String(a.id))} aria-expanded={picked?.id === a.id}><strong>{a.id === 'pierre' ? 'Pierre Cazaban' : String(a.name || 'Ambassadeur')}</strong></a>
                         <small className="pa-sub">{a.id === 'pierre' ? 'ton compte' : String(a.email ?? '')}</small>
                       </div>
                     </div>
@@ -81,7 +83,7 @@ export async function ProspectingAccounts({ params }: { params: Record<string, s
                 : <span className="pa-avatar pa-initial" aria-hidden="true">{(String(a.name || 'A').trim()[0] ?? 'A').toUpperCase()}</span>}
               <div className="pa-list-main">
                 <div className="pa-list-top">
-                  <a href={`?tab=prospection&compte=${encodeURIComponent(String(a.id))}#comptes`}><strong>{a.id === 'pierre' ? 'Pierre Cazaban' : String(a.name || 'Ambassadeur')}</strong></a>
+                  <a href={toggleHref(String(a.id))} aria-expanded={picked?.id === a.id}><strong>{a.id === 'pierre' ? 'Pierre Cazaban' : String(a.name || 'Ambassadeur')}</strong></a>
                   <span className={`cx-badge tone-${st.tone}`}>{st.label}</span>
                 </div>
                 <small>{Number(a.invites_today)} invit. aujourd’hui · {Number(a.accepted)}/{Number(a.invited)} acceptées · {Number(a.contacts)} contact{Number(a.contacts) > 1 ? 's' : ''} · {when(a.last_pass_at)}</small>
@@ -311,7 +313,10 @@ async function AccountDetail({ id, name }: { id: string; name: string }) {
   ]);
   return (
     <div className="cx-card" style={{ marginTop: 14 }}>
-      <h3 style={{ marginTop: 0 }}>{name} : qui il doit contacter et où en est chacun</h3>
+      <div className="pa-detail-head">
+        <h3 style={{ margin: 0 }}>{name} : qui il doit contacter et où en est chacun</h3>
+        <a className="btn btn-sm btn-ghost" href="?tab=prospection#comptes">Fermer ×</a>
+      </div>
       <p className="help">Écoles en cours : {schools.length ? schools.map((s) => `${s.name} (${s.found} trouvés)`).join(', ') : 'aucune pour l’instant'}.</p>
       <div style={{ overflowX: 'auto' }}>
         <table className="cx-table">
