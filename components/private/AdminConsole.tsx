@@ -22,8 +22,7 @@ import RevenueChart from '@/components/private/RevenueChart';
 import { payReminderStatus } from '@/lib/payReminder';
 import MailFrame from '@/components/private/MailFrame';
 import SendCalendar from '@/components/private/SendCalendar';
-import Conversion, { n as nFr, pct } from '@/components/private/Conversion';
-import { canonicalSchool, conversionBySchool, type Conversion as ConversionData } from '@/lib/conversion';
+import Conversion from '@/components/private/Conversion';
 
 // Admin console, rendered by app/[locale]/page.tsx for signed-in admins only.
 // It has no route of its own, so for anyone else its address behaves like any unknown address.
@@ -58,7 +57,7 @@ function Badge({ status }: { status: string }) {
 // Older addresses of sections now merged: students on the dashboard, contact requests, ambassadors and reviews in Tickets.
 const MERGED: Record<string, string> = {
   demandes: 'tickets', ambassadeurs: 'tickets', avis: 'tickets', inscriptions: 'etudiants', 'attente-paiement': 'etudiants', progression: 'etudiants', 'liste-attente': 'etudiants',
-  calendrier: 'envois', conversion: 'envois', commissions: 'tickets',
+  calendrier: 'envois', conversion: 'apercu', commissions: 'tickets',
 };
 
 export default async function AdminConsole({ admin, params }: { admin: User; params: Params }) {
@@ -108,21 +107,14 @@ export default async function AdminConsole({ admin, params }: { admin: User; par
         ) : tab === 'prospection' ? (
           <Outreach params={params} />
         ) : tab === 'envois' ? (
-          // Envois & conversion (29/11) : la conversion par école et ses podiums, le calendrier des e-mails juste sous les
-          // podiums (à sa demande), le tableau de conversion, puis les envois programmés et le jour choisi. Chaque bloc garde
-          // les réglages de l'autre (mois, jour, période, tri).
-          <>
-            <nav className="cx-jump ev-jump" aria-label="Sur cette page">
-              <a href="#conversion">Conversion</a>
-              <a href="#calendrier">Calendrier</a>
-            </nav>
-            <SendCalendar params={params} around={(calendar) => <Conversion params={params} afterTop={calendar} />} />
-          </>
+          // Envois (29/11) : le calendrier des e-mails (cartes des jours, « À débloquer ») ; la conversion par école est
+          // passée dans le Dashboard, à la place de « Buyers by school ».
+          <SendCalendar params={params} />
         ) : tab === 'reglages' ? (
           <Settings params={params} />
         ) : (
           <>
-            <Overview name={admin.first_name} msg={String(params.msg ?? '')} />
+            <Overview name={admin.first_name} msg={String(params.msg ?? '')} params={params} />
             <div id="etudiants" className="cx-anchor"><Students q={asked === 'etudiants' ? q : ''} status={asked === 'etudiants' ? statusFilter : ''} lines={asked === 'etudiants' ? String(params.lignes ?? '') : ''} /></div>
           </>
         )}
@@ -150,7 +142,7 @@ async function RevenueTile({ grossCents, n }: { grossCents: number; n: number })
   );
 }
 
-async function Overview({ name, msg }: { name: string; msg: string }) {
+async function Overview({ name, msg, params }: { name: string; msg: string; params: Params }) {
   const invite = await guestCode();
   // One figure in euros (19/11): sales in other currencies are converted (lib/revenue.ts), after Stripe fees.
   const [revenue] = await sql(
@@ -168,31 +160,6 @@ async function Overview({ name, msg }: { name: string; msg: string }) {
       count(*) filter (where payment_id is distinct from '${GUEST_PAYMENT}')::int as total
     from registrations where ${NOT_TEST}`);
   const [certs] = await sql('select count(*)::int as n from certificates');
-  // Buyers: distinct people who paid (guests and test payments left out); "today" in Paris time.
-  const BOUGHT = `r.status = 'paid' and r.payment_id is distinct from '${GUEST_PAYMENT}' and ${NOT_TEST.replaceAll('payment_id', 'r.payment_id')}`;
-  const [buyers] = await sql(`
-    select count(distinct lower(r.email))::int as n,
-      count(distinct lower(r.email)) filter (where (coalesce(r.paid_at, r.created_at) at time zone 'Europe/Paris')::date = (now() at time zone 'Europe/Paris')::date)::int as today
-    from registrations r where ${BOUGHT}`);
-  const bySchoolRows = await sql(`
-    select u.id::text as uid, coalesce(nullif(u.short_name, ''), u.name, 'No school') as school, count(distinct lower(r.email))::int as n,
-      count(distinct lower(r.email)) filter (where (coalesce(r.paid_at, r.created_at) at time zone 'Europe/Paris')::date = (now() at time zone 'Europe/Paris')::date)::int as today
-    from registrations r left join universities u on u.id = r.university_id
-    where ${BOUGHT} group by 1, 2 order by 3 desc, 2`);
-  // Conversion e-mails Smart Mail → ventes de chaque école, depuis le début (28/11, détail dans l'onglet Conversion).
-  // Jamais bloquante : sans elle, le tableau reste tel quel.
-  const conv: ConversionData | null = await conversionBySchool('tout').catch((e) => { console.error('[admin] conversion', e); return null; });
-  const convOf = new Map((conv?.schools ?? []).map((s) => [s.key, s]));
-  // Une école présente deux fois en base (MBS et « Mbs Education ») sur une seule ligne, comme dans l'onglet Conversion.
-  const bySchool: Record<string, any>[] = [];
-  for (const r of bySchoolRows) {
-    const uid = r.uid ? canonicalSchool(String(r.uid)) : null;
-    const same = uid ? bySchool.find((x) => x.uid === uid) : undefined;
-    if (!same) { bySchool.push({ ...r, uid, school: uid && uid !== r.uid ? (convOf.get(uid)?.name ?? r.school) : r.school }); continue; }
-    same.n += Number(r.n); same.today += Number(r.today);
-    if (uid === r.uid) same.school = r.school;
-  }
-  bySchool.sort((a, b) => b.n - a.n || String(a.school).localeCompare(String(b.school)));
   const conversion = counts.total ? Math.round((counts.paid / counts.total) * 100) : 0;
 
 
@@ -212,30 +179,8 @@ async function Overview({ name, msg }: { name: string; msg: string }) {
         <RevenueChart />
       </Suspense>
 
-      <section className="cx-card" id="buyers">
-        <h2>Buyers by school</h2>
-        <p className="help">People who paid (one line per person, free guests and tests left out). Conversion: sales ÷ Smart Mail emails received by the school’s students, since the start · <Link href="/admin?tab=envois#conversion">details</Link></p>
-        <table className="cx-table">
-          <thead><tr><th>School</th><th className="num">Buyers</th><th className="num">Today</th><th>Conversion</th></tr></thead>
-          <tbody>
-            {bySchool.map((s) => {
-              const c = convOf.get(String(s.uid ?? ''));
-              return (
-                <tr key={String(s.uid ?? s.school)}>
-                  <td>{String(s.school)}</td><td className="num">{s.n}</td><td className="num">{s.today}</td>
-                  <td>{c?.mails
-                    ? <><span className="cv-inline">{pct(c.rate)}</span><small>{nFr(c.mails)} emails</small></>
-                    : <span className="help">no email</span>}</td>
-                </tr>
-              );
-            })}
-            <tr>
-              <td><strong>Total</strong></td><td className="num"><strong>{buyers.n}</strong></td><td className="num"><strong>{buyers.today}</strong></td>
-              <td>{conv?.mails ? <><span className="cv-inline"><strong>{pct(conv.rate)}</strong></span><small>{nFr(conv.mails)} emails</small></> : null}</td>
-            </tr>
-          </tbody>
-        </table>
-      </section>
+      {/* Conversion par école (29/11) : à la place de « Buyers by school », podium et tableau par ventes ou par taux. */}
+      <Conversion params={params} />
 
       <section className="cx-card" id="invite">
         <h2>Invite link · free access</h2>

@@ -17,10 +17,10 @@ export const pct = (v: number | null) => (v === null ? '—'
   : `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: v < 1 ? 2 : v < 10 ? 1 : 0, minimumFractionDigits: v > 0 && v < 1 ? 2 : 0 }).format(v)} %`);
 const shortDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 const longDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
-// Même page que le calendrier (29/11) : `keep` garde son mois et son jour. Toujours depuis le début ; « Ventes » par défaut,
-// « Taux de conversion » écrit dans l'adresse (podium=taux) pour que le calendrier le garde.
+// Dans le Dashboard (29/11) : toujours depuis le début ; « Ventes » par défaut, « Taux de conversion » écrit dans
+// l'adresse (podium=taux).
 type PodiumKind = 'taux' | 'ventes';
-const href = (podium: PodiumKind, keep = '') => `/admin?tab=envois${podium === 'taux' ? '&podium=taux' : ''}${keep}#conversion`;
+const href = (podium: PodiumKind) => `/admin${podium === 'taux' ? '?podium=taux' : ''}#conversion`;
 /** 1 830 € (chiffre d'affaires, sans centimes). */
 const eur = (cents: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(cents / 100).replace(/\u202f/g, '\u00a0');
 const BEST_SAMPLE = 1000;
@@ -77,7 +77,6 @@ export default async function Conversion({ params, afterTop }: { params: Params;
   const view: PodiumKind = params.podium === 'taux' ? 'taux' : 'ventes';
   const sales = view === 'ventes';
   const [c, fresh] = await Promise.all([conversionBySchool('tout'), feedFreshness()]);
-  const keep = ['mois', 'jour'].map((k) => (params[k] ? `&${k}=${encodeURIComponent(String(params[k]))}` : '')).join('');
 
   const contacted = c.schools.filter((s) => s.mails > 0);
   const others = c.schools.filter((s) => s.mails === 0 && s.sales > 0).sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name));
@@ -121,8 +120,8 @@ export default async function Conversion({ params, afterTop }: { params: Params;
         <div className="cx-toolbar cv-head">
           <h2>Conversion par école <small>· {span}</small></h2>
           <nav className="cx-pills" aria-label="Classement">
-            <Link href={href('ventes', keep)} aria-current={sales ? 'page' : undefined}>Ventes</Link>
-            <Link href={href('taux', keep)} aria-current={!sales ? 'page' : undefined}>Taux de conversion</Link>
+            <Link href={href('ventes')} aria-current={sales ? 'page' : undefined}>Ventes</Link>
+            <Link href={href('taux')} aria-current={!sales ? 'page' : undefined}>Taux de conversion</Link>
           </nav>
         </div>
 

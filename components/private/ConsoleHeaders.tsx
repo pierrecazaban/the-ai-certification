@@ -16,7 +16,7 @@ import type { Locale } from '@/lib/locales';
 export const ADMIN_TABS = [
   { id: 'apercu', label: 'Dashboard' },
   // Calendrier et Conversion réunis (29/11) : une seule section, les anciennes adresses y mènent (MERGED d'AdminConsole).
-  { id: 'envois', label: 'Envois & conversion' },
+  { id: 'envois', label: 'Envois' },
   // Avis, Tickets et Commissions réunis (29/11) : « Retours & Commissions » ; ?tab=avis et ?tab=commissions y mènent aussi.
   { id: 'tickets', label: 'Retours & Commissions' },
   { id: 'prospection', label: 'Prospection' },

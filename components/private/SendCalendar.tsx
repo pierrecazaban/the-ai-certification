@@ -61,7 +61,7 @@ export default async function SendCalendar({ params, between, around }: { params
   const askedDay = String(params.jour ?? '');
   // Jour choisi : seulement quand on clique un jour (29/11) ; les envois du jour sont déjà dans « Prochains envois ».
   const day = /^\d{4}-\d{2}-\d{2}$/.test(askedDay) && askedDay.startsWith(month) && !Number.isNaN(Date.parse(askedDay)) ? askedDay : '';
-  const keep = ['podium'].map((k) => (params[k] ? `&${k}=${encodeURIComponent(String(params[k]))}` : '')).join('');
+  const keep = ''; // (la conversion n'est plus sur cette page depuis le 29/11 : rien d'autre à garder dans les liens)
   const go = (month: string, day?: string) => href(month, day, keep);
   // Carte d'un jour (29/11) : ouverte par-dessus la page, sans faire défiler ; fermée en revenant au mois.
   const dayHref = (d: string) => `/admin?tab=envois&mois=${month}&jour=${d}${keep}`;
