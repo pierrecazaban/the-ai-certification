@@ -92,7 +92,7 @@ export default async function TeamConsole({ user, params }: { user: User; params
           {user.role === 'admin' && (
             <p className="help" lang="fr">
               Ce bloc est celui que chaque ambassadeur voit en haut de son espace. Les montants se saisissent dans{' '}
-              <a href={`/${PRIVATE_SLUGS.admin}?tab=tickets#commissions`}>Admin › Retours & Commissions</a>.
+              <a href={`/${PRIVATE_SLUGS.admin}?tab=tickets#commissions`}>Admin › Communication</a>.
             </p>
           )}
           <Earnings userId={user.id} amb={amb} />
