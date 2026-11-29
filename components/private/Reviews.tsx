@@ -2,6 +2,10 @@ import { sql } from '@/lib/db';
 import { programBySlug } from '@/lib/catalog';
 import { PRIVATE_SLUGS } from '@/lib/private';
 import ReviewsToggle from '@/components/private/ReviewsToggle';
+import { SITE_DOMAIN } from '@/lib/site';
+
+// Page publique des avis Trustpilot du site (29/11). Les élèves, eux, sont envoyés sur /evaluate/ pour en écrire un.
+const TRUSTPILOT_PAGE = `https://www.trustpilot.com/review/${SITE_DOMAIN}`;
 
 // Bloc « Avis » de l'admin (23/11) : la note sur 5 et le commentaire que chaque élève laisse après son certificat
 // (certificates.rating, rating_comment, rated_at), du plus récent au plus ancien, avec la moyenne et la répartition.
@@ -62,6 +66,12 @@ export default async function Reviews({ stars, status = '' }: { stars: string; s
       <ReviewsToggle
         key={only}
         open={only > 0}
+        extra={
+          <a className="rv-btn rv-tp-btn" href={TRUSTPILOT_PAGE} target="_blank" rel="noopener noreferrer">
+            Voir les avis Trustpilot
+            <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M4.5 2H10v5.5M10 2 3 9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </a>
+        }
         avg={
           <div className="rv-avg">
             <strong>{total ? avg.toFixed(1).replace('.', ',') : '—'}</strong>

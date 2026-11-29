@@ -2709,10 +2709,12 @@ html.chat-open { overflow: hidden; }
 .rv-none { color: var(--muted); font-style: italic; }
 /* Avis & tickets (29/11) : « Voir les avis » juste sous les barres 5 4 3 2 1 (ReviewsToggle), la liste repliée dessous. */
 .rv-side { display: grid; gap: 12px; max-width: 420px; }
-.rv-more-btn { justify-self: start; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; color: var(--navy); padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; }
+.rv-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.rv-btn { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; color: var(--navy); text-decoration: none; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; }
+.rv-btn:hover { border-color: var(--green); color: var(--navy); }
+.rv-tp-btn svg { flex: none; }
 .rv-more-btn::after { content: ""; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
 .rv-more-btn[aria-expanded="true"]::after { transform: translateY(1px) rotate(-135deg); }
-.rv-more-btn:hover { border-color: var(--green); }
 .rv-all { display: grid; gap: 12px; }
 .rv-all[hidden] { display: none; }
 @media (max-width: 640px) { .rv-summary { grid-template-columns: 1fr; gap: 14px; } }
