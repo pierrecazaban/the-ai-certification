@@ -2953,10 +2953,18 @@ a.sc-day.planned:hover { border-color: var(--navy); }
   .sc-plan { display: none; }
   .cv-list .cx-badge { margin-left: 4px; vertical-align: 1px; }
 }
-/* Calendrier replié (28/11) : titre + résumé du mois, le reste se déplie. */
-.sc-fold-head { display: grid; gap: 2px; min-width: 0; }
-.sc-fold-head small { color: var(--muted); font-size: 14px; font-weight: 600; }
-.sc.cx-fold[open] > summary { margin-bottom: 8px; }
-.sc-fold-bar { justify-content: flex-end; }
-@media (max-width: 640px) { .sc-fold-head small { font-size: 13px; } }
+/* Calendrier (29/11) : chiffres du mois repliés sous une ligne de résumé ; « À débloquer » en liste « École : statut ». */
+.sc-sumfold { margin: 2px 0 14px; }
+.sc-sumfold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 9px 14px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--cream); font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sc-sumfold > summary::-webkit-details-marker { display: none; }
+.sc-sumfold > summary b { color: var(--navy); }
+.sc-sumfold > summary::after { content: '+'; margin-left: auto; font-size: 18px; font-weight: 800; color: #142A57; line-height: 1; }
+.sc-sumfold[open] > summary::after { content: '−'; }
+.sc-sumfold[open] > summary { margin-bottom: 12px; }
+.sc-sumfold .sc-sum { margin-bottom: 4px; }
+.sp-stuck { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 18px; font-size: 14px; }
+.sp-stuck li { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--line); cursor: default; min-width: 0; }
+.sp-school { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) { .sc-sumfold > summary { font-size: 13px; padding: 8px 12px; } .sp-stuck { grid-template-columns: 1fr; gap: 0; font-size: 13px; } }
 

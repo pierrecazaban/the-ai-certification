@@ -78,15 +78,9 @@ export default async function SendCalendar({ params }: { params: Params }) {
 
   return (
     <>
-      {/* Replié par défaut (28/11) : le titre et le résumé du mois. Ouvert dès qu'on navigue (mois ou jour dans l'adresse). */}
-      <details className="cx-card sc cx-fold" open={Boolean(params.mois || params.jour)}>
-        <summary>
-          <div className="sc-fold-head">
-            <h2>E-mails Dear Students <small>· {monthLabel(month)}</small></h2>
-            <small>{n(sum(total))} envoyés{plannedMonth ? ` · ≈ ${n(plannedMonth)} prévus d’ici la fin du mois` : ''}</small>
-          </div>
-        </summary>
-        <div className="cx-toolbar sc-fold-bar">
+      <section className="cx-card sc">
+        <div className="cx-toolbar">
+          <h2>E-mails Dear Students <small>· {monthLabel(month)}</small></h2>
           <nav className="sc-nav" aria-label="Mois">
             <Link className="btn btn-sm btn-ghost" href={href(shiftMonth(month, -1))} aria-label="Mois précédent">‹ {monthLabel(shiftMonth(month, -1)).split(' ')[0]}</Link>
             {!today.startsWith(month) && <Link className="btn btn-sm btn-ghost" href={href(today.slice(0, 7), today)}>Aujourd’hui</Link>}
@@ -96,14 +90,20 @@ export default async function SendCalendar({ params }: { params: Params }) {
           </nav>
         </div>
 
-        <div className="sc-sum">
-          <div><span>Envoyés ce mois</span><strong>{n(sum(total))}</strong><small>e-mails Dear Students reçus par les élèves</small></div>
-          <div><span>Ventes du mois</span><strong>{n(sum((d) => d.sales))}</strong><small>payées, hors invités et tests</small></div>
-          <div><span>Meilleur jour</span><strong>{best ? n(total(best)) : '—'}</strong><small>{best ? longDay(best.day, { weekday: 'long', day: 'numeric', month: 'long' }) : 'aucun envoi ce mois-ci'}</small></div>
-          {month >= today.slice(0, 7) && (
-            <div><span>Prévus</span><strong>{plannedMonth ? `≈ ${n(plannedMonth)}` : '0'}</strong><small><a href="#prevus">d’ici le {longDay(days[days.length - 1].day, { day: 'numeric', month: 'long' })}, programmés</a></small></div>
-          )}
-        </div>
+        {/* Les chiffres du mois, repliés (29/11) : une ligne de résumé, les tuiles au dépliage. */}
+        <details className="sc-sumfold">
+          <summary>
+            <span><b>Chiffres du mois</b> · {n(sum(total))} envoyés · {plural(sum((d) => d.sales), 'vente')}{month >= today.slice(0, 7) && plannedMonth ? ` · ≈ ${n(plannedMonth)} prévus` : ''}</span>
+          </summary>
+          <div className="sc-sum">
+            <div><span>Envoyés ce mois</span><strong>{n(sum(total))}</strong><small>e-mails Dear Students reçus par les élèves</small></div>
+            <div><span>Ventes du mois</span><strong>{n(sum((d) => d.sales))}</strong><small>payées, hors invités et tests</small></div>
+            <div><span>Meilleur jour</span><strong>{best ? n(total(best)) : '—'}</strong><small>{best ? longDay(best.day, { weekday: 'long', day: 'numeric', month: 'long' }) : 'aucun envoi ce mois-ci'}</small></div>
+            {month >= today.slice(0, 7) && (
+              <div><span>Prévus</span><strong>{plannedMonth ? `≈ ${n(plannedMonth)}` : '0'}</strong><small><a href="#prevus">d’ici le {longDay(days[days.length - 1].day, { day: 'numeric', month: 'long' })}, programmés</a></small></div>
+            )}
+          </div>
+        </details>
 
         <div className="sc-grid">
           {WEEK.map((w) => <div key={w} className="sc-dow" aria-hidden="true">{w}</div>)}
@@ -151,7 +151,7 @@ export default async function SendCalendar({ params }: { params: Params }) {
             .{' '}Jours en heure de Paris. Seuls les e-mails Dear Students (« Chers étudiants ») partis des boîtes des ambassadeurs sont comptés, un par élève : ni les rappels de paiement, ni les connexions et mots de passe, ni les tickets (<Link href="/admin?tab=emails">e-mails du site</Link>).{' '}<Link href="/admin?tab=conversion">Taux de conversion par école ›</Link>
           </p>
         </div>
-      </details>
+      </section>
 
       <Planned plan={plan} />
 
@@ -226,6 +226,17 @@ const STATE: Record<PlanState, { label: string; tone: string }> = {
   erreur: { label: 'Erreur', tone: 'bad' }, pause: { label: 'En pause', tone: 'muted' }, arrete: { label: 'Arrêté', tone: 'muted' },
 };
 const who = (a: PlannedAccount) => a.school || a.domain || '—';
+/** Le statut en deux ou trois mots, d'après le message de Smart Mail. */
+function shortStatus(a: PlannedAccount) {
+  const m = a.message;
+  if (/Microsoft a bloqué/i.test(m)) return 'Bloqué par Microsoft';
+  if (/Google demande de se reconnecter|Gmail/i.test(m)) return 'Gmail à reconnecter';
+  if (/reconnex/i.test(m)) return 'Reconnexion';
+  if (/Programmation annulée/i.test(m)) return 'Annulé';
+  if (/Aucun élève à qui envoyer/i.test(m)) return 'Liste vide';
+  if (/erreur/i.test(m)) return 'Erreur';
+  return STATE[a.state].label;
+}
 const accountName = (a: PlannedAccount) => (a.firstName ? a.firstName[0].toUpperCase() + a.firstName.slice(1) : `Compte n° ${a.id}`);
 const dayOfMs = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(ms));
 const hmFr = (ms: number) => new Date(ms).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
@@ -276,7 +287,8 @@ function ComingTable({ events }: { events: Coming[] }) {
 /** Ce que chaque compte Smart Mail va envoyer, et les envois arrêtés qu'il faut relancer. */
 function Planned({ plan }: { plan: PlannedAccount[] }) {
   const on = plan.filter((a) => a.state === 'programme');
-  const stuck = plan.filter((a) => (a.state === 'reconnexion' || a.state === 'retard' || a.state === 'erreur' || a.state === 'pause') && (a.remaining > 0 || a.collecting !== null));
+  // À débloquer : tout envoi arrêté qui a encore des élèves, et toute erreur, même liste vide (Jaspreet, 29/11 : tri échoué).
+  const stuck = plan.filter((a) => (a.state === 'reconnexion' || a.state === 'retard' || a.state === 'erreur' || a.state === 'pause') && (a.remaining > 0 || a.collecting !== null || a.state === 'erreur'));
   const stopped = plan.filter((a) => a.state === 'arrete' && a.remaining > 0);
   const perDay = on.reduce((s, a) => s + (Number.isFinite(a.perDay) ? a.perDay : 0), 0);
   const waiting = stuck.reduce((s, a) => s + a.remaining, 0);
@@ -318,25 +330,11 @@ function Planned({ plan }: { plan: PlannedAccount[] }) {
       {stuck.length > 0 && (
         <>
           <h3 className="sc-h3">À débloquer · {plural(stuck.length, 'compte')}, {n(waiting)} élèves en attente</h3>
-          <table className="cx-table cv-table">
-            <thead><tr><th>École</th><th>Compte</th><th>État</th><th>Message de Smart Mail</th><th className="num">Élèves restants</th></tr></thead>
-            <tbody>
-              {stuck.map((a) => (
-                <tr key={a.key}>
-                  <td>{who(a)}</td>
-                  <td>{accountName(a)}<small>{server(a.source)}</small></td>
-                  <td><span className={`cx-badge tone-${STATE[a.state].tone}`}>{STATE[a.state].label}</span></td>
-                  <td className="sp-msg">{a.message || '—'}{a.updatedAt ? <small>{at(new Date(a.updatedAt))}</small> : null}</td>
-                  <td className="num">{remainingText(a)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <ul className="cv-list">
+          {/* Compact (29/11) : « École : statut » ; le message de Smart Mail et le reste au survol. */}
+          <ul className="sp-stuck">
             {stuck.map((a) => (
-              <li key={a.key}>
-                <div className="cv-list-main"><div className="cv-list-name">{who(a)} <span className={`cx-badge tone-${STATE[a.state].tone}`}>{STATE[a.state].label}</span></div><small>{accountName(a)} · {a.message}</small></div>
-                <strong>{remainingText(a)}</strong>
+              <li key={a.key} title={`${accountName(a)} (${server(a.source)}) · ${remainingText(a)} élèves restants · ${a.message}`}>
+                <span className="sp-school">{who(a)}</span> : <span className={`cx-badge tone-${STATE[a.state].tone}`}>{shortStatus(a)}</span>
               </li>
             ))}
           </ul>
