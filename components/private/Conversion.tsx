@@ -65,8 +65,18 @@ function Podium({ title, total, entries }: { title: string; total: string; entri
 }
 
 /** Planète de la ligne Total (29/11) : dégradés aux identifiants uniques (deux vues, tableau et liste, dans la même page). */
-function Planet({ uid }: { uid: string }) {
-  return <span className="cv-logo cv-logo-total" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 32 32"><defs><radialGradient id={`cvp-g-${uid}`} cx="38%" cy="32%" r="70%"><stop offset="0" stopColor="#6F92E0" /><stop offset=".55" stopColor="#2A4A94" /><stop offset="1" stopColor="#111D3D" /></radialGradient><linearGradient id={`cvp-r-${uid}`} x1="0" x2="1"><stop offset="0" stopColor="#F3D488" /><stop offset=".5" stopColor="#D4A74C" /><stop offset="1" stopColor="#8A6414" /></linearGradient></defs><path d="M4.2 21.2c-2-2.6 3.2-6.9 11.6-9.6 8.4-2.7 15.4-2.8 16 .3" fill="none" stroke={`url(#cvp-r-${uid})`} strokeWidth="2.2" strokeLinecap="round" /><circle cx="16" cy="16" r="9" fill={`url(#cvp-g-${uid})`} /><path d="M9.6 12.5c2.2.6 3.4 2.2 6 2 2.4-.2 3.4-2 6.4-1.4M8.2 18.4c2.6-.4 4 1.2 7 .9 2.8-.3 4.6-1.8 7.8-1.2" fill="none" stroke="rgba(255,255,255,.22)" strokeWidth="1.2" strokeLinecap="round" /><circle cx="12.6" cy="12.2" r="2.2" fill="rgba(255,255,255,.28)" /><path d="M31.8 11.9c.6 3.1-6.4 7.6-15 10.3-8.6 2.7-15.2 3-16.6 1" fill="none" stroke={`url(#cvp-r-${uid})`} strokeWidth="2.2" strokeLinecap="round" /></svg></span>;
+function Planet({ uid: _uid }: { uid: string }) {
+  // Globe au trait (29/11, « plus pro ») : tuile bleu marine unie, méridiens blancs, équateur doré.
+  return (
+    <span className="cv-logo cv-logo-total" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="9" stroke="#fff" strokeWidth="1.6" />
+        <path d="M12 3c2.6 2.5 4 5.6 4 9s-1.4 6.5-4 9c-2.6-2.5-4-5.6-4-9s1.4-6.5 4-9z" stroke="#fff" strokeWidth="1.4" opacity=".85" />
+        <path d="M3.5 9h17M3.5 15h17" stroke="#fff" strokeWidth="1.2" opacity=".55" />
+        <path d="M3 12h18" stroke="#E3BC63" strokeWidth="1.8" />
+      </svg>
+    </span>
+  );
 }
 
 /** La note, en lettre sur une pastille sobre. Contour pointillé : trop peu d'e-mails pour qu'elle soit fiable. */

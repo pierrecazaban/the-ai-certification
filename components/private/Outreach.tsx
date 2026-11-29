@@ -25,8 +25,6 @@ export default async function Outreach({ params }: { params: Record<string, stri
   // droite, « En direct ». Les onglets basculent sans rechargement (boutons radio cachés) ; ContactsView garde l'adresse.
   return (
     <>
-    {/* Comptes qui prospectent tout en haut (29/11, à sa demande). */}
-    <ProspectingAccounts params={params} />
     <div className="ft" id="contacts">
       <ContactsView />
       <input type="radio" name="pr-liste" value="donnes" id="prt-donnes" className="ft-radio" defaultChecked={!certif} autoComplete="off" />
@@ -58,6 +56,8 @@ export default async function Outreach({ params }: { params: Record<string, stri
         ) : <p className="help">Personne pour l’instant : dès qu’un certifié répond oui et laisse son réseau social, il apparaît ici (et tu reçois un mail).</p>}
       </section>
     </div>
+    {/* Comptes qui prospectent juste sous Contacts donnés (29/11, à sa demande). */}
+    <ProspectingAccounts params={params} />
     <div className="ol-layout">
     <div className="ol-main">
       <SchoolBase params={params} />

@@ -3394,8 +3394,7 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 .ov-fold .ov-schools > figcaption { display: none; }
 
 /* Conversion par école (29/11) : une planète pour la ligne Total, à la place du logo d'école. */
-.cv-logo-total { display: inline-grid; place-items: center; background: radial-gradient(circle at 50% 40%, #1F2E57, #0B152C); border-color: #0B152C; overflow: visible; }
-.cv-logo-total svg { filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+.cv-logo-total { display: inline-grid; place-items: center; background: var(--navy); border-color: var(--navy); }
 
 /* Certifiés intéressés (29/11) : pastilles À contacter / Contactés, comme Contacts donnés. */
 .prc-radio { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
@@ -3417,6 +3416,6 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
   .cv-table .cv-school .cv-logo { width: 24px; height: 24px; border-radius: 6px; }
   .cv-table .cv-school small { display: none; }
   .cv-table .cv-school > div { font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; }
-  .cv-table .cv-logo-total svg { width: 20px; height: 20px; }
+  .cv-table .cv-logo-total svg { width: 15px; height: 15px; }
   .cv-table tr.cv-more-row td { padding: 10px 0; }
 }
