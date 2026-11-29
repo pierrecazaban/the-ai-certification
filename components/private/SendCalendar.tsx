@@ -288,8 +288,9 @@ function Unblock({ plan }: { plan: PlannedAccount[] }) {
   if (!stuck.length) return null;
   const waiting = stuck.reduce((t, a) => t + a.remaining, 0);
   return (
-    <div className="sc-unblock">
-      <h3 className="sc-h3">À débloquer · {plural(stuck.length, 'compte')}, {n(waiting)} élèves en attente</h3>
+    // Replié par défaut (29/11, à sa demande) : le titre et le compte, la liste au clic.
+    <details className="sc-unblock">
+      <summary><h3 className="sc-h3">À débloquer · {plural(stuck.length, 'compte')}, {n(waiting)} élèves en attente</h3></summary>
       <ul className="sp-stuck">
         {stuck.map((a) => (
           <li key={a.key} title={`${accountName(a)} (${server(a.source)}) · ${remainingText(a)} élèves restants · ${a.message}`}>
@@ -297,7 +298,7 @@ function Unblock({ plan }: { plan: PlannedAccount[] }) {
           </li>
         ))}
       </ul>
-    </div>
+    </details>
   );
 }
 
