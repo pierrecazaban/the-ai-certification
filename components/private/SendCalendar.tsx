@@ -116,6 +116,12 @@ export default async function SendCalendar({ params, between, around }: { params
         </div>
       </details>
 
+      {/* Les jours s'ouvrent au clic (29/11) : dit en clair, et une flèche sur chaque jour cliquable. */}
+      <p className="sc-hint">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 9l5 12 1.8-5.2L21 14 9 9z" /><path d="M7.2 2.2L8 5.1" /><path d="M5.1 8L2.2 7.2" /><path d="M14 4.1L12 6" /><path d="M6 12l-1.9 2" /></svg>
+        <span><span className="sc-hint-d">Cliquez</span><span className="sc-hint-m">Touchez</span> un jour pour voir son détail : écoles, e-mails, ventes, envois prévus.</span>
+      </p>
+
       <div className="sc-grid">
         {WEEK.map((w) => <div key={w} className="sc-dow" aria-hidden="true">{w}</div>)}
         {Array.from({ length: offset }, (_, i) => <div key={`v${i}`} className="sc-blank" aria-hidden="true" />)}

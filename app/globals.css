@@ -3101,4 +3101,17 @@ a.sc-day.planned:hover { border-color: var(--navy); }
   .md { place-items: end center; padding: 0; }
   .md-card { width: 100%; max-height: 85vh; border-radius: 18px 18px 0 0; padding: 16px 16px 20px; }
 }
+/* Jours cliquables, dit et montré (29/11) : une phrase au-dessus de la grille, une flèche « › » sur chaque jour cliquable,
+   la case qui se soulève au survol. */
+.sc-hint { display: flex; align-items: center; gap: 7px; margin: 0 0 10px; font-size: 13px; color: var(--muted); }
+.sc-hint svg { flex: none; color: var(--navy); }
+.sc-hint-m { display: none; }
+a.sc-day { cursor: pointer; }
+a.sc-day::after { content: '›'; position: absolute; top: 5px; right: 9px; font-size: 18px; font-weight: 700; line-height: 1; color: #B4BFD3; transition: color .15s, transform .15s; }
+a.sc-day:hover { transform: translateY(-2px); box-shadow: 0 8px 18px -10px rgba(23, 39, 76, .35); color: var(--navy); }
+a.sc-day:not(.planned):hover .sc-total { color: var(--navy); }
+a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
+.sc-day { transition: border-color .15s, box-shadow .15s, transform .15s; }
+@media (hover: none) { .sc-hint-d { display: none; } .sc-hint-m { display: inline; } }
+@media (max-width: 760px) { a.sc-day::after { top: 3px; right: 4px; font-size: 13px; } }
 
