@@ -82,7 +82,7 @@ export default async function AdminConsole({ admin, params }: { admin: User; par
             <Emails id={id} q={q} />
           </>
         ) : tab === 'tickets' ? (
-          // Retours & Commissions (29/11) : les avis en haut, les tickets, puis les commissions. Un ticket ouvert ou la fiche
+          // Retours & Commissions (29/11) : les avis en haut, les commissions, puis les tickets. Un ticket ouvert ou la fiche
           // d'un ambassadeur (commissions) s'affiche seul. Chaque bloc garde le filtre de l'autre (étoiles, statut).
           commissionsAsked && id ? (
             <Commissions id={id} msg={msg} />
@@ -92,16 +92,17 @@ export default async function AdminConsole({ admin, params }: { admin: User; par
             <>
               <nav className="cx-jump ev-jump" aria-label="Sur cette page">
                 <a href="#avis">Avis</a>
-                <a href="#tickets">Tickets</a>
                 <a href="#commissions">Commissions</a>
+                <a href="#tickets">Tickets</a>
               </nav>
               <div id="avis" className="cx-anchor"><Reviews stars={String(params.stars ?? '')} status={statusFilter} /></div>
+              {/* Commissions juste sous les avis (29/11, à sa demande), les tickets ensuite. */}
+              <div id="commissions" className="cx-anchor"><Commissions id="" msg={commissionsAsked ? msg : ''} /></div>
               <div id="tickets" className="cx-anchor">
                 {/* Ambassadors asking for one more school: decided here, next to the other requests. */}
                 <SchoolRequests msg={commissionsAsked ? '' : msg} />
                 <Tickets id="" status={statusFilter} stars={String(params.stars ?? '')} />
               </div>
-              <div id="commissions" className="cx-anchor"><Commissions id="" msg={commissionsAsked ? msg : ''} /></div>
             </>
           )
         ) : tab === 'prospection' ? (
