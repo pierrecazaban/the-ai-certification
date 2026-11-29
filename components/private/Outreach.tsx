@@ -4,7 +4,7 @@ import { leadCounts, leads } from '@/lib/ambassadorLeads';
 import { leadLink, leadNetworkLabel } from '@/lib/leadNetworks';
 import OutreachLive from '@/components/private/OutreachLive';
 import OutreachVisual from '@/components/private/OutreachVisual';
-import ProspectionPanel from '@/components/private/ProspectionPanel';
+import ProspectionPanel, { ContactsGiven } from '@/components/private/ProspectionPanel';
 import { logoKey, NetworkLogo } from '@/components/private/NetworkLogo';
 import { linkedinsWithContacts } from '@/lib/prospection';
 
@@ -35,6 +35,9 @@ export default async function Outreach({ params }: { params: Record<string, stri
   const reached = f.invited + f.accepted + f.messaged + f.booked + f.contact;
 
   return (
+    <>
+    {/* Contacts donnés tout en haut (29/11), sur toute la largeur, avant les deux colonnes. */}
+    <ContactsGiven params={params} />
     <div className="ol-layout">
     <div className="ol-main">
       <ProspectionPanel params={params} />
@@ -116,5 +119,6 @@ export default async function Outreach({ params }: { params: Record<string, stri
     </div>
     <OutreachLive />
     </div>
+    </>
   );
 }

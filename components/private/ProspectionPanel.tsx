@@ -19,16 +19,12 @@ const CONTACT_STATUS: Record<string, { label: string; tone: string }> = {
 };
 
 export default async function ProspectionPanel({ params }: { params: Record<string, string | string[] | undefined> }) {
-  const [accounts, contacts, base, config] = await Promise.all([accountsOverview(), contactList(undefined, 300), schoolBaseSummary(), getConfig()]);
+  const [accounts, base, config] = await Promise.all([accountsOverview(), schoolBaseSummary(), getConfig()]);
   const picked = typeof params.compte === 'string' ? accounts.find((a) => a.id === params.compte) : undefined;
-  const todo = contacts.filter((c) => c.status === 'new' || c.status === 'verify');
-  // Contactés : le dernier écrit en haut, les invalides après.
-  const showDone = params.contacts === 'faits';
-  const done = contacts.filter((c) => c.status === 'contacted' || c.status === 'invalid')
-    .sort((a, b) => Number(a.status === 'invalid') - Number(b.status === 'invalid') || +new Date(String(b.updated_at)) - +new Date(String(a.updated_at)));
 
   return (
     <>
+
 
       <section className="cx-card" id="comptes">
         <h2>Comptes qui prospectent</h2>
@@ -82,29 +78,6 @@ export default async function ProspectionPanel({ params }: { params: Record<stri
       </section>
 
 
-      {/* Contacts donnés (29/11, à sa demande) : deux pastilles, « À contacter » (nouveaux et à vérifier, par défaut) et
-          « Contactés » (écrits, puis les invalides grisés), qui basculent tout le widget sans rechargement, comme la
-          conversion par école : deux boutons radio cachés, les pastilles en sont les étiquettes. ?contacts=faits rouvre
-          la seconde vue. */}
-      <section className="cx-card pr-contacts" id="contacts">
-        <ContactsView />
-        <input type="radio" name="pr-view" value="afaire" id="pr-show-afaire" className="pr-view-radio" defaultChecked={!showDone} autoComplete="off" />
-        <input type="radio" name="pr-view" value="faits" id="pr-show-faits" className="pr-view-radio" defaultChecked={showDone} autoComplete="off" />
-        <div className="cx-toolbar pr-head">
-          <h2>Contacts donnés</h2>
-          <nav className="cx-pills" aria-label="Contacts donnés">
-            <label htmlFor="pr-show-afaire">À contacter{todo.length > 0 && <span className="cx-dot">{todo.length}</span>}</label>
-            <label htmlFor="pr-show-faits">Contactés<span className="cx-dot pr-dot-done">{done.length}</span></label>
-          </nav>
-        </div>
-        <div className="pr-view pr-view-afaire">
-          {todo.length ? <ContactsTable rows={todo} />
-            : <p className="help">{contacts.length ? 'Personne à contacter pour l’instant.' : 'Aucun contact relevé par l’agent pour l’instant. Les contacts d’avant le 26/11 sont dans la liste plus bas.'}</p>}
-        </div>
-        <div className="pr-view pr-view-faits">
-          {done.length ? <ContactsTable rows={done} done /> : <p className="help">Personne n’a encore été contacté.</p>}
-        </div>
-      </section>
 
       <section className="cx-card" id="ecoles">
         <h2>Base d’écoles</h2>
@@ -155,6 +128,46 @@ export default async function ProspectionPanel({ params }: { params: Record<stri
           <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" name="covered" /> déjà couverte</label>
           <button className="btn btn-sm" type="submit">Ajouter</button>
         </form>
+      </section>
+    </>
+  );
+}
+
+/**
+ * Contacts donnés (29/11, à sa demande) : tout en haut de l'onglet Prospection, sur toute la largeur, au-dessus des
+ * comptes et du panneau « En direct » (rendu par Outreach avant la mise en page à deux colonnes).
+ */
+export async function ContactsGiven({ params }: { params: Record<string, string | string[] | undefined> }) {
+  const contacts = await contactList(undefined, 300);
+  const todo = contacts.filter((c) => c.status === 'new' || c.status === 'verify');
+  // Contactés : le dernier écrit en haut, les invalides après.
+  const showDone = params.contacts === 'faits';
+  const done = contacts.filter((c) => c.status === 'contacted' || c.status === 'invalid')
+    .sort((a, b) => Number(a.status === 'invalid') - Number(b.status === 'invalid') || +new Date(String(b.updated_at)) - +new Date(String(a.updated_at)));
+  return (
+    <>
+      {/* Deux pastilles, « À contacter » (nouveaux et à vérifier, par défaut) et
+          « Contactés » (écrits, puis les invalides grisés), qui basculent tout le widget sans rechargement, comme la
+          conversion par école : deux boutons radio cachés, les pastilles en sont les étiquettes. ?contacts=faits rouvre
+          la seconde vue. */}
+      <section className="cx-card pr-contacts" id="contacts">
+        <ContactsView />
+        <input type="radio" name="pr-view" value="afaire" id="pr-show-afaire" className="pr-view-radio" defaultChecked={!showDone} autoComplete="off" />
+        <input type="radio" name="pr-view" value="faits" id="pr-show-faits" className="pr-view-radio" defaultChecked={showDone} autoComplete="off" />
+        <div className="cx-toolbar pr-head">
+          <h2>Contacts donnés</h2>
+          <nav className="cx-pills" aria-label="Contacts donnés">
+            <label htmlFor="pr-show-afaire">À contacter{todo.length > 0 && <span className="cx-dot">{todo.length}</span>}</label>
+            <label htmlFor="pr-show-faits">Contactés<span className="cx-dot pr-dot-done">{done.length}</span></label>
+          </nav>
+        </div>
+        <div className="pr-view pr-view-afaire">
+          {todo.length ? <ContactsTable rows={todo} />
+            : <p className="help">{contacts.length ? 'Personne à contacter pour l’instant.' : 'Aucun contact relevé par l’agent pour l’instant. Les contacts d’avant le 26/11 sont dans la liste plus bas.'}</p>}
+        </div>
+        <div className="pr-view pr-view-faits">
+          {done.length ? <ContactsTable rows={done} done /> : <p className="help">Personne n’a encore été contacté.</p>}
+        </div>
       </section>
     </>
   );
