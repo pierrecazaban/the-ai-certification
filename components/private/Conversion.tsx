@@ -43,11 +43,42 @@ const LOGO: Record<string, string> = {
 };
 
 /** Le logo de l'école ; sans logo, son initiale sur une vignette grise. */
-function SchoolLogo({ s }: { s: SchoolConversion }) {
+function SchoolLogo({ s, size = 32 }: { s: SchoolConversion; size?: number }) {
   const file = LOGO[s.key];
+  const big = size !== 32 ? { width: size, height: size, fontSize: Math.round(size * 0.4) } : undefined; // podiums (29/11)
   // eslint-disable-next-line @next/next/no-img-element
-  if (file) return <img className="cv-logo" src={`/ecoles/${file}.png`} alt="" width={32} height={32} loading="lazy" decoding="async" />;
-  return <span className="cv-logo cv-logo-none" aria-hidden="true">{(s.name.match(/[A-Za-zÀ-ÿ0-9]/)?.[0] ?? '?').toUpperCase()}</span>;
+  if (file) return <img className="cv-logo" src={`/ecoles/${file}.png`} alt="" width={size} height={size} style={big} loading="lazy" decoding="async" />;
+  return <span className="cv-logo cv-logo-none" style={big} aria-hidden="true">{(s.name.match(/[A-Za-zÀ-ÿ0-9]/)?.[0] ?? '?').toUpperCase()}</span>;
+}
+
+type PodiumEntry = { s: SchoolConversion; value: string; sub: string };
+/** Podium de 3 écoles (29/11) : la 1re au centre et plus haute, la 2e à gauche, la 3e à droite ; logo, nom, chiffre. */
+function Podium({ title, total, entries }: { title: string; total: string; entries: PodiumEntry[] }) {
+  return (
+    <section className="cx-card cv-podium">
+      <h3>{title} <small>· {total}</small></h3>
+      {entries.length ? (
+        <ol>
+          {[0, 1, 2].map((i) => {
+            const e = entries[i];
+            return (
+              <li key={i} className={`cv-place p${i + 1}`}>
+                {e ? (
+                  <div className="cv-place-who">
+                    <SchoolLogo s={e.s} size={i === 0 ? 56 : 44} />
+                    <span className="cv-place-name" title={e.s.fullName || e.s.name}>{e.s.name}</span>
+                    <strong>{e.value}</strong>
+                    <small>{e.sub}</small>
+                  </div>
+                ) : <div className="cv-place-who cv-place-empty">—</div>}
+                <div className="cv-step" aria-hidden="true">{i + 1}</div>
+              </li>
+            );
+          })}
+        </ol>
+      ) : <p className="help">Pas encore assez de données sur la période.</p>}
+    </section>
+  );
 }
 
 /** La note, en lettre sur une pastille sobre. Contour pointillé : trop peu d'e-mails pour qu'elle soit fiable. */
@@ -73,9 +104,11 @@ export default async function Conversion({ params }: { params: Params }) {
     taux: (a, b) => Number(a.indicative) - Number(b.indicative) || (b.rate ?? 0) - (a.rate ?? 0) || b.mails - a.mails,
   };
   contacted.sort(order[tri]);
-  // Meilleure école : au moins BEST_SAMPLE e-mails si possible (2 ventes sur 450 e-mails ne disent pas grand-chose).
+  // Podium du taux : les écoles d'au moins BEST_SAMPLE e-mails d'abord (2 ventes sur 450 e-mails ne disent pas grand-chose),
+  // jamais une note indicative ni une école sans vente. Podium des ventes : toutes les écoles qui ont vendu.
   const ranked = contacted.filter((s) => !s.indicative && s.sales > 0).sort(order.taux);
-  const best = ranked.find((s) => s.mails >= BEST_SAMPLE) ?? ranked[0];
+  const byRate = [...ranked.filter((s) => s.mails >= BEST_SAMPLE), ...ranked.filter((s) => s.mails < BEST_SAMPLE)].slice(0, 3);
+  const bySales = c.schools.filter((s) => s.sales > 0).sort((a, b) => b.sales - a.sales || (b.rate ?? 0) - (a.rate ?? 0)).slice(0, 3);
   const span = c.from === c.to ? longDay(c.from) : `du ${shortDay(c.from)} au ${shortDay(c.to)}`;
   const sortLink = (id: Sort, text: string) => (
     <Link href={href(period, id, keep)} className={`cv-sort${tri === id ? ' on' : ''}`} aria-current={tri === id ? 'true' : undefined}>{text}{tri === id ? ' ↓' : ''}</Link>
@@ -91,19 +124,12 @@ export default async function Conversion({ params }: { params: Params }) {
         </nav>
       </div>
 
-      <div className="cx-kpis cv-kpis">
-        <div className="cx-kpi">
-          <span>Taux de conversion</span>
-          <strong className="cv-kpi-rate"><GradeLetter grade={c.grade} size="lg" indicative={c.mails > 0 && c.mails < MIN_SAMPLE} />{pct(c.rate)}</strong>
-          <small>{c.perSale ? `1 vente pour ${n(c.perSale)} e-mails` : c.mails ? 'aucune vente dans les écoles contactées' : 'aucun e-mail sur la période'}</small>
-        </div>
-        <div className="cx-kpi"><span>E-mails Smart Mail</span><strong>{n(c.mails)}</strong><small>{c.mails ? `${plural(contacted.length, 'école')} · ${plural(c.accounts, 'compte')}` : 'aucun envoi'}</small></div>
-        <div className="cx-kpi"><span>Ventes</span><strong>{n(c.sales)}</strong><small>{c.sales ? `${n(c.salesContacted)} dans les écoles contactées` : 'payées, hors invités et tests'}</small></div>
-        <div className="cx-kpi">
-          <span>Meilleure école</span>
-          <strong className="cv-kpi-best">{best ? best.name : '—'}</strong>
-          <small>{best ? `${pct(best.rate)} · ${plural(best.sales, 'vente')}` : 'pas encore assez de données'}</small>
-        </div>
+      {/* Podiums (29/11, à sa demande) à la place des 4 tuiles : les 3 meilleures écoles par taux et par ventes, avec leur logo. */}
+      <div className="cv-podiums">
+        <Podium title="Taux de conversion" total={c.mails ? `${pct(c.rate)} sur l’ensemble` : 'aucun e-mail sur la période'}
+          entries={byRate.map((s) => ({ s, value: pct(s.rate), sub: `${plural(s.sales, 'vente')} · ${n(s.mails)} e-mails` }))} />
+        <Podium title="Ventes" total={`${plural(c.sales, 'vente')} au total`}
+          entries={bySales.map((s) => ({ s, value: n(s.sales), sub: `${s.sales > 1 ? 'ventes' : 'vente'}${s.mails ? ` · ${pct(s.rate)}` : ' · sans e-mail'}` }))} />
       </div>
 
       <section className="cx-card cv">
