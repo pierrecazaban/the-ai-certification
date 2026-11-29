@@ -115,7 +115,7 @@ export default async function AdminConsole({ admin, params }: { admin: User; par
         ) : (
           <>
             <Overview name={admin.first_name} msg={String(params.msg ?? '')} />
-            <div id="etudiants" className="cx-anchor"><Students q={asked === 'etudiants' ? q : ''} status={asked === 'etudiants' ? statusFilter : ''} /></div>
+            <div id="etudiants" className="cx-anchor"><Students q={asked === 'etudiants' ? q : ''} status={asked === 'etudiants' ? statusFilter : ''} lines={asked === 'etudiants' ? String(params.lignes ?? '') : ''} /></div>
           </>
         )}
       </main>
@@ -258,33 +258,53 @@ function Kpi({ label, value, sub, href }: { label: string; value: string; sub?: 
  * Everyone who started a registration, in one table: what they bought, where the payment stands (a place held
  * while paying), how far they are in the course, and the emails sent to them.
  */
-async function Students({ q, status }: { q: string; status: string }) {
+// Plus de plafond caché à 500 (29/11) : le titre donne le vrai total, les filtres se font dans la base (avant, « Paid »
+// ne cherchait que parmi les 500 inscriptions les plus récentes) et 500 lignes de plus s'affichent à la demande.
+const STUDENTS_PAGE = 500;
+const STUDENT_FILTERS: Record<string, string> = {
+  paid: `r.status = 'paid' and r.payment_id is distinct from '${GUEST_PAYMENT}'`,
+  guest: `r.status = 'paid' and r.payment_id = '${GUEST_PAYMENT}'`,
+  unpaid: `(r.status in ('expired', 'canceled', 'failed') or (r.status = 'held' and r.hold_expires_at <= now()))`,
+  certified: `exists (select 1 from certificates c where c.user_id = r.user_id and c.program = r.program)`,
+};
+
+async function Students({ q, status, lines }: { q: string; status: string; lines: string }) {
   // Payment reminders are automatic (23/11, lib/payReminder.ts): no button any more, only a line that says how they are
   // doing and warns when the task has stopped.
   const rem = await payReminderStatus();
   const hm = (d: Date) => d.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
   const pct = (n: number, of: number) => (of ? ` (${Math.round((n / of) * 100)} %)` : '');
+  const filter = ['expired', 'canceled', 'failed'].includes(status) ? 'unpaid' : STUDENT_FILTERS[status] ? status : '';
+  // Recherche sur toutes les inscriptions : nom, e-mail, numéro, téléphone, école.
+  const where = `${NOT_TEST.replaceAll('payment_id', 'r.payment_id')}
+     and ($1 = '' or lower(r.email) like $2 or lower(r.first_name || ' ' || r.last_name) like $2 or lower(r.reference) like $2
+          or lower(coalesce(r.phone, '')) like $2 or lower(coalesce(u.name, '')) like $2)`;
+  const [counts] = await sql(
+    `select count(*)::int as total, ${Object.entries(STUDENT_FILTERS).map(([k, w]) => `count(*) filter (where ${w})::int as ${k}`).join(', ')}
+     from registrations r left join universities u on u.id = r.university_id where ${where}`,
+    [q, `%${q}%`],
+  );
+  const total = Number(counts[filter || 'total']);
+  const want = lines === 'tout' ? Infinity : Math.min(100_000, Math.ceil((Number(lines) || STUDENTS_PAGE) / STUDENTS_PAGE) * STUDENTS_PAGE);
   const rows = await sql(
     `select r.*, u.name as uni, us.last_login_at,
        case when r.status = 'held' and r.hold_expires_at <= now() then 'expired' when r.status = 'paid' and r.payment_id = '${GUEST_PAYMENT}' then 'guest' else r.status end as live_status
      from registrations r
      left join universities u on u.id = r.university_id
      left join users us on us.id = r.user_id
-     where ${NOT_TEST.replaceAll('payment_id', 'r.payment_id')} and ($1 = '' or lower(r.email) like $2 or lower(r.first_name || ' ' || r.last_name) like $2 or lower(r.reference) like $2 or lower(coalesce(u.name, '')) like $2)
-     order by r.created_at desc limit 500`,
-    [q, `%${q}%`],
+     where ${where} ${filter ? `and ${STUDENT_FILTERS[filter]}` : ''}
+     order by r.created_at desc limit $3`,
+    [q, `%${q}%`, Number.isFinite(want) ? want : null],
   );
+  const listHref = (more: Record<string, string>) => {
+    const p = new URLSearchParams({ tab: 'etudiants', ...(filter ? { status: filter } : {}), ...(q ? { q } : {}), ...more });
+    return `/admin?${p.toString()}`;
+  };
+  const fmt = (v: number) => v.toLocaleString('en-GB');
   const userIdsAll = [...new Set(rows.map((r) => r.user_id).filter(Boolean))];
   const certs = userIdsAll.length ? await sql('select user_id, program from certificates where user_id = any($1)', [userIdsAll]) : [];
   const certified = (r: Record<string, any>) => certs.some((c) => c.user_id === r.user_id && c.program === r.program);
-  const filter = ['expired', 'canceled', 'failed'].includes(status) ? 'unpaid' : status;
-  const filtered = rows.filter((r) =>
-    filter === 'paid' ? r.live_status === 'paid'
-      : filter === 'guest' ? r.live_status === 'guest'
-      : filter === 'unpaid' ? ['expired', 'canceled', 'failed'].includes(r.live_status)
-        : filter === 'certified' ? certified(r)
-          : true,
-  );
+  const filtered = rows; // filtres déjà faits dans la base (29/11)
   const userIds = [...new Set(filtered.map((r) => r.user_id).filter(Boolean))];
   const done = userIds.length ? await sql('select user_id, lesson_id, completed_at from lesson_progress where user_id = any($1)', [userIds]) : [];
   const mails = await sql(
@@ -303,12 +323,17 @@ async function Students({ q, status }: { q: string; status: string }) {
   return (
     <section className="cx-card">
       <div className="cx-toolbar">
-        <h2>Students <small>({filtered.length})</small></h2>
-        <form className="cx-search" action="/admin#etudiants">
+        <h2>Students <small>({fmt(total)}{q ? ` for “${q}”` : ''})</small></h2>
+        {/* Recherche dans TOUTES les inscriptions (29/11 : loupe, effacer, résultat dans le titre). */}
+        <form className="cx-search cx-search-students" action="/admin#etudiants" role="search">
           <input type="hidden" name="tab" value="etudiants" />
-          <input name="q" defaultValue={q} placeholder="Name, email, reference, school…" aria-label="Search" />
-          {status && <input type="hidden" name="status" value={status} />}
+          <span className="cx-search-field">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <input type="search" name="q" defaultValue={q} placeholder="Name, email, reference, phone, school…" aria-label="Search all students" enterKeyHint="search" />
+          </span>
+          {filter && <input type="hidden" name="status" value={filter} />}
           <button className="btn btn-sm" type="submit">Search</button>
+          {q && <Link className="btn btn-sm btn-ghost" href={`/admin?tab=etudiants${filter ? `&status=${filter}` : ''}#etudiants`}>Clear</Link>}
         </form>
       </div>
       <p className="help" title="Un seul rappel par personne, 1 h après une inscription restée sans paiement, entre 9 h et 22 h. Jamais à quelqu’un qui a payé, qui a un ticket ou qui a été remboursé. Témoin : 1 personne sur 5 n’est pas rappelée jusqu’au 7/12, pour mesurer l’effet.">
@@ -323,7 +348,7 @@ async function Students({ q, status }: { q: string; status: string }) {
       </p>
       <nav className="cx-pills" aria-label="Status" style={{ marginBottom: 12 }}>
         {FILTERS.map(([k, label]) => (
-          <Link key={k} href={`/admin?tab=etudiants${k ? `&status=${k}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}#etudiants`} aria-current={filter === k ? 'page' : undefined}>{label}</Link>
+          <Link key={k} href={`/admin?tab=etudiants${k ? `&status=${k}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}#etudiants`} aria-current={filter === k ? 'page' : undefined}>{label} <small>{fmt(Number(counts[k || 'total']))}</small></Link>
         ))}
       </nav>
       {!(await setting('RESEND_API_KEY')) && <p className="price-alert">No Resend key configured: emails are stored but not sent.</p>}
@@ -333,14 +358,14 @@ async function Students({ q, status }: { q: string; status: string }) {
             <tr><th>Date</th><th>Student</th><th>School or certification</th><th className="num">Amount</th><th>Payment</th><th>Progress</th><th>Emails</th></tr>
           </thead>
           <tbody>
-            {filtered.map((r) => {
+            {filtered.map((r, i) => {
               const p = progress(r);
               // A mail about one registration (confirmation, relance) shows on that line only (23/11): it used to show on every
               // line of the address, so a payer's relance looked sent to their old unpaid attempt. Login and ticket mails
               // (no registration) still show on every line of the address.
               const sent = mails.filter((m) => m.registration_id === r.id || (!m.registration_id && String(m.to_email).toLowerCase() === String(r.email).toLowerCase()));
               return (
-                <tr key={r.id}>
+                <tr key={r.id} id={i && i % STUDENTS_PAGE === 0 ? `etudiant-${i}` : undefined}>
                   <td>{dt(r.created_at)}</td>
                   <td>
                     <strong>{r.first_name} {r.last_name}</strong>
@@ -372,10 +397,17 @@ async function Students({ q, status }: { q: string; status: string }) {
                 </tr>
               );
             })}
-            {filtered.length === 0 && <tr><td colSpan={7} className="empty">No student yet.</td></tr>}
+            {filtered.length === 0 && <tr><td colSpan={7} className="empty">{q ? `No student matches “${q}”.` : 'No student yet.'}</td></tr>}
           </tbody>
         </table>
       </div>
+      {rows.length < total && (
+        <p className="cx-more">
+          {fmt(rows.length)} most recent shown out of {fmt(total)} ·{' '}
+          <Link href={`${listHref({ lignes: String(rows.length + STUDENTS_PAGE) })}#etudiant-${rows.length}`}>Show {fmt(Math.min(STUDENTS_PAGE, total - rows.length))} more</Link>
+          {total - rows.length > STUDENTS_PAGE && <>{' · '}<Link href={`${listHref({ lignes: 'tout' })}#etudiant-${rows.length}`}>Show all {fmt(total)}</Link></>}
+        </p>
+      )}
       <p className="help" style={{ marginTop: 10 }}><Link href="/admin?tab=emails">All emails sent</Link> (ambassadors and tickets included) · <Link href="/admin?tab=envois">Calendrier des e-mails Dear Students</Link> (Smart Mail, jour par jour)</p>
     </section>
   );
