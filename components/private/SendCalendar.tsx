@@ -1,18 +1,12 @@
 import Link from 'next/link';
 import { calendarDay, calendarMonth, feedFreshness, plannedByDay, sendPlan, type CalendarDay, type PlannedAccount, type PlanState } from '@/lib/sendCalendar';
 
-// /admin › Calendrier (28/11) : les e-mails envoyés chaque jour, heure de Paris. Un mois en grille (Smart Mail + site,
-// les ventes du jour en dessous), et le détail du jour choisi : Smart Mail compte par compte, heure par heure, et les
-// mails du site un par un. Dessiné sur le serveur, sans script.
+// /admin › Calendrier (28/11) : les e-mails « Dear Students » (« Chers étudiants ») envoyés chaque jour par Smart Mail, un
+// par élève, heure de Paris. Depuis le 29/11, rien d'autre n'est compté : ni rappels de paiement, ni connexions et mots de
+// passe, ni tickets (ce sont les e-mails du site, à part dans /admin?tab=emails). Un mois en grille (les ventes du jour en
+// dessous), les envois programmés, et le détail du jour choisi compte par compte. Dessiné sur le serveur, sans script.
 type Params = Record<string, string | string[] | undefined>;
 
-const KIND: Record<string, string> = {
-  login: 'Connexion', confirmation: 'Confirmation d’achat', finish_nudge: 'Relance formation', pay_reminder_1: 'Rappel de paiement',
-  pay_reminder_2: 'Rappel veille de clôture', ticket_received: 'Ticket reçu', ticket_reply: 'Réponse à un ticket',
-  ambassador_welcome: 'Bienvenue ambassadeur', call_booked: 'Appel réservé', outreach_alert: 'Alerte prospection',
-  relance_alert: 'Alerte rappels', test: 'Test',
-};
-const kindLabel = (k: string) => KIND[k] ?? (k.startsWith('pay_reminder') ? 'Rappel de paiement' : k.startsWith('ticket') ? 'Ticket' : k);
 const SERVER: Record<string, string> = { 'smartmail-ovh': 'OVH', 'smartmail-paris': 'Paris' };
 const server = (s: string) => SERVER[s] ?? s.replace(/^smartmail-/, '');
 
@@ -22,7 +16,6 @@ const compact = (v: number) => (v < 10_000 ? n(v) : new Intl.NumberFormat('fr-FR
 const plural = (v: number, one: string, many = `${one}s`) => `${n(v)} ${v > 1 ? many : one}`;
 const parisDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 const at = (d: Date) => d.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const hm = (d: Date | string) => new Date(d).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
 const longDay = (day: string, opts: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) =>
   new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', ...opts });
 const monthLabel = (month: string) => new Date(`${month}-15T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', month: 'long', year: 'numeric' });
@@ -31,7 +24,7 @@ const shiftMonth = (month: string, by: number) => {
   return new Date(Date.UTC(y, m - 1 + by, 15)).toISOString().slice(0, 7);
 };
 const href = (month: string, day?: string) => `/admin?tab=calendrier&mois=${month}${day ? `&jour=${day}#jour` : ''}`;
-const total = (d: CalendarDay) => d.smartmail + d.site;
+const total = (d: CalendarDay) => d.smartmail;
 const WEEK = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
 
 // Intensité de la case : 5 niveaux sur une échelle logarithmique (un jour à 9 000 mails écraserait sinon tous les autres).
@@ -89,7 +82,7 @@ export default async function SendCalendar({ params }: { params: Params }) {
       <details className="cx-card sc cx-fold" open={Boolean(params.mois || params.jour)}>
         <summary>
           <div className="sc-fold-head">
-            <h2>E-mails envoyés <small>· {monthLabel(month)}</small></h2>
+            <h2>E-mails Dear Students <small>· {monthLabel(month)}</small></h2>
             <small>{n(sum(total))} envoyés{plannedMonth ? ` · ≈ ${n(plannedMonth)} prévus d’ici la fin du mois` : ''}</small>
           </div>
         </summary>
@@ -104,9 +97,8 @@ export default async function SendCalendar({ params }: { params: Params }) {
         </div>
 
         <div className="sc-sum">
-          <div><span>Total du mois</span><strong>{n(sum(total))}</strong><small>e-mails envoyés</small></div>
-          <div><span>Smart Mail</span><strong>{n(sum((d) => d.smartmail))}</strong><small>reçus par les élèves</small></div>
-          <div><span>Site</span><strong>{n(sum((d) => d.site))}</strong><small>{sum((d) => d.siteFailed) ? `${plural(sum((d) => d.siteFailed), 'refusé')}` : 'connexions, rappels, tickets…'}</small></div>
+          <div><span>Envoyés ce mois</span><strong>{n(sum(total))}</strong><small>e-mails Dear Students reçus par les élèves</small></div>
+          <div><span>Ventes du mois</span><strong>{n(sum((d) => d.sales))}</strong><small>payées, hors invités et tests</small></div>
           <div><span>Meilleur jour</span><strong>{best ? n(total(best)) : '—'}</strong><small>{best ? longDay(best.day, { weekday: 'long', day: 'numeric', month: 'long' }) : 'aucun envoi ce mois-ci'}</small></div>
           {month >= today.slice(0, 7) && (
             <div><span>Prévus</span><strong>{plannedMonth ? `≈ ${n(plannedMonth)}` : '0'}</strong><small><a href="#prevus">d’ici le {longDay(days[days.length - 1].day, { day: 'numeric', month: 'long' })}, programmés</a></small></div>
@@ -122,7 +114,7 @@ export default async function SendCalendar({ params }: { params: Params }) {
             const p = plannedOf(d.day);
             const label = future
               ? `${longDay(d.day)} : ≈ ${plural(p, 'e-mail')} prévu${p > 1 ? 's' : ''}`
-              : `${longDay(d.day)} : ${plural(t, 'e-mail')} (${n(d.smartmail)} Smart Mail, ${n(d.site)} site), ${plural(d.sales, 'vente')}${p ? `, ≈ ${n(p)} encore prévus` : ''}`;
+              : `${longDay(d.day)} : ${plural(t, 'e-mail')} Dear Students, ${plural(d.sales, 'vente')}${p ? `, ≈ ${n(p)} encore prévus` : ''}`;
             const body = (
               <>
                 <span className="sc-date">{Number(d.day.slice(8))}</span>
@@ -136,8 +128,7 @@ export default async function SendCalendar({ params }: { params: Params }) {
                 {!future && (t > 0 || d.sales > 0) && (
                   <>
                     <strong className="sc-total"><span className="sc-full">{n(t)}</span><span className="sc-short">{compact(t)}</span></strong>
-                    <small className="sc-line">Smart Mail <b>{n(d.smartmail)}</b></small>
-                    <small className="sc-line">Site <b>{n(d.site)}</b>{d.siteFailed ? <em className="cx-flag"> · {d.siteFailed} ⚑</em> : null}</small>
+                    <small className="sc-line">e-mails envoyés</small>
                     <small className={`sc-sales${d.sales ? ' on' : ''}`}>{d.sales ? plural(d.sales, 'vente') : '0 vente'}</small>
                   </>
                 )}
@@ -157,7 +148,7 @@ export default async function SendCalendar({ params }: { params: Params }) {
             {fresh.length
               ? <>Chiffres Smart Mail reçus : {fresh.map((f) => `${server(f.source)} ${at(f.at)}`).join(' · ')}{stale.length ? <strong className="cx-flag"> · ⚑ {stale.map((f) => server(f.source)).join(' et ')} ne répond plus depuis plus de 30 min</strong> : null}</>
               : <strong className="cx-flag">⚑ Aucun chiffre Smart Mail reçu pour l’instant (envoi toutes les 10 minutes par chaque serveur).</strong>}
-            .{' '}Jours en heure de Paris. Smart Mail : mails arrivés chez les élèves, depuis les boîtes des ambassadeurs. Site : mails envoyés par le site lui-même.{' '}<Link href="/admin?tab=conversion">Taux de conversion par école ›</Link>
+            .{' '}Jours en heure de Paris. Seuls les e-mails Dear Students (« Chers étudiants ») partis des boîtes des ambassadeurs sont comptés, un par élève : ni les rappels de paiement, ni les connexions et mots de passe, ni les tickets (<Link href="/admin?tab=emails">e-mails du site</Link>).{' '}<Link href="/admin?tab=conversion">Taux de conversion par école ›</Link>
           </p>
         </div>
       </details>
@@ -183,23 +174,13 @@ async function DayDetail({ day, today, plan }: { day: string; today: string; pla
   const d = await calendarDay(day);
   const smTotal = d.accounts.reduce((s, a) => s + a.total, 0);
   const hours = Array.from({ length: 24 }, (_, i) => d.accounts.reduce((s, a) => s + a.hours[i], 0));
-  const count = (f: (k: { status: string }) => boolean) => d.kinds.filter(f).reduce((s, k) => s + k.n, 0);
-  const siteAll = count(() => true), siteSent = count((k) => k.status === 'sent'), failed = count((k) => k.status === 'failed');
-  const kinds = new Map<string, { sent: number; other: number }>();
-  for (const k of d.kinds) {
-    const label = kindLabel(k.kind);
-    const v = kinds.get(label) ?? { sent: 0, other: 0 };
-    if (k.status === 'sent') v.sent += k.n; else v.other += k.n;
-    kinds.set(label, v);
-  }
   const first = hours.findIndex((v) => v > 0), last = 23 - [...hours].reverse().findIndex((v) => v > 0);
 
   return (
     <section className="cx-card sc-detail" id="jour">
-      <h2>{longDay(day)} <small>· {plural(smTotal + siteSent, 'e-mail')}</small></h2>
+      <h2>{longDay(day)} <small>· {plural(smTotal, 'e-mail')} Dear Students</small></h2>
       <div className="sc-sum">
-        <div><span>Smart Mail</span><strong>{n(smTotal)}</strong><small>{d.accounts.length ? `${plural(d.accounts.length, 'compte')}${first >= 0 ? `, de ${first} h à ${last + 1} h` : ''}` : 'aucun envoi'}</small></div>
-        <div><span>Site</span><strong>{n(siteSent)}</strong><small>{siteAll ? (failed ? plural(failed, 'refusé') : 'tous partis') : 'aucun mail'}{siteAll - siteSent - failed > 0 ? ` · ${n(siteAll - siteSent - failed)} non envoyés` : ''}</small></div>
+        <div><span>Envoyés</span><strong>{n(smTotal)}</strong><small>{d.accounts.length ? `${plural(d.accounts.length, 'compte')}${first >= 0 ? `, de ${first} h à ${last + 1} h` : ''}` : 'aucun envoi'}</small></div>
         <div><span>Ventes du jour</span><strong>{n(d.sales)}</strong><small>payées, hors invités et tests</small></div>
       </div>
 
@@ -210,7 +191,7 @@ async function DayDetail({ day, today, plan }: { day: string; today: string; pla
         </>
       )}
 
-      <h3 className="sc-h3">Smart Mail · heure par heure</h3>
+      <h3 className="sc-h3">Heure par heure</h3>
       {smTotal ? (
         <>
           <div className="sc-dayhours"><Hours hours={hours} w={720} h={110} axis /></div>
@@ -221,7 +202,7 @@ async function DayDetail({ day, today, plan }: { day: string; today: string; pla
                 {d.accounts.map((a) => (
                   <tr key={`${a.source}:${a.account}`}>
                     <td>{a.school || a.domain || '—'}{a.school && a.domain ? <small>{a.domain}</small> : null}</td>
-                    <td>{a.firstName || `Compte n° ${a.account}`}<small>{a.firstName ? `n° ${a.account}` : ''}{a.firstName && !a.active ? ' · ' : ''}{a.active ? '' : 'compte fermé'}</small></td>
+                    <td>{a.firstName ? a.firstName[0].toUpperCase() + a.firstName.slice(1) : `Compte n° ${a.account}`}<small>{a.firstName ? `n° ${a.account}` : ''}{a.firstName && !a.active ? ' · ' : ''}{a.active ? '' : 'compte fermé'}</small></td>
                     <td>{server(a.source)}</td>
                     <td><Hours hours={a.hours} /></td>
                     <td className="num"><strong>{n(a.total)}</strong></td>
@@ -232,42 +213,8 @@ async function DayDetail({ day, today, plan }: { day: string; today: string; pla
             </table>
           </div>
         </>
-      ) : <p className="help">Aucun mail Smart Mail ce jour-là{d.feeds.length ? '' : ' (les chiffres Smart Mail ne sont pas encore arrivés)'}.</p>}
+      ) : <p className="help">Aucun e-mail Dear Students ce jour-là{d.feeds.length ? '' : ' (les chiffres Smart Mail ne sont pas encore arrivés)'}.</p>}
 
-      <h3 className="sc-h3">Site · par type</h3>
-      {siteAll ? (
-        <>
-          <div className="cx-scroll">
-            <table className="cx-table">
-              <thead><tr><th>Type</th><th className="num">Envoyés</th><th className="num">Refusés ou non envoyés</th></tr></thead>
-              <tbody>
-                {[...kinds.entries()].sort((a, b) => b[1].sent + b[1].other - (a[1].sent + a[1].other)).map(([k, v]) => (
-                  <tr key={k}><td>{k}</td><td className="num">{n(v.sent)}</td><td className="num">{v.other ? <span className="cx-flag">{n(v.other)}</span> : '—'}</td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <details className="sc-list">
-            <summary>Voir les {plural(siteAll, 'e-mail')} du site, un par un{siteAll > d.mails.length ? ` (les ${n(d.mails.length)} derniers)` : ''}</summary>
-            <div className="cx-scroll">
-              <table className="cx-table">
-                <thead><tr><th>Heure</th><th>Destinataire</th><th>Sujet</th><th>Type</th><th>Statut</th></tr></thead>
-                <tbody>
-                  {d.mails.map((m) => (
-                    <tr key={String(m.id)}>
-                      <td>{hm(m.created_at)}</td>
-                      <td>{String(m.to_email)}</td>
-                      <td><Link href={`/admin?tab=emails&id=${m.id}#mail-${m.id}`}>{String(m.subject)}</Link></td>
-                      <td>{kindLabel(String(m.kind))}</td>
-                      <td><span className={`cx-badge tone-${m.status === 'sent' ? 'ok' : m.status === 'failed' ? 'bad' : 'muted'}`}>{m.status === 'sent' ? 'Envoyé' : m.status === 'failed' ? 'Refusé' : 'Non envoyé'}</span></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
-        </>
-      ) : <p className="help">Aucun mail du site ce jour-là.</p>}
     </section>
   );
 }

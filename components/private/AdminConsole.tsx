@@ -357,7 +357,7 @@ async function Students({ q, status }: { q: string; status: string }) {
           </tbody>
         </table>
       </div>
-      <p className="help" style={{ marginTop: 10 }}><Link href="/admin?tab=emails">All emails sent</Link> (ambassadors and tickets included) · <Link href="/admin?tab=calendrier">Calendrier des envois</Link> (jour par jour, Smart Mail compris)</p>
+      <p className="help" style={{ marginTop: 10 }}><Link href="/admin?tab=emails">All emails sent</Link> (ambassadors and tickets included) · <Link href="/admin?tab=calendrier">Calendrier des e-mails Dear Students</Link> (Smart Mail, jour par jour)</p>
     </section>
   );
 }
@@ -410,7 +410,7 @@ async function Emails({ id, q }: { id: string; q: string }) {
   return (
     <section className="cx-card">
       <div className="cx-toolbar">
-        <h2>Emails <small>({rows.length})</small> <Link className="btn btn-sm btn-ghost" href="/admin?tab=calendrier">Par jour</Link></h2>
+        <h2>Emails <small>({rows.length})</small></h2>
         <form className="cx-search" action="/admin">
           <input type="hidden" name="tab" value="emails" />
           <input name="q" defaultValue={q} placeholder="Recipient or subject…" aria-label="Search" />
