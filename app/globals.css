@@ -2890,6 +2890,10 @@ main > section.sc-detail::before { content: none; } /* pas de vague dorée du si
 .cv-head h2 { font-size: 20px; letter-spacing: -.3px; }
 .cv-head h2 small { color: var(--muted); font-weight: 600; font-size: 15px; }
 .cv-head .cx-pills { margin-top: 0; }
+/* Envois & conversion (29/11) : la conversion en un bloc ancré sous le calendrier, mêmes écarts que la page ; liens de saut collés au contenu. */
+.cv-block { display: grid; gap: inherit; min-width: 0; }
+.ev-jump { margin: 0; }
+.cv-block, .sc[id], .sc-detail[id] { scroll-margin-top: 16px; }
 .cv-kpis { margin-bottom: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .cv-kpi-rate { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
 .cv-kpi-best { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

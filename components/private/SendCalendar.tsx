@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { calendarDay, calendarMonth, feedFreshness, plannedByDay, sendPlan, type CalendarDay, type PlannedAccount, type PlanState } from '@/lib/sendCalendar';
 
 // /admin › Calendrier (28/11) : les e-mails « Dear Students » (« Chers étudiants ») envoyés chaque jour par Smart Mail, un
@@ -23,7 +24,8 @@ const shiftMonth = (month: string, by: number) => {
   const [y, m] = month.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1 + by, 15)).toISOString().slice(0, 7);
 };
-const href = (month: string, day?: string) => `/admin?tab=calendrier&mois=${month}${day ? `&jour=${day}#jour` : ''}`;
+// Onglet « Envois & conversion » (29/11) : `keep` garde la période et le tri de la conversion, affichée sur la même page.
+const href = (month: string, day?: string, keep = '') => `/admin?tab=envois&mois=${month}${day ? `&jour=${day}` : ''}${keep}${day ? '#jour' : '#calendrier'}`;
 const total = (d: CalendarDay) => d.smartmail;
 const WEEK = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
 
@@ -53,13 +55,16 @@ function Hours({ hours, w = 120, h = 26, axis = false }: { hours: number[]; w?: 
   );
 }
 
-export default async function SendCalendar({ params }: { params: Params }) {
+/** `between` : ce qui s'affiche entre le calendrier et les envois programmés (la conversion par école, 29/11). */
+export default async function SendCalendar({ params, between }: { params: Params; between?: ReactNode }) {
   const today = parisDay();
   const askedMonth = String(params.mois ?? '');
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(askedMonth) ? askedMonth : today.slice(0, 7);
   const askedDay = String(params.jour ?? '');
   const day = /^\d{4}-\d{2}-\d{2}$/.test(askedDay) && askedDay.startsWith(month) && !Number.isNaN(Date.parse(askedDay))
     ? askedDay : today.startsWith(month) ? today : '';
+  const keep = ['periode', 'tri'].map((k) => (params[k] ? `&${k}=${encodeURIComponent(String(params[k]))}` : '')).join('');
+  const go = (month: string, day?: string) => href(month, day, keep);
 
   const [days, fresh, plan] = await Promise.all([
     calendarMonth(month), feedFreshness(),
@@ -78,14 +83,14 @@ export default async function SendCalendar({ params }: { params: Params }) {
 
   return (
     <>
-      <section className="cx-card sc">
+      <section className="cx-card sc" id="calendrier">
         <div className="cx-toolbar">
           <h2>E-mails Dear Students <small>· {monthLabel(month)}</small></h2>
           <nav className="sc-nav" aria-label="Mois">
-            <Link className="btn btn-sm btn-ghost" href={href(shiftMonth(month, -1))} aria-label="Mois précédent">‹ {monthLabel(shiftMonth(month, -1)).split(' ')[0]}</Link>
-            {!today.startsWith(month) && <Link className="btn btn-sm btn-ghost" href={href(today.slice(0, 7), today)}>Aujourd’hui</Link>}
+            <Link className="btn btn-sm btn-ghost" href={go(shiftMonth(month, -1))} aria-label="Mois précédent">‹ {monthLabel(shiftMonth(month, -1)).split(' ')[0]}</Link>
+            {!today.startsWith(month) && <Link className="btn btn-sm btn-ghost" href={go(today.slice(0, 7), today)}>Aujourd’hui</Link>}
             {shiftMonth(month, 1) <= shiftMonth(today.slice(0, 7), 1) && ( /* le mois prochain : ses envois programmés */
-              <Link className="btn btn-sm btn-ghost" href={href(shiftMonth(month, 1))} aria-label="Mois suivant">{monthLabel(shiftMonth(month, 1)).split(' ')[0]} ›</Link>
+              <Link className="btn btn-sm btn-ghost" href={go(shiftMonth(month, 1))} aria-label="Mois suivant">{monthLabel(shiftMonth(month, 1)).split(' ')[0]} ›</Link>
             )}
           </nav>
         </div>
@@ -144,7 +149,7 @@ export default async function SendCalendar({ params }: { params: Params }) {
             const cls = `sc-day lv-${future ? 0 : level(t, max)}${d.day === today ? ' today' : ''}${d.day === day ? ' sel' : ''}${future ? (p ? ' planned' : ' future') : ''}`;
             return future && !p
               ? <div key={d.day} className={cls} aria-hidden="true">{body}</div>
-              : <Link key={d.day} className={cls} href={href(month, d.day)} aria-label={label} aria-current={d.day === day ? 'date' : undefined}>{body}</Link>;
+              : <Link key={d.day} className={cls} href={go(month, d.day)} aria-label={label} aria-current={d.day === day ? 'date' : undefined}>{body}</Link>;
           })}
         </div>
 
@@ -154,10 +159,12 @@ export default async function SendCalendar({ params }: { params: Params }) {
             {fresh.length
               ? <>Chiffres Smart Mail reçus : {fresh.map((f) => `${server(f.source)} ${at(f.at)}`).join(' · ')}{stale.length ? <strong className="cx-flag"> · ⚑ {stale.map((f) => server(f.source)).join(' et ')} ne répond plus depuis plus de 30 min</strong> : null}</>
               : <strong className="cx-flag">⚑ Aucun chiffre Smart Mail reçu pour l’instant (envoi toutes les 10 minutes par chaque serveur).</strong>}
-            .{' '}Jours en heure de Paris. Seuls les e-mails Dear Students (« Chers étudiants ») partis des boîtes des ambassadeurs sont comptés, un par élève : ni les rappels de paiement, ni les connexions et mots de passe, ni les tickets (<Link href="/admin?tab=emails">e-mails du site</Link>).{' '}<Link href="/admin?tab=conversion">Taux de conversion par école ›</Link>
+            .{' '}Jours en heure de Paris. Seuls les e-mails Dear Students (« Chers étudiants ») partis des boîtes des ambassadeurs sont comptés, un par élève : ni les rappels de paiement, ni les connexions et mots de passe, ni les tickets (<Link href="/admin?tab=emails">e-mails du site</Link>).{' '}<a href="#conversion">Taux de conversion par école ↓</a>
           </p>
         </div>
       </section>
+
+      {between}
 
       <Planned plan={plan} />
 

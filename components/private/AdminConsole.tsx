@@ -57,6 +57,7 @@ function Badge({ status }: { status: string }) {
 // Older addresses of sections now merged: students on the dashboard, contact requests and ambassadors in Tickets.
 const MERGED: Record<string, string> = {
   demandes: 'tickets', ambassadeurs: 'tickets', inscriptions: 'etudiants', 'attente-paiement': 'etudiants', progression: 'etudiants', 'liste-attente': 'etudiants',
+  calendrier: 'envois', conversion: 'envois',
 };
 
 export default async function AdminConsole({ admin, params }: { admin: User; params: Params }) {
@@ -87,10 +88,17 @@ export default async function AdminConsole({ admin, params }: { admin: User; par
           <Reviews stars={String(params.stars ?? '')} />
         ) : tab === 'prospection' ? (
           <Outreach params={params} />
-        ) : tab === 'calendrier' ? (
-          <SendCalendar params={params} />
-        ) : tab === 'conversion' ? (
-          <Conversion params={params} />
+        ) : tab === 'envois' ? (
+          // Envois & conversion (29/11) : le calendrier des e-mails Dear Students, la conversion par école juste dessous,
+          // puis les envois programmés et le jour choisi. Chaque bloc garde les réglages de l'autre (mois, jour, période, tri).
+          <>
+            <nav className="cx-jump ev-jump" aria-label="Sur cette page">
+              <a href="#calendrier">Calendrier</a>
+              <a href="#conversion">Conversion</a>
+              <a href="#prevus">Envois programmés</a>
+            </nav>
+            <SendCalendar params={params} between={<Conversion params={params} />} />
+          </>
         ) : tab === 'reglages' ? (
           <Settings params={params} />
         ) : (
@@ -187,7 +195,7 @@ async function Overview({ name, msg }: { name: string; msg: string }) {
 
       <section className="cx-card" id="buyers">
         <h2>Buyers by school</h2>
-        <p className="help">People who paid (one line per person, free guests and tests left out). Conversion: sales ÷ Smart Mail emails received by the school’s students, since the start · <Link href="/admin?tab=conversion">details</Link></p>
+        <p className="help">People who paid (one line per person, free guests and tests left out). Conversion: sales ÷ Smart Mail emails received by the school’s students, since the start · <Link href="/admin?tab=envois#conversion">details</Link></p>
         <table className="cx-table">
           <thead><tr><th>School</th><th className="num">Buyers</th><th className="num">Today</th><th>Conversion</th></tr></thead>
           <tbody>
@@ -357,7 +365,7 @@ async function Students({ q, status }: { q: string; status: string }) {
           </tbody>
         </table>
       </div>
-      <p className="help" style={{ marginTop: 10 }}><Link href="/admin?tab=emails">All emails sent</Link> (ambassadors and tickets included) · <Link href="/admin?tab=calendrier">Calendrier des e-mails Dear Students</Link> (Smart Mail, jour par jour)</p>
+      <p className="help" style={{ marginTop: 10 }}><Link href="/admin?tab=emails">All emails sent</Link> (ambassadors and tickets included) · <Link href="/admin?tab=envois">Calendrier des e-mails Dear Students</Link> (Smart Mail, jour par jour)</p>
     </section>
   );
 }

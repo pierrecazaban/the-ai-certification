@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { GRADES, MIN_SAMPLE, PERIODS, conversionBySchool, isPeriod, type Grade, type SchoolConversion } from '@/lib/conversion';
 import { feedFreshness } from '@/lib/sendCalendar';
 
-// /admin › Conversion (28/11) : pour chaque école, les e-mails Smart Mail reçus par ses élèves face à ses ventes, avec une
+// /admin › Envois & conversion (28/11, sous le calendrier depuis le 29/11) : pour chaque école, les e-mails Smart Mail reçus par ses élèves face à ses ventes, avec une
 // note de A à E (lib/conversion.ts). Mêmes briques que le reste de la console (tuiles, filtres, tableau) ; sur téléphone,
 // une liste à la place du tableau. Dessiné sur le serveur, sans script.
 type Params = Record<string, string | string[] | undefined>;
@@ -16,9 +16,8 @@ export const pct = (v: number | null) => (v === null ? '—'
   : `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: v < 1 ? 2 : v < 10 ? 1 : 0, minimumFractionDigits: v > 0 && v < 1 ? 2 : 0 }).format(v)} %`);
 const shortDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 const longDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
-const at = (d: Date) => d.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const SERVER: Record<string, string> = { 'smartmail-ovh': 'OVH', 'smartmail-paris': 'Paris' };
-const href = (periode: string, tri: Sort) => `/admin?tab=conversion&periode=${periode}${tri === 'mails' ? '' : `&tri=${tri}`}`;
+// Même page que le calendrier (29/11) : `keep` garde son mois et son jour.
+const href = (periode: string, tri: Sort, keep = '') => `/admin?tab=envois&periode=${periode}${tri === 'mails' ? '' : `&tri=${tri}`}${keep}#conversion`;
 const BEST_SAMPLE = 1000;
 
 const GRADE_TEXT: Record<Grade, string> = { A: 'Excellent', B: 'Bon', C: 'Moyen', D: 'Faible', E: 'Très faible' };
@@ -68,6 +67,7 @@ export default async function Conversion({ params }: { params: Params }) {
   const period = isPeriod(asked) ? asked : 'tout';
   const tri: Sort = params.tri === 'ventes' || params.tri === 'taux' ? params.tri : 'mails';
   const [c, fresh] = await Promise.all([conversionBySchool(period), feedFreshness()]);
+  const keep = ['mois', 'jour'].map((k) => (params[k] ? `&${k}=${encodeURIComponent(String(params[k]))}` : '')).join('');
 
   const contacted = c.schools.filter((s) => s.mails > 0);
   const others = c.schools.filter((s) => s.mails === 0 && s.sales > 0).sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name));
@@ -82,17 +82,17 @@ export default async function Conversion({ params }: { params: Params }) {
   const ranked = contacted.filter((s) => !s.indicative && s.sales > 0).sort(order.taux);
   const best = ranked.find((s) => s.mails >= BEST_SAMPLE) ?? ranked[0];
   const span = c.from === c.to ? longDay(c.from) : `du ${shortDay(c.from)} au ${shortDay(c.to)}`;
-  const stale = fresh.filter((f) => Date.now() - f.at.getTime() > 30 * 60_000);
   const sortLink = (id: Sort, text: string) => (
-    <Link href={href(period, id)} className={`cv-sort${tri === id ? ' on' : ''}`} aria-current={tri === id ? 'true' : undefined}>{text}{tri === id ? ' ↓' : ''}</Link>
+    <Link href={href(period, id, keep)} className={`cv-sort${tri === id ? ' on' : ''}`} aria-current={tri === id ? 'true' : undefined}>{text}{tri === id ? ' ↓' : ''}</Link>
   );
 
   return (
-    <>
+    // Un seul bloc ancré (#conversion) entre le calendrier et les envois programmés, mêmes écarts que la page.
+    <div id="conversion" className="cv-block">
       <div className="cx-toolbar cv-head">
         <h2>Conversion par école <small>· {span}</small></h2>
         <nav className="cx-pills" aria-label="Période">
-          {PERIODS.map((p) => <Link key={p.id} href={href(p.id, tri)} aria-current={p.id === period ? 'page' : undefined}>{p.label}</Link>)}
+          {PERIODS.map((p) => <Link key={p.id} href={href(p.id, tri, keep)} aria-current={p.id === period ? 'page' : undefined}>{p.label}</Link>)}
         </nav>
       </div>
 
@@ -197,12 +197,9 @@ export default async function Conversion({ params }: { params: Params }) {
 
         <p className="help cv-help">
           Taux = ventes de l’école ÷ e-mails Smart Mail reçus par ses élèves, sur la même période. Une vente suit souvent l’e-mail d’un jour : les périodes longues sont plus justes.
-          {' '}{fresh.length
-            ? <>Smart Mail mis à jour : {fresh.map((f) => `${SERVER[f.source] ?? f.source} ${at(f.at)}`).join(', ')}{stale.length ? <strong className="cx-flag"> · ⚑ {stale.map((f) => SERVER[f.source] ?? f.source).join(' et ')} sans nouvelles depuis plus de 30 min</strong> : null}.</>
-            : <strong className="cx-flag">⚑ Aucun chiffre Smart Mail reçu.</strong>}
-          {' '}<Link href="/admin?tab=calendrier">Calendrier des envois</Link>
+          {' '}L’heure des derniers chiffres Smart Mail est sous le calendrier.
         </p>
       </section>
-    </>
+    </div>
   );
 }
