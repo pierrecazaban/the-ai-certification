@@ -3150,3 +3150,18 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 #pr-show-faits:checked ~ .pr-head label[for="pr-show-faits"] .pr-dot-done { background: rgba(255,255,255,.2); color: #fff; }
 #pr-show-afaire:focus-visible ~ .pr-head label[for="pr-show-afaire"], #pr-show-faits:focus-visible ~ .pr-head label[for="pr-show-faits"] { outline: 3px solid var(--gold-mid); outline-offset: 2px; }
 @media (max-width: 640px) { .pr-head .cx-pills label { padding: 5px 11px; font-size: 12.5px; } }
+/* Dashboard (29/11) : Conversion et E-mails en un seul bloc à onglets « classeur » posés sur la carte ; bascule instantanée
+   (boutons radio cachés). L'onglet actif est blanc et se fond dans la carte, l'autre reste en retrait. */
+.ce { min-width: 0; }
+.ce-radio { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+#ce-tab-conv:checked ~ .ce-panel-mails, #ce-tab-mails:checked ~ .ce-panel-conv { display: none; }
+.ce-tabs { position: relative; z-index: 1; display: flex; gap: 4px; padding-left: 14px; margin-bottom: -1px; }
+.ce-tabs label { padding: 10px 20px 9px; border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--cream);
+  font-size: 14px; font-weight: 700; color: var(--muted); cursor: pointer; user-select: none; transition: color .15s, background .15s; }
+.ce-tabs label:hover { color: var(--navy); }
+#ce-tab-conv:checked ~ .ce-tabs label[for="ce-tab-conv"], #ce-tab-mails:checked ~ .ce-tabs label[for="ce-tab-mails"] {
+  background: var(--paper); color: var(--navy); box-shadow: inset 0 3px 0 var(--navy); padding-bottom: 10px; margin-bottom: -1px; }
+#ce-tab-conv:focus-visible ~ .ce-tabs label[for="ce-tab-conv"], #ce-tab-mails:focus-visible ~ .ce-tabs label[for="ce-tab-mails"] { outline: 3px solid var(--gold-mid); outline-offset: 2px; }
+.ce-panel > .cv-block > .cx-card, .ce-panel > .cx-card { position: relative; }
+@media (max-width: 640px) { .ce-tabs { padding-left: 8px; } .ce-tabs label { padding: 9px 16px 8px; font-size: 13.5px; } }
+

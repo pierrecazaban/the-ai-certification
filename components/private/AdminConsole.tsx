@@ -21,8 +21,7 @@ import { fullNameOf } from '@/lib/names';
 import RevenueChart from '@/components/private/RevenueChart';
 import { payReminderStatus } from '@/lib/payReminder';
 import MailFrame from '@/components/private/MailFrame';
-import SendCalendar from '@/components/private/SendCalendar';
-import Conversion from '@/components/private/Conversion';
+import ConversionEmails from '@/components/private/ConversionEmails';
 
 // Admin console, rendered by app/[locale]/page.tsx for signed-in admins only.
 // It has no route of its own, so for anyone else its address behaves like any unknown address.
@@ -175,11 +174,8 @@ async function Overview({ name, msg, params }: { name: string; msg: string; para
         <RevenueChart />
       </Suspense>
 
-      {/* Conversion par école (29/11) : à la place de « Buyers by school », podium et tableau par ventes ou par taux. */}
-      <Conversion params={params} />
-
-      {/* Calendrier des e-mails (29/11) : passé dans le Dashboard sous la conversion ; l'onglet « Envois » n'existe plus. */}
-      <SendCalendar params={params} />
+      {/* Conversion par école et calendrier des e-mails (29/11) : un seul bloc à deux onglets (Conversion, E-mails). */}
+      <ConversionEmails params={params} />
 
       <section className="cx-card" id="invite">
         <h2>Invite link · free access</h2>
@@ -360,7 +356,7 @@ async function Students({ q, status, lines }: { q: string; status: string; lines
           {total - rows.length > STUDENTS_PAGE && <>{' · '}<Link href={`${listHref({ lignes: 'tout' })}#etudiant-${rows.length}`}>Show all {fmt(total)}</Link></>}
         </p>
       )}
-      <p className="help" style={{ marginTop: 10 }}><Link href="/admin?tab=emails">All emails sent</Link> (ambassadors and tickets included) · <Link href="/admin#calendrier">Calendrier des e-mails Dear Students</Link> (Smart Mail, jour par jour)</p>
+      <p className="help" style={{ marginTop: 10 }}><Link href="/admin?tab=emails">All emails sent</Link> (ambassadors and tickets included) · <Link href="/admin?onglet=emails#calendrier">Calendrier des e-mails Dear Students</Link> (Smart Mail, jour par jour)</p>
     </section>
   );
 }
