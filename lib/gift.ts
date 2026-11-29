@@ -14,29 +14,8 @@ export const GIFT_CENTS = 10_000;
 export const GIFT_CURRENCY = 'EUR';
 export const GIFT_NEEDED = 3;
 export const GIFT_LABEL = 'Welcome gift: 3 ambassadors from new schools';
-// Numéros Smart Mail du second serveur (Paris) décalés côté site (SMARTMAIL_UID_DECALAGE).
-const PARIS_OFFSET = 1_000_000;
-const ownAccount = (uid: number) => (uid >= PARIS_OFFSET ? `smartmail-paris:${uid - PARIS_OFFSET}` : `smartmail-ovh:${uid}`);
 
 export type GiftReason = '' | 'personal' | 'same_school' | 'smartmail' | 'taken';
-
-/** Les comptes Smart Mail qui ont envoyé ou programmé des e-mails, avec leur domaine. */
-async function smartMailAccounts() {
-  const [feeds, sent] = await Promise.all([
-    sql('select source, accounts, planning from smartmail_send_feed'),
-    sql('select distinct source, account from smartmail_sends'),
-  ]);
-  const used = new Set(sent.map((r) => `${r.source}:${r.account}`));
-  const out: { key: string; domain: string }[] = [];
-  for (const f of feeds) {
-    const planned = new Set(((f.planning as { id: number }[]) ?? []).map((p) => Number(p.id)));
-    for (const a of (f.accounts as { id: number; domain: string }[]) ?? []) {
-      const key = `${f.source}:${a.id}`;
-      if (used.has(key) || planned.has(Number(a.id))) out.push({ key, domain: String(a.domain ?? '').toLowerCase() });
-    }
-  }
-  return out;
-}
 
 /** Fige les filleuls arrivés sur leur Dashboard par Smart Mail et pas encore jugés (tous, ou un seul). */
 export async function freezeInvitees(onlyUser?: string) {
@@ -50,40 +29,19 @@ export async function freezeInvitees(onlyUser?: string) {
     onlyUser ? [onlyUser] : [],
   );
   if (!rows.length) return;
-  const accounts = await smartMailAccounts();
-  const inviters = await sql(
-    `select a.user_id::text as id, lower(split_part(u.email, '@', 2)) as domain,
-            coalesce((select array_agg(c.university_id::text) from school_claims c where c.user_id = a.user_id), '{}') as claims
-       from ambassadors a join users u on u.id = a.user_id where a.user_id::text = any($1::text[])`,
-    [[...new Set(rows.map((r) => String(r.inviter)))]],
-  );
-  const domains = [...new Set([...rows, ...accounts, ...inviters].map((r) => String(r.domain ?? '')).filter((d) => d && !GENERIC.test(d)))];
+  // Tout le monde est éligible (29/11, sa demande) : un filleul d'une école déjà couverte devient une session de secours
+  // dans Smart Mail. Le cadeau compte les écoles différentes (1 au plus par école) : seule l'école est notée.
+  const domains = [...new Set(rows.map((r) => String(r.domain ?? '')).filter((d) => d && !GENERIC.test(d)))];
   const schools = await schoolsOfDomains(domains);
-  const schoolOf = (d: string) => {
-    const x = schools.get(d);
-    return x?.id ? { key: x.id, name: x.name } : { key: `domaine:${d}`, name: d };
-  };
-  const taken = new Set((await sql('select school_key from gift_invitees where eligible')).map((r) => String(r.school_key)));
   for (const r of rows) {
     const domain = String(r.domain ?? '');
-    let reason: GiftReason = '';
-    let school = { key: '', name: '' };
-    if (!domain || GENERIC.test(domain)) reason = 'personal';
-    else {
-      school = schoolOf(domain);
-      const inv = inviters.find((i) => i.id === r.inviter);
-      const mine = new Set<string>([...((inv?.claims as string[]) ?? []), ...(inv?.domain && !GENERIC.test(String(inv.domain)) ? [schoolOf(String(inv.domain)).key] : [])]);
-      const own = ownAccount(Number(r.smartmail_id));
-      if (mine.has(school.key)) reason = 'same_school';
-      else if (accounts.some((a) => a.key !== own && a.domain && !GENERIC.test(a.domain) && schoolOf(a.domain).key === school.key)) reason = 'smartmail';
-      else if (taken.has(school.key)) reason = 'taken';
-    }
-    const [made] = await sql(
+    const x = schools.get(domain);
+    const school = x?.id ? { key: x.id, name: x.name } : { key: `domaine:${domain}`, name: GENERIC.test(domain) ? '' : domain };
+    await sql(
       `insert into gift_invitees (invitee, inviter_id, domain, school_key, school_name, eligible, reason)
-       values ($1, $2::uuid, $3, $4, $5, $6, $7) on conflict do nothing returning eligible`,
-      [`u:${r.id}`, r.inviter, domain, school.key, school.name, reason === '', reason],
+       values ($1, $2::uuid, $3, $4, $5, true, '') on conflict do nothing`,
+      [`u:${r.id}`, r.inviter, domain, school.key, school.name],
     );
-    if (made?.eligible) taken.add(school.key);
   }
 }
 
@@ -101,14 +59,15 @@ export async function giftStatus(userId: string): Promise<GiftStatus> {
   const [[claimed], people, [w]] = await Promise.all([
     sql('select claimed_at from ambassador_gifts where user_id::text = $1', [userId]),
     sql(
-      `select g.school_name, g.eligible, g.reason, u.first_name, u.last_name
+      `select g.school_name, g.eligible, g.reason, u.first_name, u.last_name, coalesce(nullif(g.school_key, ''), 'domaine:' || g.domain) as school_key
          from gift_invitees g join users u on g.invitee = 'u:' || u.id::text
         where g.inviter_id::text = $1 and g.reason <> 'before' order by g.eligible desc, g.seen_at`,
       [userId],
     ),
     sql(`select count(*)::int as n from ambassadors where parent_user_id::text = $1 and smartmail_id is null`, [userId]),
   ]);
-  const count = people.filter((p) => p.eligible).length;
+  // 1 au plus par école : le cadeau compte les écoles différentes de ses filleuls.
+  const count = new Set(people.filter((p) => p.eligible).map((p) => String(p.school_key))).size;
   return {
     claimedAt: claimed ? String(claimed.claimed_at) : null,
     count,
@@ -122,7 +81,7 @@ export async function giftStatus(userId: string): Promise<GiftStatus> {
 export async function claimGift(userId: string): Promise<'gift_claimed' | 'gift_locked' | 'gift_already'> {
   const [u] = await sql(`select role from users where id::text = $1`, [userId]);
   if (u?.role !== 'ambassador') return 'gift_locked';
-  const [c] = await sql(`select count(*)::int as n from gift_invitees where inviter_id::text = $1 and eligible`, [userId]);
+  const [c] = await sql(`select count(distinct coalesce(nullif(school_key, ''), 'domaine:' || domain))::int as n from gift_invitees where inviter_id::text = $1 and eligible`, [userId]);
   if (Number(c?.n ?? 0) < GIFT_NEEDED) return 'gift_locked';
   const id = randomUUID();
   const [made] = await sql(

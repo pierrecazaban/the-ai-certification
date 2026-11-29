@@ -646,6 +646,8 @@ insert into gift_invitees (invitee, inviter_id, domain, reason)
      and not exists (select 1 from gift_invitees where invitee = '#seed')
   on conflict do nothing;
 insert into gift_invitees (invitee, reason) values ('#seed', 'seed') on conflict do nothing;
+-- Tout le monde eligible (29/11) : les filleuls deja notes non eligibles le deviennent (sauf ceux d avant le lancement).
+update gift_invitees set eligible = true, reason = '' where reason in ('personal', 'same_school', 'smartmail', 'taken');
 create table if not exists ambassador_gifts (
   user_id uuid primary key,
   commission_id uuid not null,
