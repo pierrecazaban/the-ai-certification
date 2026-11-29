@@ -22,12 +22,26 @@ const shown = (k: ArrivalKind, path: string | boolean) =>
 const at = (d: string | Date) =>
   new Date(d).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
+// Achat fait plus de 2 h avant la visite (29/11) : l'onglet de l'achat est resté ouvert. Le cours change de page sans
+// recharger, donc le navigateur garde la confirmation (ou Stripe) comme page d'origine de l'onglet et la renvoie à chaque
+// rechargement (Chrome recharge seul les onglets endormis). Ce n'est pas une nouvelle vente.
+const day = (d: string | Date) => new Date(d).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short' });
+function oldPurchase(a: Pick<Arrival, 'at' | 'who_paid_at'>) {
+  if (!a.who_paid_at) return null;
+  return new Date(a.at).getTime() - new Date(a.who_paid_at).getTime() > 2 * 3600_000 ? day(a.who_paid_at) : null;
+}
+const reopened = (d: string) => `onglet ouvert depuis son achat du ${d}, rechargé par le navigateur : pas une nouvelle vente`;
+const shownRow = (a: Arrival) =>
+  a.path.startsWith('/confirmation') && oldPurchase(a) ? { label: 'Confirmation rechargée', tone: 'tone-muted' } : shown(a.kind, a.path);
+
 // Pages du site qui envoient vers /login d'elles-mêmes : c'est attendu, on le dit à côté de la ligne.
-function note(a: Pick<Arrival, 'kind' | 'ref' | 'path'>) {
+function note(a: Arrival) {
+  const old = oldPurchase(a);
+  if (a.path.startsWith('/confirmation') && old) return reopened(old);
   if (a.kind !== 'interne') return '';
   const path = a.ref.replace(/^https?:\/\/[^/]+/, '');
   if (a.path.startsWith('/space')) {
-    if (path.startsWith('/confirmation')) return 'depuis sa page de confirmation (le mot de passe choisi est noté à part dans le registre)';
+    if (path.startsWith('/confirmation')) return old ? reopened(old) : 'depuis sa page de confirmation (le mot de passe choisi est noté à part dans le registre)';
     if (path === '/login' || path.startsWith('/login/')) return 'juste après la connexion';
     return '';
   }
@@ -95,7 +109,7 @@ export default async function LoginArrivals() {
         {rows.map((a, i) => (
           <li key={`${a.at}-${i}`} style={item}>
             <div style={top}>
-              <span className={`cx-badge ${shown(a.kind, a.path).tone}`}>{shown(a.kind, a.path).label}</span>
+              <span className={`cx-badge ${shownRow(a).tone}`}>{shownRow(a).label}</span>
               <small style={{ ...muted, fontVariantNumeric: 'tabular-nums' }}>{at(a.at)}</small>
             </div>
             <div style={wrap}>{a.ref || '—'}</div>

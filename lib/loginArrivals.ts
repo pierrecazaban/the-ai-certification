@@ -96,6 +96,8 @@ export type Arrival = {
   fetch_site: string; country: string; device: string; browser: string; bot: boolean;
   /** Numéros d'inscription du membre (espace) ou de la page de confirmation, et les noms correspondants. */
   who_ref: string; who_name: string | null;
+  /** Heure du paiement de ces inscriptions (29/11) : une visite bien après l'achat n'est pas une vente. */
+  who_paid_at: string | null;
 };
 export type OriginCount = { kind: ArrivalKind; host: string; conf: boolean; day: number; week: number; last: string };
 
@@ -104,7 +106,9 @@ export async function latestArrivals(limit = 150): Promise<Arrival[]> {
   return (await sql(
     `select a.at, a.path, a.query, a.ref, a.host, a.kind, a.fetch_site, a.country, a.device, a.browser, a.bot, w.who_ref,
             (select string_agg(r.first_name || ' ' || r.last_name, ', ') from registrations r
-              where r.reference = any(string_to_array(nullif(w.who_ref, ''), ' '))) as who_name
+              where r.reference = any(string_to_array(nullif(w.who_ref, ''), ' '))) as who_name,
+            (select max(r.paid_at) from registrations r
+              where r.reference = any(string_to_array(nullif(w.who_ref, ''), ' ')) and r.status = 'paid') as who_paid_at
      from login_arrivals a
      cross join lateral (select coalesce(nullif(a.who, ''), substring(a.query from 'ref=([A-Za-z0-9-]+)'), '') as who_ref) w
      where a.host not like '%.invalid' order by a.at desc limit $1`,
