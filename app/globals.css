@@ -2948,6 +2948,26 @@ main > section.sc-detail::before { content: none; } /* pas de vague dorée du si
   .cv-place-who strong { font-size: 19px; }
   .cv-place.p1 .cv-place-who strong { font-size: 22px; }
 }
+/* Podium compact sur iPhone (29/11, « trop grand ») : logos, chiffres et marches plus petits, moins de marges. */
+@media (max-width: 640px) {
+  .cv-podium h3 { margin-bottom: 8px !important; font-size: 14.5px; }
+  .cx-card.cv .cv-podium { margin: 2px 0 12px; padding-bottom: 12px; }
+  .cv-podium ol { gap: 6px; }
+  .cv-place { gap: 5px; }
+  .cv-place-who { gap: 0; }
+  .cv-place-who .cv-logo { width: 30px !important; height: 30px !important; border-radius: 8px; margin-bottom: 4px; font-size: 12px !important; }
+  .cv-place.p1 .cv-place-who .cv-logo { width: 36px !important; height: 36px !important; }
+  .cv-place-name { font-size: 12.5px; }
+  .cv-place-who strong { font-size: 16px; }
+  .cv-place.p1 .cv-place-who strong { font-size: 19px; }
+  .cv-place-who small { font-size: 11px; line-height: 1.3; }
+  .cv-step { height: 26px; border-radius: 8px 8px 2px 2px; border-top-width: 2px; }
+  .cv-place.p2 .cv-step { height: 36px; }
+  .cv-place.p1 .cv-step { height: 48px; }
+  .cv-rank { font-size: 15px; }
+  .cv-place.p1 .cv-rank { font-size: 18px; }
+  .cv-rank sup { font-size: 8.5px; vertical-align: 6px; }
+}
 .ev-jump { margin: 0; }
 .cv-block, .sc[id], .sc-detail[id] { scroll-margin-top: 16px; }
 .cv-kpis { margin-bottom: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
