@@ -129,7 +129,11 @@ export default function OutreachVisual({ initial }: { initial?: Data }) {
           <Bars days={d.days} field="accepted" title="Acceptations par jour" />
         </div>
       </div>
-      <Schools d={d} />
+      {/* Replié après « Acceptations par jour » (29/11, à sa demande) : la grille des écoles cibles au dépliage. */}
+      <details className="ov-fold">
+        <summary>Les {d.schoolOrder.length} écoles cibles</summary>
+        <Schools d={d} />
+      </details>
     </section>
   );
 }

@@ -3386,3 +3386,9 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
     padding: 9px 6px 8px; font-size: 12.5px; gap: 4px; flex-wrap: wrap; }
   .ft-n { min-width: 0; padding: 0 5px; font-size: 10.5px; line-height: 16px; }
 }
+
+/* Tableau de bord de Prospection (29/11) : la grille des écoles cibles repliée. */
+.ov-fold { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ov-fold > summary { cursor: pointer; font-size: 14px; font-weight: 700; color: var(--navy); }
+.ov-fold[open] > summary { margin-bottom: 10px; }
+.ov-fold .ov-schools > figcaption { display: none; }
