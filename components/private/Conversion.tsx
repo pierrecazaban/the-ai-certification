@@ -23,7 +23,7 @@ type PodiumKind = 'taux' | 'ventes';
 /** 1 830 € (chiffre d'affaires, sans centimes). */
 const eur = (cents: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(cents / 100).replace(/\u202f/g, '\u00a0');
 const BEST_SAMPLE = 1000;
-const SHOWN = 5; // écoles visibles avant « Voir les autres écoles »
+const SHOWN = Number.POSITIVE_INFINITY; // toutes les écoles toujours dépliées (29/11, à sa demande) ; plus de « Voir les N autres »
 
 const GRADE_TEXT: Record<Grade, string> = { A: 'Excellent', B: 'Bon', C: 'Moyen', D: 'Faible', E: 'Très faible' };
 const gradeRule = (g: Grade) => {
