@@ -3306,9 +3306,29 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 .pa-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .pa-avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--line); }
 .pa-initial { display: inline-grid; place-items: center; background: var(--navy); color: #fff; font-weight: 800; font-size: 15px; }
-.pa-name { display: inline-flex; align-items: center; gap: 6px; }
-.pa-li { display: inline-flex; line-height: 0; }
-.pa-li .nw-logo { border-radius: 3px; }
+.pa-title { display: flex; align-items: center; gap: 12px; }
+.pa-title .nw-logo { flex: none; width: 30px; height: 30px; border-radius: 6px; }
+/* Comptes qui prospectent, compact (29/11, « trop d'espace blanc sur iPhone ») : réglages sur une ligne, liste au lieu du
+   tableau sur téléphone. */
+.pa-sub { white-space: nowrap; }
+.pa-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 14px; font-size: 14px; }
+.pa-check { display: inline-flex; align-items: center; gap: 8px; }
+.pa-max { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.pa-max input { width: 64px; min-height: 36px; padding: 0 10px; font: inherit; color: var(--navy); border: 1px solid #C8CED9; border-radius: 10px; background: #fff; }
+.pa-form .btn { min-height: 36px; }
+.pa-list { display: none; }
+@media (max-width: 640px) {
+  .pa-table { display: none; }
+  .pa-list { display: block; list-style: none; margin: 0; padding: 0; }
+  .pa-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .pa-list li:last-child { border-bottom: 0; }
+  .pa-list-main { min-width: 0; flex: 1; }
+  .pa-list-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pa-list-main small { display: block; color: var(--muted); font-size: 12px; line-height: 1.4; }
+  .pa-form { gap: 8px 12px; font-size: 13.5px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .pa-title { gap: 10px; }
+  .pa-title .nw-logo { width: 26px; height: 26px; }
+}
 
 
 /* Cadeau de bienvenue des ambassadeurs (29/11, components/private/GiftCard.tsx) : sobre, marine. */

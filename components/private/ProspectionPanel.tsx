@@ -1,10 +1,9 @@
-import { prospectAccountAction, prospectContactAction, prospectSchoolAction, prospectSettingsAction } from '@/lib/prospectionActions';
+import { prospectAccountAction, prospectContactAction, prospectSchoolAction } from '@/lib/prospectionActions';
 import { outreachContactedAction } from '@/lib/privateActions';
 import type { Prospect } from '@/lib/outreach';
 import type { ReactNode } from 'react';
 import { accountsOverview, contactList, schoolBaseSummary } from '@/lib/prospection';
 import { contactLink, NETWORK_LABEL, type ContactNetwork } from '@/lib/contactNormalize';
-import { getConfig } from '@/lib/outreach';
 import { logoKey, NetworkLogo } from '@/components/private/NetworkLogo';
 import { sql } from '@/lib/db';
 
@@ -22,12 +21,13 @@ const CONTACT_STATUS: Record<string, { label: string; tone: string }> = {
 
 /** « Comptes qui prospectent » (29/11 : tout en bas de l'onglet, juste au-dessus du tableau de bord, sans texte d'aide). */
 export async function ProspectingAccounts({ params }: { params: Record<string, string | string[] | undefined> }) {
-  const [accounts, config] = await Promise.all([accountsOverview(), getConfig()]);
+  const accounts = await accountsOverview();
   const picked = typeof params.compte === 'string' ? accounts.find((a) => a.id === params.compte) : undefined;
   return (
     <section className="cx-card" id="comptes">
-      <h2>Comptes qui prospectent</h2>
-      <div style={{ overflowX: 'auto' }}>
+      {/* Tous les comptes sont des comptes LinkedIn (29/11) : un grand logo LinkedIn devant le titre, plus de logo par ligne. */}
+      <h2 className="pa-title"><NetworkLogo network="linkedin" size={30} />Comptes qui prospectent</h2>
+      <div className="pa-table" style={{ overflowX: 'auto' }}>
         <table className="cx-table">
           <thead><tr><th>Compte</th><th>État</th><th className="num">Invitations (jour / 7 j)</th><th className="num">Acceptées</th><th className="num">Contacts</th><th>Écoles en cours</th><th>Dernier passage</th><th /></tr></thead>
           <tbody>
@@ -36,20 +36,15 @@ export async function ProspectingAccounts({ params }: { params: Record<string, s
               return (
                 <tr key={String(a.id)}>
                   <td>
-                    {/* Photo ronde (Pierre) ou initiale, et le logo LinkedIn qui mène au profil du compte (29/11). */}
+                    {/* Photo ronde (Pierre) ou initiale (29/11). */}
                     <div className="pa-who">
                       {a.id === 'pierre'
                         // eslint-disable-next-line @next/next/no-img-element
                         ? <img className="pa-avatar" src="/equipe/pierre.jpg" alt="" width={36} height={36} loading="lazy" decoding="async" />
                         : <span className="pa-avatar pa-initial" aria-hidden="true">{(String(a.name || 'A').trim()[0] ?? 'A').toUpperCase()}</span>}
                       <div>
-                        <span className="pa-name">
-                          <a href={`?tab=prospection&compte=${encodeURIComponent(String(a.id))}#comptes`}><strong>{a.id === 'pierre' ? 'Pierre' : String(a.name || 'Ambassadeur')}</strong></a>
-                          {a.linkedin_url
-                            ? <a className="pa-li" href={String(a.linkedin_url)} target="_blank" rel="noopener noreferrer" title="Profil LinkedIn"><NetworkLogo network="linkedin" size={16} /></a>
-                            : <span className="pa-li"><NetworkLogo network="linkedin" size={16} /></span>}
-                        </span>
-                        <small>{a.id === 'pierre' ? 'ton compte' : String(a.email ?? '')}</small>
+                        <a href={`?tab=prospection&compte=${encodeURIComponent(String(a.id))}#comptes`}><strong>{a.id === 'pierre' ? 'Pierre' : String(a.name || 'Ambassadeur')}</strong></a>
+                        <small className="pa-sub">{a.id === 'pierre' ? 'ton compte' : String(a.email ?? '')}</small>
                       </div>
                     </div>
                   </td>
@@ -59,7 +54,7 @@ export async function ProspectingAccounts({ params }: { params: Record<string, s
                   <td className="num">{Number(a.contacts)}</td>
                   <td>{String(a.schools ?? '') || '—'}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{when(a.last_pass_at)}</td>
-                  <td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
                     {(a.status === 'active' || a.status === 'paused') && (
                       <form action={prospectAccountAction}>
                         <input type="hidden" name="id" value={String(a.id)} />
@@ -74,17 +69,28 @@ export async function ProspectingAccounts({ params }: { params: Record<string, s
           </tbody>
         </table>
       </div>
+      {/* Téléphone (29/11) : une ligne compacte par compte au lieu du tableau trop large. */}
+      <ul className="pa-list">
+        {accounts.map((a) => {
+          const st = ACCOUNT_STATUS[String(a.status)] ?? { label: String(a.status), tone: 'muted' };
+          return (
+            <li key={String(a.id)}>
+              {a.id === 'pierre'
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img className="pa-avatar" src="/equipe/pierre.jpg" alt="" width={36} height={36} loading="lazy" decoding="async" />
+                : <span className="pa-avatar pa-initial" aria-hidden="true">{(String(a.name || 'A').trim()[0] ?? 'A').toUpperCase()}</span>}
+              <div className="pa-list-main">
+                <div className="pa-list-top">
+                  <a href={`?tab=prospection&compte=${encodeURIComponent(String(a.id))}#comptes`}><strong>{a.id === 'pierre' ? 'Pierre' : String(a.name || 'Ambassadeur')}</strong></a>
+                  <span className={`cx-badge tone-${st.tone}`}>{st.label}</span>
+                </div>
+                <small>{Number(a.invites_today)} invit. aujourd’hui · {Number(a.accepted)}/{Number(a.invited)} acceptées · {Number(a.contacts)} contact{Number(a.contacts) > 1 ? 's' : ''} · {when(a.last_pass_at)}</small>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
       {picked && <AccountDetail id={String(picked.id)} name={picked.id === 'pierre' ? 'Pierre' : String(picked.name || 'Ambassadeur')} />}
-      <form action={prospectSettingsAction} className="form" style={{ marginTop: 14, display: 'flex', gap: 14, alignItems: 'end', flexWrap: 'wrap' }}>
-        <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <input type="checkbox" name="enabled" defaultChecked={config.ambEnabled === true} /> Prospection par les ambassadeurs en service
-        </label>
-        <div className="field" style={{ margin: 0 }}>
-          <label htmlFor="pr-max">Comptes d’ambassadeurs au plus</label>
-          <input id="pr-max" name="max" type="number" min={0} max={50} defaultValue={config.ambMaxAccounts ?? 10} style={{ width: 90 }} />
-        </div>
-        <button className="btn btn-sm" type="submit">Enregistrer</button>
-      </form>
     </section>
   );
 }

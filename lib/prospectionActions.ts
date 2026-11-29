@@ -8,7 +8,6 @@ import { currentUser } from './auth';
 import { describeForm, logAdmin } from './adminLog';
 import { PRIVATE_SLUGS } from './private';
 import { sql } from './db';
-import { saveConfig } from './outreach';
 import { addDiscoveredSchools, adminSetAccount, ambAccountId, requestConnect, requestStop, schoolKey, setContactStatus, setSchoolFlags } from './prospection';
 
 async function admin(action: string, formData?: FormData) {
@@ -67,12 +66,6 @@ export async function prospectSchoolAddAction(formData: FormData) {
 }
 
 /** Prospection par les ambassadeurs : en service ou non, et le nombre de comptes au plus (pilote). */
-export async function prospectSettingsAction(formData: FormData) {
-  await admin('prospectSettingsAction', formData);
-  const max = Math.round(Number(formData.get('max')));
-  await saveConfig({ ambEnabled: formData.get('enabled') === 'on', ...(Number.isFinite(max) && max >= 0 ? { ambMaxAccounts: Math.min(50, max) } : {}) });
-  back('pr_saved', 'comptes');
-}
 
 // ---------------------------------------------------------------- côté ambassadeur
 

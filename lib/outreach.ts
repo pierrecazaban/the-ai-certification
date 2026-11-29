@@ -64,9 +64,10 @@ export async function getConfig(): Promise<OutreachConfig> {
     followUpAfterDays: clamp(c.followUpAfterDays, 30, DEFAULT_CONFIG.followUpAfterDays),
     withdrawAfterDays: clamp(c.withdrawAfterDays, 60, DEFAULT_CONFIG.withdrawAfterDays),
     searchCooldownDays: clamp(c.searchCooldownDays, 60, DEFAULT_CONFIG.searchCooldownDays),
-    // Allumée depuis le 26/11 au soir (« mets en marche », service de Paris prêt et vérifié) ; l'admin l'éteint d'une case.
-    ambEnabled: c.ambEnabled !== false,
-    ambMaxAccounts: clamp(c.ambMaxAccounts, 50, 10),
+    // Depuis le 29/11 (à sa demande) : tous les comptes prospectent, sans limite de nombre ; plus de réglage dans l'admin.
+    // (Le service de Paris ne lit que `enabled` et son nombre de navigateurs ; la limite ne servait qu'aux nouvelles connexions.)
+    ambEnabled: true,
+    ambMaxAccounts: 1_000_000,
   };
 }
 
