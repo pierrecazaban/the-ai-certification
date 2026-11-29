@@ -22,6 +22,7 @@ import RevenueChart from '@/components/private/RevenueChart';
 import { payReminderStatus } from '@/lib/payReminder';
 import MailFrame from '@/components/private/MailFrame';
 import ConversionEmails from '@/components/private/ConversionEmails';
+import AdminTabs from '@/components/private/AdminTabs';
 
 // Admin console, rendered by app/[locale]/page.tsx for signed-in admins only.
 // It has no route of its own, so for anyone else its address behaves like any unknown address.
@@ -59,16 +60,25 @@ const MERGED: Record<string, string> = {
   calendrier: 'apercu', envois: 'apercu', conversion: 'apercu', commissions: 'tickets',
 };
 
+// Dashboard, Communication et Prospection à bascule instantanée (29/11, à sa demande) : rendus ensemble, l'onglet demandé
+// avec tous ses paramètres, les deux autres dans leur état de départ, chacun dans son Suspense pour que le premier arrive
+// sans attendre les autres. AdminTabs (client) les montre un par un. Réglages et e-mails restent des pages à part.
+const INSTANT_TABS = ['apercu', 'tickets', 'prospection'] as const;
+
+/** The address part of the parameters (?tab=…&id=…), as the browser shows it. */
+const searchOf = (p: Params) => {
+  const s = new URLSearchParams();
+  for (const [k, v] of Object.entries(p)) if (k !== 'vue') for (const x of Array.isArray(v) ? v : v == null ? [] : [v]) s.append(k, x);
+  const q = s.toString();
+  return q ? `?${q}` : '';
+};
+
 export default async function AdminConsole({ admin, params }: { admin: User; params: Params }) {
   const asked = MERGED[String(params.tab ?? '')] ?? String(params.tab ?? '');
   const tab = ADMIN_TABS.some((t) => t.id === asked) || asked === 'reglages' ? asked : 'apercu'; // settings: the gear in the header
   const q = String(params.q ?? '').trim().toLowerCase();
-  const statusFilter = String(params.status ?? '');
   const id = String(params.id ?? '');
-  // Commissions dans « Retours & Commissions » (29/11) : ?tab=commissions garde son sens (fiche d'un ambassadeur avec &id=,
-  // message d'une action avec &msg=), le reste de l'onglet garde le sien (ticket ouvert, demandes d'école).
-  const commissionsAsked = String(params.tab ?? '') === 'commissions';
-  const msg = String(params.msg ?? '');
+  const instant = asked !== 'emails' && (INSTANT_TABS as readonly string[]).includes(tab);
 
   return (
     <div className="cx">
@@ -79,42 +89,65 @@ export default async function AdminConsole({ admin, params }: { admin: User; par
             <p><Link href="/admin#etudiants">← Back to the dashboard</Link></p>
             <Emails id={id} q={q} />
           </>
-        ) : tab === 'tickets' ? (
-          // Retours & Commissions (29/11) : les avis en haut, les commissions, puis les tickets. Un ticket ouvert ou la fiche
-          // d'un ambassadeur (commissions) s'affiche seul. Chaque bloc garde le filtre de l'autre (étoiles, statut).
-          commissionsAsked && id ? (
-            <Commissions id={id} msg={msg} />
-          ) : id ? (
-            <Tickets id={id} status={statusFilter} stars={String(params.stars ?? '')} />
-          ) : (
-            <>
-              <nav className="cx-jump ev-jump" aria-label="Sur cette page">
-                <a href="#avis">Avis</a>
-                <a href="#commissions">Commissions</a>
-                <a href="#tickets">Tickets</a>
-              </nav>
-              <div id="avis" className="cx-anchor"><Reviews stars={String(params.stars ?? '')} status={statusFilter} /></div>
-              {/* Commissions juste sous les avis (29/11, à sa demande), les tickets ensuite. */}
-              <div id="commissions" className="cx-anchor"><Commissions id="" msg={commissionsAsked ? msg : ''} /></div>
-              <div id="tickets" className="cx-anchor">
-                {/* Ambassadors asking for one more school: decided here, next to the other requests. */}
-                <SchoolRequests msg={commissionsAsked ? '' : msg} />
-                <Tickets id="" status={statusFilter} stars={String(params.stars ?? '')} />
-              </div>
-            </>
-          )
-        ) : tab === 'prospection' ? (
-          <Outreach params={params} />
-        ) : tab === 'reglages' ? (
-          <Settings params={params} />
+        ) : instant ? (
+          <AdminTabs
+            current={tab}
+            merged={MERGED}
+            urls={Object.fromEntries(INSTANT_TABS.map((t) => [t, t === tab ? searchOf(params) : `?tab=${t}`]))}
+            panels={Object.fromEntries(INSTANT_TABS.map((t) => [t, (
+              <Suspense fallback={<p className="help adm-wait">Chargement…</p>}>
+                <TabBody tab={t} admin={admin} params={t === tab ? params : { tab: t }} />
+              </Suspense>
+            )]))}
+          />
         ) : (
-          <>
-            <Overview name={admin.first_name} msg={String(params.msg ?? '')} params={params} />
-            <div id="etudiants" className="cx-anchor"><Students q={asked === 'etudiants' ? q : ''} status={asked === 'etudiants' ? statusFilter : ''} lines={asked === 'etudiants' ? String(params.lignes ?? '') : ''} /></div>
-          </>
+          <Settings params={params} />
         )}
       </main>
     </div>
+  );
+}
+
+/** One of the three instant tabs, drawn from its own parameters (the asked tab gets the address, the others none). */
+function TabBody({ tab, admin, params }: { tab: string; admin: User; params: Params }) {
+  const asked = MERGED[String(params.tab ?? '')] ?? String(params.tab ?? '');
+  const q = String(params.q ?? '').trim().toLowerCase();
+  const statusFilter = String(params.status ?? '');
+  const id = String(params.id ?? '');
+  // Commissions dans « Retours & Commissions » (29/11) : ?tab=commissions garde son sens (fiche d'un ambassadeur avec &id=,
+  // message d'une action avec &msg=), le reste de l'onglet garde le sien (ticket ouvert, demandes d'école).
+  const commissionsAsked = String(params.tab ?? '') === 'commissions';
+  const msg = String(params.msg ?? '');
+
+  if (tab === 'tickets') {
+    // Retours & Commissions (29/11) : les avis en haut, les commissions, puis les tickets. Un ticket ouvert ou la fiche
+    // d'un ambassadeur (commissions) s'affiche seul. Chaque bloc garde le filtre de l'autre (étoiles, statut).
+    if (commissionsAsked && id) return <Commissions id={id} msg={msg} />;
+    if (id) return <Tickets id={id} status={statusFilter} stars={String(params.stars ?? '')} />;
+    return (
+      <>
+        <nav className="cx-jump ev-jump" aria-label="Sur cette page">
+          <a href="#avis">Avis</a>
+          <a href="#commissions">Commissions</a>
+          <a href="#tickets">Tickets</a>
+        </nav>
+        <div id="avis" className="cx-anchor"><Reviews stars={String(params.stars ?? '')} status={statusFilter} /></div>
+        {/* Commissions juste sous les avis (29/11, à sa demande), les tickets ensuite. */}
+        <div id="commissions" className="cx-anchor"><Commissions id="" msg={commissionsAsked ? msg : ''} /></div>
+        <div id="tickets" className="cx-anchor">
+          {/* Ambassadors asking for one more school: decided here, next to the other requests. */}
+          <SchoolRequests msg={commissionsAsked ? '' : msg} />
+          <Tickets id="" status={statusFilter} stars={String(params.stars ?? '')} />
+        </div>
+      </>
+    );
+  }
+  if (tab === 'prospection') return <Outreach params={params} />;
+  return (
+    <>
+      <Overview name={admin.first_name} msg={msg} params={params} />
+      <div id="etudiants" className="cx-anchor"><Students q={asked === 'etudiants' ? q : ''} status={asked === 'etudiants' ? statusFilter : ''} lines={asked === 'etudiants' ? String(params.lignes ?? '') : ''} /></div>
+    </>
   );
 }
 

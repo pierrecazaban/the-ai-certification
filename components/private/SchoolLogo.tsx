@@ -11,6 +11,9 @@ const LOGO: Record<string, string> = {
   // 29/11 : Southwestern College (SWCCD, États-Unis), EDHEC, ICN.
   '5b02d9cc-458f-49e4-8fbd-bee5239c291e': 'swc', 'domaine:swccd.edu': 'swc',
   '94c51031-69d5-43e5-aad0-20ec89e239b0': 'edhec', '57c58a5b-4305-4ab0-a9d0-b17c1ca3332a': 'icn',
+  // 29/11 : Dauphine (Paris Dauphine-PSL), KU Leuven, Rennes School of Business.
+  '96576cd0-3728-56f5-a38f-51e42925320a': 'dauphine', '638fc07e-7a5d-5381-888c-e70e40244217': 'kuleuven',
+  'ae122cd8-24c7-4d4c-827c-af35ec0abdeb': 'rsb',
 };
 
 /** Le logo de l'école ; sans logo, son initiale sur une vignette grise. */

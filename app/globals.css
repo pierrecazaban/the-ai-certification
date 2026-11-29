@@ -497,6 +497,11 @@ a.cx-kpi:hover { border-color: var(--green-dark); }
 .cx-kpi small { font-size: 13px; color: var(--muted); }
 .cx-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
 .cx-card { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; min-width: 0; }
+/* Onglets instantanés de l'admin (29/11) : Dashboard, Communication et Prospection déjà dans la page, un seul visible
+   (components/private/AdminTabs.tsx). L'enveloppe ne change rien à la mise en page. */
+.adm-tab { display: contents; }
+.adm-tab[hidden] { display: none; }
+.adm-wait { padding: 24px 0; }
 .cx-card h2 { font-size: 20px; letter-spacing: -.3px; margin-bottom: 12px; }
 .cx-card h2 small { color: var(--muted); font-weight: 600; font-size: 15px; }
 .cx-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }

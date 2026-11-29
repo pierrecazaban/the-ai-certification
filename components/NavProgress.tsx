@@ -17,7 +17,8 @@ export default function NavProgress() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const start = () => { setBusy(true); clearTimeout(timer); timer = setTimeout(() => setBusy(false), 12000); };
     const onClick = (e: MouseEvent) => {
-      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      // Déjà pris en charge sur place (onglets instantanés de l'admin, 29/11) : rien à charger.
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
       if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
       if (a.hasAttribute('data-no-progress')) return; // ouvert sur place, rien à charger (cartes des jours du calendrier, 29/11)

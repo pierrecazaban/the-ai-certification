@@ -1,5 +1,5 @@
 // Logos des réseaux à côté des contacts donnés (admin › Prospection, 29/11, logos fournis par lui) : public/reseaux/.
-// Instagram, Snapchat, Telegram, Teams, Skype, LinkedIn, le téléphone et la caméra « Visio » sont les siens ; WhatsApp et TikTok
+// Instagram, Snapchat, Telegram, Teams, Skype, LinkedIn, le téléphone et Google Meet (logo 2026) sont les siens ; WhatsApp et TikTok
 // viennent de Simple Icons (couleurs officielles), l’e-mail est une vignette marine du site.
 const LOGOS = {
   instagram: { file: 'instagram.png', label: 'Instagram' },
@@ -8,7 +8,7 @@ const LOGOS = {
   teams: { file: 'teams.png', label: 'Teams' },
   skype: { file: 'skype.png', label: 'Skype' },
   linkedin: { file: 'linkedin.png', label: 'LinkedIn' },
-  visio: { file: 'visio.png', label: 'Visio' },
+  meet: { file: 'meet.png', label: 'Google Meet' },
   whatsapp: { file: 'whatsapp.svg', label: 'WhatsApp' },
   tiktok: { file: 'tiktok.svg', label: 'TikTok' },
   phone: { file: 'phone.png', label: 'Téléphone' },
@@ -27,7 +27,7 @@ const WORDS: [RegExp, LogoKey][] = [
   [/insta(gram)?\b|\big\s*:/i, 'instagram'],
   [/snap(chat)?\b/i, 'snapchat'],
   [/tik\s?tok/i, 'tiktok'],
-  [/visio|zoom\.us|\bzoom\b|meet\.google|google\s?meet|facetime|whereby|webex/i, 'visio'],
+  [/meet\.google|google\s?meet|\bg\s?meet\b/i, 'meet'],
 ];
 const EMAIL = /[^\s@:]+@[^\s@]+\.[a-z]{2,}/i;
 const PHONE = /(?:\+|00)\d[\d\s.\-()]{7,}\d|\b0[1-9](?:[\s.\-]?\d{2}){4}\b/;
