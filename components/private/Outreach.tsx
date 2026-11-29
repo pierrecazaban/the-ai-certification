@@ -5,6 +5,7 @@ import { leadLink, leadNetworkLabel } from '@/lib/leadNetworks';
 import OutreachLive from '@/components/private/OutreachLive';
 import OutreachVisual from '@/components/private/OutreachVisual';
 import ProspectionPanel from '@/components/private/ProspectionPanel';
+import { logoKey, NetworkLogo } from '@/components/private/NetworkLogo';
 import { linkedinsWithContacts } from '@/lib/prospection';
 
 // /admin › Prospection: the LinkedIn plan the script on the Mac follows, and where every prospect stands.
@@ -55,8 +56,13 @@ export default async function Outreach({ params }: { params: Record<string, stri
                       <td>{p.holder_name || '—'}<small>{p.email}</small></td>
                       <td>{p.school ?? '—'}</td>
                       <td>
-                        {leadNetworkLabel(p.network)} :{' '}
-                        {link ? <a href={link} target="_blank" rel="noopener noreferrer"><strong>{p.handle}</strong></a> : <strong>{p.handle}</strong>}
+                        <span className="nw">
+                          <NetworkLogo network={p.network} value={p.handle} />
+                          <span>
+                            {!logoKey(p.network, p.handle) && <>{leadNetworkLabel(p.network)} :{' '}</>}
+                            {link ? <a href={link} target="_blank" rel="noopener noreferrer"><strong>{p.handle}</strong></a> : <strong>{p.handle}</strong>}
+                          </span>
+                        </span>
                       </td>
                       <td>{p.schools || '—'}</td>
                       <td>{p.rating != null ? `${p.rating}/5` : '—'}</td>
@@ -87,7 +93,7 @@ export default async function Outreach({ params }: { params: Record<string, stri
                   <tr key={p.linkedin} style={p.contacted_at ? { opacity: 0.55 } : undefined}>
                     <td><a href={p.linkedin} target="_blank" rel="noopener noreferrer">{p.name || p.linkedin}</a></td>
                     <td>{p.school}</td>
-                    <td><strong>{p.contact}</strong></td>
+                    <td><span className="nw"><NetworkLogo network="" value={p.contact} /><strong>{p.contact}</strong></span></td>
                     <td>{when(p.contact_at)}</td>
                     <td>
                       <form action={outreachContactedAction}>

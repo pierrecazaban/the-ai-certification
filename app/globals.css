@@ -3135,3 +3135,7 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 .cv-auj { color: #A0A8BC; }
 .cv-auj.on { color: var(--violet); font-weight: 700; }
 
+
+/* Logos des réseaux à côté des contacts donnés (admin › Prospection, 29/11) : components/private/NetworkLogo.tsx. */
+.nw { display: inline-flex; align-items: flex-start; gap: 8px; }
+.nw-logo { flex: none; width: 20px; height: 20px; object-fit: contain; margin-top: 1px; }

@@ -2,6 +2,7 @@ import { prospectAccountAction, prospectContactAction, prospectSchoolAction, pro
 import { accountsOverview, contactList, schoolBaseSummary } from '@/lib/prospection';
 import { contactLink, NETWORK_LABEL, type ContactNetwork } from '@/lib/contactNormalize';
 import { getConfig } from '@/lib/outreach';
+import { logoKey, NetworkLogo } from '@/components/private/NetworkLogo';
 import { sql } from '@/lib/db';
 
 // /admin › Prospection (26/11) : les comptes qui prospectent (Pierre et les ambassadeurs), les contacts donnés, la base
@@ -91,9 +92,14 @@ export default async function ProspectionPanel({ params }: { params: Record<stri
                     <tr key={String(c.id)} style={done ? { opacity: 0.55 } : undefined}>
                       <td><a href={String(c.linkedin)} target="_blank" rel="noopener noreferrer">{String(c.name || 'Profil')}</a><small>{String(c.school ?? '')}</small></td>
                       <td>
-                        {NETWORK_LABEL[c.network as ContactNetwork] ?? String(c.network)} :{' '}
-                        {link ? <a href={link} target="_blank" rel="noopener noreferrer"><strong>{String(c.value)}</strong></a> : <strong>{String(c.value)}</strong>}
-                        {c.source === 'image' ? <small>lu sur une image</small> : null}
+                        <span className="nw">
+                          <NetworkLogo network={String(c.network)} value={String(c.value)} />
+                          <span>
+                            {!logoKey(String(c.network), String(c.value)) && <>{NETWORK_LABEL[c.network as ContactNetwork] ?? String(c.network)} :{' '}</>}
+                            {link ? <a href={link} target="_blank" rel="noopener noreferrer"><strong>{String(c.value)}</strong></a> : <strong>{String(c.value)}</strong>}
+                            {c.source === 'image' ? <small>lu sur une image</small> : null}
+                          </span>
+                        </span>
                       </td>
                       <td style={{ maxWidth: 320 }}><small>« {String(c.quote).slice(0, 220)} »</small></td>
                       <td>{c.account === 'pierre' ? 'Pierre' : String(c.account_name || 'Ambassadeur')}</td>
@@ -207,7 +213,7 @@ async function AccountDetail({ id, name }: { id: string; name: string }) {
                 <td><a href={String(p.linkedin)} target="_blank" rel="noopener noreferrer">{String(p.name || 'Profil')}</a></td>
                 <td>{String(p.school ?? '')}</td>
                 <td>{String(p.status)}<small>{p.messaged_at ? `message ${when(p.messaged_at)}` : p.accepted_at ? `acceptée ${when(p.accepted_at)}` : p.invited_at ? `invité ${when(p.invited_at)}` : ''}</small></td>
-                <td>{String(p.contact ?? '') || '—'}</td>
+                <td>{p.contact ? <span className="nw"><NetworkLogo network="" value={String(p.contact)} /><span>{String(p.contact)}</span></span> : '—'}</td>
               </tr>
             ))}
             {rows.length === 0 && <tr><td colSpan={4} className="empty">Personne encore pour ce compte.</td></tr>}
