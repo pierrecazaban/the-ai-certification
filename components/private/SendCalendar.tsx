@@ -16,7 +16,6 @@ const n = (v: number) => new Intl.NumberFormat('fr-FR').format(v).replace(/\u202
 const compact = (v: number) => (v < 10_000 ? n(v) : new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 1 }).format(v));
 const plural = (v: number, one: string, many = `${one}s`) => `${n(v)} ${v > 1 ? many : one}`;
 const parisDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
-const at = (d: Date) => d.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const longDay = (day: string, opts: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) =>
   new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', ...opts });
 const monthLabel = (month: string) => new Date(`${month}-15T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', month: 'long', year: 'numeric' });
@@ -155,12 +154,12 @@ export default async function SendCalendar({ params, between }: { params: Params
 
         <div className="sc-foot">
           <span className="sc-legend" aria-hidden="true">Moins {[1, 2, 3, 4, 5].map((l) => <i key={l} className={`lv-${l}`} />)} Plus</span>
-          <p className="help">
-            {fresh.length
-              ? <>Chiffres Smart Mail reçus : {fresh.map((f) => `${server(f.source)} ${at(f.at)}`).join(' · ')}{stale.length ? <strong className="cx-flag"> · ⚑ {stale.map((f) => server(f.source)).join(' et ')} ne répond plus depuis plus de 30 min</strong> : null}</>
-              : <strong className="cx-flag">⚑ Aucun chiffre Smart Mail reçu pour l’instant (envoi toutes les 10 minutes par chaque serveur).</strong>}
-            .{' '}Jours en heure de Paris. Seuls les e-mails Dear Students (« Chers étudiants ») partis des boîtes des ambassadeurs sont comptés, un par élève : ni les rappels de paiement, ni les connexions et mots de passe, ni les tickets (<Link href="/admin?tab=emails">e-mails du site</Link>).{' '}<a href="#conversion">Taux de conversion par école ↓</a>
-          </p>
+          {/* Texte d'explication retiré (29/11, à sa demande) : seule une alerte reste, quand Smart Mail ne donne plus ses chiffres. */}
+          {(!fresh.length || stale.length > 0) && (
+            <p className="help"><strong className="cx-flag">{fresh.length
+              ? `⚑ ${stale.map((f) => server(f.source)).join(' et ')} ne donne plus ses chiffres depuis plus de 30 min : le calendrier n’est pas à jour.`
+              : '⚑ Aucun chiffre Smart Mail reçu pour l’instant.'}</strong></p>
+          )}
         </div>
       </section>
 
