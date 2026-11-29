@@ -1,9 +1,10 @@
 import 'server-only';
 import { logAdmin } from './adminLog';
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { sql } from './db';
+import { browserAndOs, deviceOf } from './ua';
 import { memberLog } from './saleLog';
 import { DEFAULT_LOCALE, isLocale, type Locale } from './locales';
 import { PRIVATE_SLUGS } from './private';
@@ -94,7 +95,7 @@ export async function consumeLoginToken(token: string): Promise<User | null> {
   if (!rows[0]) return null;
   const [user] = await sql('select * from users where id = $1', [rows[0].user_id]);
   if (!user) return null;
-  return openSession(asUser(user)!);
+  return openSession(asUser(user)!, 'lien-mail');
 }
 
 const MIN_PASSWORD = 8;
@@ -131,7 +132,7 @@ export async function createNamedAccount(input: { first_name: string; last_name:
      values ($1, $2, $3, $4, $5, 'en-us', $6, $7) on conflict do nothing returning *`,
     [id, `${id}@no-email.invalid`, input.role, input.first_name.trim(), input.last_name.trim(), usernameOf(input.first_name, input.last_name), hashPassword(input.password)],
   );
-  return rows[0] ? openSession(asUser(rows[0])!) : null;
+  return rows[0] ? openSession(asUser(rows[0])!, 'compte-cree') : null;
 }
 
 export async function usernameTaken(first: string, last = '') {
@@ -155,7 +156,7 @@ export async function passwordLogin(email: string, password: string): Promise<Us
     ? checkPassword(password, row.password_hash)
     : adminEmails().includes(clean) && checkPassword(password, process.env.ADMIN_PASSWORD_HASH);
   if (!ok && user.role === 'admin') await logAdmin('ÉCHEC de connexion au compte admin', 'mot de passe incorrect', user);
-  return ok ? openSession(user) : null;
+  return ok ? openSession(user, 'mot-de-passe') : null;
 }
 
 // Les deux serveurs Smart Mail (voir middleware.ts). Chacun sait répondre pour les deux ; on les interroge ensemble,
@@ -212,10 +213,10 @@ export async function setPasswordWithToken(token: string, password: string): Pro
 }
 
 /** The first password, set right after paying (no email needed). Refused when the account already has one. */
-export async function setFirstPassword(userId: string, password: string): Promise<User | null> {
+export async function setFirstPassword(userId: string, password: string, how = 'premier-mot-de-passe'): Promise<User | null> {
   if (password.length < MIN_PASSWORD) return null;
   const rows = await sql('update users set password_hash = $2 where id = $1 and password_hash is null returning *', [userId, hashPassword(password)]);
-  return rows[0] ? openSession(asUser(rows[0])!) : null;
+  return rows[0] ? openSession(asUser(rows[0])!, how) : null;
 }
 
 /** Where a signed-in user lands. */
@@ -225,10 +226,32 @@ export function homePath(user: User, lang: Locale) {
   return `/space?lang=${isLocale(user.locale) ? user.locale : lang}`;
 }
 
-async function openSession(user: User): Promise<User> {
+async function openSession(user: User, how = ''): Promise<User> {
   const session = randomBytes(32).toString('base64url');
   const expires = new Date(Date.now() + SESSION_DAYS * 24 * 3600 * 1000);
-  await sql('insert into sessions (token_hash, user_id, expires_at) values ($1, $2, $3)', [hash(session), user.id, expires.toISOString()]);
+  // Où et comment la session est née (29/11) : appareil, navigateur et pays, pour reconnaître plus tard le navigateur de l'achat.
+  let device = '';
+  let browser = '';
+  let country = '';
+  try {
+    const h = await headers();
+    const ua = h.get('user-agent') ?? '';
+    device = deviceOf(ua);
+    browser = browserAndOs(ua);
+    country = (h.get('x-vercel-ip-country') ?? '').toUpperCase().slice(0, 4);
+  } catch {
+    // outside a request: left empty
+  }
+  try {
+    await sql(
+      'insert into sessions (token_hash, user_id, expires_at, how, device, browser, country) values ($1, $2, $3, $4, $5, $6, $7)',
+      [hash(session), user.id, expires.toISOString(), how.slice(0, 40), device, browser.slice(0, 60), country],
+    );
+  } catch (err) {
+    // Never block a sign-in over the extra columns: the session is opened as before.
+    console.error('[auth] session details', err);
+    await sql('insert into sessions (token_hash, user_id, expires_at) values ($1, $2, $3) on conflict do nothing', [hash(session), user.id, expires.toISOString()]);
+  }
   await sql('update users set last_login_at = now() where id = $1', [user.id]);
   // Registre (28/11) : chaque connexion notée avec les numéros d'inscription payés du compte (ni nom ni e-mail).
   if (user.role !== 'admin') {
@@ -259,6 +282,17 @@ export async function currentUser(): Promise<User | null> {
   return asUser(user);
 }
 
+/** The session this browser carries (29/11, journal des arrivées) : account, birth and how it was opened. Never the token. */
+export async function sessionInfo(): Promise<{ user_id: string; created_at: string; how: string; device: string; browser: string } | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const [s] = await sql(
+    `select user_id, created_at, how, device, browser from sessions where token_hash = $1 and expires_at > now()`,
+    [hash(token)],
+  );
+  return s ? { user_id: String(s.user_id), created_at: String(s.created_at), how: String(s.how ?? ''), device: String(s.device ?? ''), browser: String(s.browser ?? '') } : null;
+}
+
 /**
  * Gate for private pages. Anyone without the right role gets the ordinary 404 page,
  * so the page cannot be told apart from an address that does not exist.
@@ -278,9 +312,9 @@ export async function logout() {
 }
 
 /** Opens a session for this user (23/11): sign-in through Smart Mail (school email). */
-export async function startSession(userId: string): Promise<User | null> {
+export async function startSession(userId: string, how = 'smartmail'): Promise<User | null> {
   const [row] = await sql('select * from users where id = $1', [userId]);
-  return row ? openSession(asUser(row)!) : null;
+  return row ? openSession(asUser(row)!, how) : null;
 }
 
 /** An ambassador account with a real email (23/11): school email (no password) or personal email (with one). */

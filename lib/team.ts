@@ -765,7 +765,7 @@ export async function joinWithEmail(input: { code: string; email: string; passwo
   const user = await createAmbassadorAccount(email, input.password, local ? local.charAt(0).toUpperCase() + local.slice(1) : '');
   if (!user) return { ok: false, error: 'exists' };
   await ensureAmbassador(user.id, inviter.role === 'admin' ? null : inviter.user_id);
-  await startSession(user.id);
+  await startSession(user.id, 'inscription');
   return { ok: true };
 }
 

@@ -652,7 +652,20 @@ create table if not exists ambassador_gifts (
   user_id uuid primary key,
   commission_id uuid not null,
   claimed_at timestamptz not null default now()
-)
+);
+-- Sessions (29/11) : comment chaque session est nee (paiement, mot de passe, lien du mail...) et sur quel appareil,
+-- pour savoir si une visite vient du navigateur de l achat. Ni adresse IP ni jeton.
+alter table sessions add column if not exists how text not null default '';
+alter table sessions add column if not exists device text not null default '';
+alter table sessions add column if not exists browser text not null default '';
+alter table sessions add column if not exists country text not null default '';
+-- Journal des arrivees (29/11) : la session du visiteur (compte, date, comment elle est nee, appareil), tiret si aucune,
+-- et la facon dont la page a ete chargee (clic ou adresse, rechargement, retour, onglet endormi reveille).
+alter table login_arrivals add column if not exists sess_user uuid;
+alter table login_arrivals add column if not exists sess_at timestamptz;
+alter table login_arrivals add column if not exists sess_how text not null default '';
+alter table login_arrivals add column if not exists sess_device text not null default '';
+alter table login_arrivals add column if not exists nav text not null default ''
 `;
 
 /** Moves everything attached to school `from` onto school `into`, then deletes `from`. No-op once done. */

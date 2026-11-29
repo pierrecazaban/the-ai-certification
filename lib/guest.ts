@@ -57,7 +57,7 @@ export async function joinAsGuest(input: {
   const user = await findOrCreateUser({ email, first_name: first, last_name: last, locale: input.locale });
   await grantAccess(user.id, { first, last, email, locale: input.locale });
   if (existing) return { result: 'exists' };
-  return (await setFirstPassword(user.id, input.password)) ? { result: 'ok' } : { result: 'exists' };
+  return (await setFirstPassword(user.id, input.password, 'invitation')) ? { result: 'ok' } : { result: 'exists' };
 }
 
 async function grantAccess(userId: string, p: { first: string; last: string; email: string; locale: string }) {

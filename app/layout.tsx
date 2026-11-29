@@ -4,6 +4,7 @@ import '@fontsource/caveat/latin-600.css'; // handwritten notes in the margins
 import './globals.css';
 import { Suspense } from 'react';
 import LiveBeacon from '@/components/LiveBeacon';
+import ArrivalNav from '@/components/ArrivalNav';
 import NavProgress from '@/components/NavProgress';
 import { siteUrl } from '@/lib/site';
 
@@ -30,6 +31,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Suspense fallback={null}><NavProgress /></Suspense>
         {children}
         <LiveBeacon />
+        <ArrivalNav />
         {/* The assistant only appears once an Anthropic API key is configured. */}
         {/* Assistant (bulle de chat) retiré du site le 14/11 : components/ChatWidget.tsx reste prêt à être remis. */}
       </body>

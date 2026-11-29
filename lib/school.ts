@@ -597,7 +597,7 @@ export async function passwordAfterPayment(input: { registration_id?: string; cl
   if (!r || r.status !== 'paid' || !r.user_id || !r.created_account) return { result: 'not_found' as const };
   const [owner] = await sql('select role from users where id = $1', [r.user_id]);
   if (owner?.role !== 'student') return { result: 'not_found' as const };
-  const user = await setFirstPassword(r.user_id, String(input.password ?? ''));
+  const user = await setFirstPassword(r.user_id, String(input.password ?? ''), 'paiement');
   if (user) saleLog('mot-de-passe', r, r.payment_id ?? '');
   return user ? { result: 'ok' as const, redirect: `/space?lang=${r.locale}` } : { result: 'already_set' as const };
 }
