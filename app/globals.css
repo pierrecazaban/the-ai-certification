@@ -3394,4 +3394,12 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 .ov-fold .ov-schools > figcaption { display: none; }
 
 /* Conversion par école (29/11) : une planète pour la ligne Total, à la place du logo d'école. */
-.cv-logo-total { display: inline-grid; place-items: center; background: var(--navy); color: #fff; border-color: var(--navy); }
+.cv-logo-total { display: inline-grid; place-items: center; background: radial-gradient(circle at 50% 40%, #1F2E57, #0B152C); border-color: #0B152C; overflow: visible; }
+.cv-logo-total svg { filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+
+/* Certifiés intéressés (29/11) : pastilles À contacter / Contactés, comme Contacts donnés. */
+.prc-radio { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+#prc-afaire:checked ~ .prc-view-faits, #prc-faits:checked ~ .prc-view-afaire { display: none; }
+#prc-afaire:checked ~ .pr-head label[for="prc-afaire"], #prc-faits:checked ~ .pr-head label[for="prc-faits"] { background: var(--navy); border-color: var(--navy); color: #fff; }
+#prc-faits:checked ~ .pr-head label[for="prc-faits"] .pr-dot-done { background: rgba(255,255,255,.2); color: #fff; }
+.prc-q { margin: 0 0 10px; }

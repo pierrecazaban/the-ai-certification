@@ -25,6 +25,8 @@ export default async function Outreach({ params }: { params: Record<string, stri
   // droite, « En direct ». Les onglets basculent sans rechargement (boutons radio cachés) ; ContactsView garde l'adresse.
   return (
     <>
+    {/* Comptes qui prospectent tout en haut (29/11, à sa demande). */}
+    <ProspectingAccounts params={params} />
     <div className="ft" id="contacts">
       <ContactsView />
       <input type="radio" name="pr-liste" value="donnes" id="prt-donnes" className="ft-radio" defaultChecked={!certif} autoComplete="off" />
@@ -36,15 +38,45 @@ export default async function Outreach({ params }: { params: Record<string, stri
       <div className="ft-panel prt-p-donnes"><ContactsGiven params={params} older={given} /></div>
       {/* Certifiés qui ont répondu oui à « Tu veux devenir ambassadeur ? », posée avant le certificat (24/11). */}
       <section className="cx-card ft-panel prt-p-certif" id="certifies">
-        <p className="help" style={{ marginTop: 0 }}>
+        <p className="help prc-q">
           Question « Tu veux devenir ambassadeur ? » posée avant le certificat : {answers.yes} oui, {answers.no} non.
         </p>
         {wanting.length ? (
-          <div style={{ overflowX: 'auto' }}>
+          <>
+            {/* À contacter / Contactés (29/11, à sa demande), comme Contacts donnés ; ?certifies=faits rouvre la seconde vue. */}
+            <input type="radio" name="pr-certif" value="afaire" id="prc-afaire" className="prc-radio" defaultChecked={params.certifies !== 'faits'} autoComplete="off" />
+            <input type="radio" name="pr-certif" value="faits" id="prc-faits" className="prc-radio" defaultChecked={params.certifies === 'faits'} autoComplete="off" />
+            <div className="cx-toolbar pr-head">
+              <nav className="cx-pills" aria-label="Certifiés intéressés">
+                <label htmlFor="prc-afaire">À contacter{wantingTodo.length > 0 && <span className="cx-dot">{wantingTodo.length}</span>}</label>
+                <label htmlFor="prc-faits">Contactés<span className="cx-dot pr-dot-done">{wanting.length - wantingTodo.length}</span></label>
+              </nav>
+            </div>
+            <div className="prc-view-afaire">{wantingTodo.length ? <CertTable rows={wantingTodo} /> : <p className="help">Personne à contacter pour l’instant.</p>}</div>
+            <div className="prc-view-faits">{wanting.length - wantingTodo.length ? <CertTable rows={wanting.filter((p) => p.contacted_at)} /> : <p className="help">Personne n’a encore été contacté.</p>}</div>
+          </>
+        ) : <p className="help">Personne pour l’instant : dès qu’un certifié répond oui et laisse son réseau social, il apparaît ici (et tu reçois un mail).</p>}
+      </section>
+    </div>
+    <div className="ol-layout">
+    <div className="ol-main">
+      <SchoolBase params={params} />
+      <OutreachVisual />
+    </div>
+    <OutreachLive />
+    </div>
+    </>
+  );
+}
+
+/** Tableau des certifiés intéressés (à contacter ou contactés). */
+function CertTable({ rows }: { rows: Awaited<ReturnType<typeof leads>> }) {
+  return (
+    <div style={{ overflowX: 'auto' }}>
             <table className="cx-table">
               <thead><tr><th>Certifié</th><th>École</th><th>Contact</th><th>Écoles citées</th><th>Note</th><th>Répondu le</th><th /></tr></thead>
               <tbody>
-                {wanting.map((p) => {
+                {rows.map((p) => {
                   const link = leadLink(p.network, p.handle);
                   return (
                     <tr key={p.user_id} style={p.contacted_at ? { opacity: 0.55 } : undefined}>
@@ -75,18 +107,5 @@ export default async function Outreach({ params }: { params: Record<string, stri
               </tbody>
             </table>
           </div>
-        ) : <p className="help">Personne pour l’instant : dès qu’un certifié répond oui et laisse son réseau social, il apparaît ici (et tu reçois un mail).</p>}
-      </section>
-    </div>
-    <div className="ol-layout">
-    <div className="ol-main">
-      <SchoolBase params={params} />
-      {/* Comptes qui prospectent tout en bas, juste au-dessus du tableau de bord (29/11). */}
-      <ProspectingAccounts params={params} />
-      <OutreachVisual />
-    </div>
-    <OutreachLive />
-    </div>
-    </>
   );
 }

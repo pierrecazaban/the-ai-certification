@@ -10,7 +10,7 @@ export default function ContactsView() {
       const t = e.target as HTMLInputElement | null;
       if (!t || !t.checked) return;
       // Onglets de Prospection (29/11) : contacts (pr-view), Contacts donnés / Certifiés (pr-liste), base d'écoles (pr-ecoles).
-      const param: Record<string, [string, string]> = { 'pr-view': ['contacts', 'afaire'], 'pr-liste': ['liste', 'donnes'], 'pr-ecoles': ['ecoles', 'couvertes'] };
+      const param: Record<string, [string, string]> = { 'pr-view': ['contacts', 'afaire'], 'pr-liste': ['liste', 'donnes'], 'pr-ecoles': ['ecoles', 'couvertes'], 'pr-certif': ['certifies', 'afaire'] };
       const p = param[t.name];
       if (!p) return;
       const url = new URL(window.location.href);
