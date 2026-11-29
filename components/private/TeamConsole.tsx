@@ -14,6 +14,9 @@ import AmbProspection from '@/components/private/AmbProspection';
 import AmbProspectionPreview from '@/components/private/AmbProspectionPreview';
 import AmbLinkedInGate from '@/components/private/AmbLinkedInGate';
 import { linkedInGate } from '@/lib/prospection';
+import { giftStatus, GIFT_NEEDED } from '@/lib/gift';
+import GiftCard, { giftAmount } from '@/components/private/GiftCard';
+import { GiftPopup } from '@/components/private/GiftClient';
 
 // Ambassador space, rendered by app/[locale]/page.tsx for signed-in ambassadors only. Server-rendered, no client code.
 type Params = Record<string, string | string[] | undefined>;
@@ -42,6 +45,9 @@ const MESSAGES: Record<string, string> = {
   short_deleted: 'Ambassador deleted everywhere.',
   short_pending: 'Ambassador removed from the site. Their Smart Mail account will be erased as soon as Smart Mail is updated.',
   master_refused: 'Only a Legend can make someone of their branch a Legend.',
+  gift_claimed: 'Welcome gift added to your balance. You can withdraw it now.',
+  gift_locked: 'Your welcome gift unlocks once 3 people from new schools are on their Dashboard.',
+  gift_already: 'Your welcome gift is already in your balance.',
 };
 
 const money = (cents: number, currency: string) =>
@@ -95,7 +101,7 @@ export default async function TeamConsole({ user, params }: { user: User; params
               <a href={`/${PRIVATE_SLUGS.admin}?tab=tickets#commissions`}>Admin › Communication</a>.
             </p>
           )}
-          <Earnings userId={user.id} amb={amb} />
+          <Earnings userId={user.id} amb={amb} inviteUrl={inviteUrl} preview={user.role === 'admin'} />
         </div>
         {tab === 'overview' && <Overview user={user} inviteUrl={inviteUrl} />}
       </main>
@@ -207,7 +213,9 @@ async function Students({ userId }: { userId: string }) {
   );
 }
 
-async function Earnings({ userId, amb }: { userId: string; amb: Record<string, any> }) {
+async function Earnings({ userId, amb, inviteUrl, preview }: { userId: string; amb: Record<string, any>; inviteUrl: string; preview: boolean }) {
+  // Cadeau de bienvenue (29/11) : 100 € bloqués, montrés à côté du solde.
+  const [gift, code] = await Promise.all([giftStatus(userId), toolCodeOf(userId)]);
   // Balance per currency (22/11): earned minus payouts asked for or paid; the ambassador withdraws any amount of it.
   const balances = await payoutBalances(userId);
   // Lignes saisies par l'admin (24/11, sans vente rattachée, avec une note) et anciennes lignes nées d'une vente ; une
@@ -234,7 +242,15 @@ async function Earnings({ userId, amb }: { userId: string; amb: Record<string, a
         <div className="cx-kpi"><span>Available</span><strong>{sum('available')}</strong></div>
         <div className="cx-kpi"><span>Payout requested</span><strong>{sum('requested')}</strong></div>
         <div className="cx-kpi"><span>Paid to you</span><strong>{sum('paid')}</strong></div>
+        {!gift.claimedAt && (
+          <a className="cx-kpi gift-kpi" href="#gift">
+            <span>Welcome gift</span><strong>{giftAmount()}</strong>
+            <small>{gift.ready ? 'Ready to add to your balance' : `Locked · ${Math.min(gift.count, GIFT_NEEDED)} of ${GIFT_NEEDED} ambassadors`}</small>
+          </a>
+        )}
       </div>
+      {!gift.claimedAt && !preview && <GiftPopup amount={giftAmount()} count={Math.min(gift.count, GIFT_NEEDED)} needed={GIFT_NEEDED} />}
+      <GiftCard gift={gift} inviteUrl={inviteUrl} code={code} preview={preview} />
 
       <section className="cx-card cx-payout">
         <div className="cx-payout-main">

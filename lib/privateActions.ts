@@ -16,6 +16,7 @@ import { programBySlug } from './catalog';
 import { cancelBooking, deleteWindow, updateAvailability } from './calls';
 import { getConfig, markContacted, saveConfig, setStatus as setOutreachStatus } from './outreach';
 import { markLeadContacted } from './ambassadorLeads';
+import { claimGift } from './gift';
 
 // Schools sit on the overview now: messages about them land there, at the schools section.
 const team = (tab: string, msg: string) =>
@@ -140,6 +141,12 @@ export async function requestPayoutAction(formData: FormData) {
   const user = await ambassador();
   // Montant choisi par l'ambassadeur (22/11), « 12.50 » ou « 12,50 ».
   team('earnings', await requestPayout(user.id, String(formData.get('currency') ?? '').toUpperCase(), cents(formData.get('amount'))));
+}
+
+/** L'ambassadeur récupère son cadeau de bienvenue (29/11) : 100 € dans son solde une fois 3 filleuls de nouvelles écoles. */
+export async function claimGiftAction() {
+  const user = await ambassador();
+  team('earnings', await claimGift(user.id));
 }
 
 /** L'admin saisit une commission pour un ambassadeur (24/11) : /admin › Commissions › sa fiche. */

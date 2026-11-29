@@ -3310,3 +3310,50 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 .pa-li { display: inline-flex; line-height: 0; }
 .pa-li .nw-logo { border-radius: 3px; }
 
+
+/* Cadeau de bienvenue des ambassadeurs (29/11, components/private/GiftCard.tsx) : sobre, marine. */
+.gift { display: grid; gap: 14px; margin-top: 14px; }
+.gift .help { margin: 0; }
+.gift-head { display: flex; align-items: center; gap: 14px; }
+.gift-head > div { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.gift-amount { font-size: 30px; font-weight: 800; letter-spacing: -.5px; color: var(--navy); }
+.gift-icon { flex: none; width: 44px; height: 44px; border-radius: 12px; background: #EAEFF8; position: relative; }
+.gift-icon::before, .gift-icon::after { content: ''; position: absolute; border-radius: 3px; }
+.gift-icon::before { left: 11px; right: 11px; top: 19px; bottom: 10px; background: linear-gradient(90deg, var(--green-dark) calc(50% - 2px), #fff calc(50% - 2px) calc(50% + 2px), var(--green-dark) calc(50% + 2px)); }
+.gift-icon::after { left: 9px; right: 9px; top: 13px; height: 6px; border-radius: 2px; background: linear-gradient(90deg, var(--green) calc(50% - 2px), #fff calc(50% - 2px) calc(50% + 2px), var(--green) calc(50% + 2px)); }
+.gift-lock { background: #F1F3F7; color: #5B6478; }
+.gift-progress { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--muted); }
+.gift-progress b { color: var(--navy); }
+.gift-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex: 1; max-width: 320px; }
+.gift-steps span { height: 8px; border-radius: 99px; background: #E3E8F1; }
+.gift-steps span.on { background: var(--green-dark); }
+.gift-people { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.gift-people li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.gift-people li > small { color: var(--muted); text-align: right; }
+.gift-people li.ok > small { color: var(--green-dark); font-weight: 700; }
+.gift-people li.wait { color: var(--muted); }
+.gift-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; background: #F6F8FC; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.gift-invite-link { display: grid; gap: 2px; min-width: 0; }
+.gift-invite-link code { font-size: 14px; color: var(--navy); overflow-wrap: anywhere; }
+.gift-invite-link small { color: var(--muted); }
+.gift-invite-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.gift-done { display: flex; align-items: center; gap: 14px; }
+.gift-done > div { display: grid; gap: 2px; }
+.gift-done small { color: var(--muted); }
+.gift-kpi small { color: var(--muted); }
+.gift-pop { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px; background: rgba(11, 21, 44, .45); backdrop-filter: blur(4px); animation: gift-fade .18s ease-out; }
+.gift-pop-card { position: relative; width: min(400px, 100%); background: var(--paper); border-radius: 18px; padding: 28px 24px 22px; display: grid; justify-items: center; gap: 10px; text-align: center; box-shadow: 0 24px 60px -24px rgba(11, 21, 44, .6); animation: gift-in .2s ease-out; }
+.gift-pop-card p { margin: 0; color: var(--muted); font-size: 15px; }
+.gift-pop-card p b { color: var(--navy); }
+.gift-pop-amount { font-size: 40px; font-weight: 800; letter-spacing: -1px; color: var(--navy); line-height: 1; }
+.gift-pop-card .gift-steps { width: 100%; max-width: 240px; margin: 6px 0 8px; }
+.gift-pop-card .btn { width: 100%; justify-content: center; }
+.gift-pop-close { position: absolute; top: 10px; right: 12px; border: 0; background: none; font-size: 24px; line-height: 1; color: var(--muted); cursor: pointer; padding: 4px; }
+@keyframes gift-fade { from { opacity: 0; } }
+@keyframes gift-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+@media (max-width: 640px) {
+  .gift-pop { place-items: end center; padding: 0; }
+  .gift-pop-card { width: 100%; border-radius: 18px 18px 0 0; padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
+  .gift-people li { flex-direction: column; gap: 2px; }
+  .gift-people li > small { text-align: left; }
+}

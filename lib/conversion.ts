@@ -96,7 +96,7 @@ const SAME_SCHOOL: Record<string, string> = {
 const HIDDEN_SCHOOLS = new Set(['5429f7be-1ca5-58b3-8e77-79840bdb9b14', 'domaine:etu.umontpellier.fr', 'domaine:umontpellier.fr']);
 /** L'école sous laquelle une entrée est comptée dans la conversion. */
 export const canonicalSchool = (id: string) => SAME_SCHOOL[id] ?? id;
-const GENERIC = /^(gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|icloud|me|mac|aol|proton|protonmail|pm|gmx|laposte|orange|free|sfr|wanadoo)\.[a-z.]+$/;
+export const GENERIC = /^(gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|icloud|me|mac|aol|proton|protonmail|pm|gmx|laposte|orange|free|sfr|wanadoo)\.[a-z.]+$/;
 
 export const parisDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 export const shiftDay = (day: string, by: number) => new Date(Date.parse(`${day}T12:00:00Z`) + by * 86_400_000).toISOString().slice(0, 10);

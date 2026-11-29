@@ -1,0 +1,61 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+
+// Cadeau de bienvenue (29/11) : le message à partager et la fenêtre montrée à l'arrivée (une fois par session du navigateur).
+
+export function GiftInvite({ inviteUrl, code }: { inviteUrl: string; code: string }) {
+  const [copied, setCopied] = useState(false);
+  const message = `Hi! Become an ambassador of The AI Certification for your school: ${inviteUrl}\nChoose “my school email”, program your e-mails, then open your Dashboard. Access code: ${code}`;
+  async function copy() {
+    try { await navigator.clipboard.writeText(message); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* the text stays readable */ }
+  }
+  async function share() {
+    try { await navigator.share({ text: message }); } catch { copy(); }
+  }
+  return (
+    <div className="gift-invite">
+      <div className="gift-invite-link">
+        <code>{inviteUrl}</code>
+        <small>Code: <b>{code}</b></small>
+      </div>
+      <div className="gift-invite-actions">
+        <button type="button" className={`btn btn-sm ${copied ? 'btn-ghost' : 'btn-green'}`} onClick={copy}>{copied ? '✓ Copied' : 'Copy the invitation'}</button>
+        {typeof navigator !== 'undefined' && 'share' in navigator && <button type="button" className="btn btn-sm btn-ghost" onClick={share}>Share…</button>}
+      </div>
+    </div>
+  );
+}
+
+export function GiftPopup({ amount, count, needed }: { amount: string; count: number; needed: number }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('tac-gift-seen')) return;
+      sessionStorage.setItem('tac-gift-seen', '1');
+    } catch { /* private mode: shown anyway */ }
+    setOpen(true);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [open]);
+  if (!open) return null;
+  return (
+    <div className="gift-pop" onClick={() => setOpen(false)}>
+      <div className="gift-pop-card" role="dialog" aria-modal="true" aria-labelledby="gift-pop-title" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="gift-pop-close" aria-label="Close" onClick={() => setOpen(false)}>×</button>
+        <span className="gift-icon" aria-hidden="true" />
+        <span className="eyebrow">Welcome gift</span>
+        <strong id="gift-pop-title" className="gift-pop-amount">{amount}</strong>
+        <p>is waiting in your balance. Unlock it by bringing <b>{needed} ambassadors from new schools</b>.</p>
+        <div className="gift-steps" aria-label={`${count} of ${needed}`}>
+          {Array.from({ length: needed }, (_, i) => <span key={i} className={i < count ? 'on' : ''} />)}
+        </div>
+        <a className="btn btn-green" href="#gift" onClick={() => setOpen(false)}>See how to unlock it</a>
+      </div>
+    </div>
+  );
+}

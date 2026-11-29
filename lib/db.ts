@@ -624,7 +624,33 @@ create table if not exists school_choices (
   university_id uuid not null,
   locale text not null default ''
 );
-create index if not exists school_choices_at on school_choices (at)
+create index if not exists school_choices_at on school_choices (at);
+-- Cadeau de bienvenue des ambassadeurs (29/11, lib/gift.ts) : 100 EUR bloques, debloques par 3 filleuls venus d ecoles
+-- sans envoi Smart Mail. Un filleul est fige a sa premiere arrivee sur son Dashboard (compte relie a Smart Mail) : eligible
+-- ou non, et pourquoi. Les filleuls deja la au lancement sont figes non comptes (raison before), une seule fois.
+create table if not exists gift_invitees (
+  invitee text primary key,
+  inviter_id uuid,
+  domain text not null default '',
+  school_key text not null default '',
+  school_name text not null default '',
+  eligible boolean not null default false,
+  reason text not null default '',
+  seen_at timestamptz not null default now()
+);
+create index if not exists gift_invitees_inviter on gift_invitees (inviter_id);
+insert into gift_invitees (invitee, inviter_id, domain, reason)
+  select 'u:' || a.user_id, a.parent_user_id, lower(split_part(u.email, '@', 2)), 'before'
+    from ambassadors a join users u on u.id = a.user_id
+   where a.parent_user_id is not null and a.smartmail_id is not null
+     and not exists (select 1 from gift_invitees where invitee = '#seed')
+  on conflict do nothing;
+insert into gift_invitees (invitee, reason) values ('#seed', 'seed') on conflict do nothing;
+create table if not exists ambassador_gifts (
+  user_id uuid primary key,
+  commission_id uuid not null,
+  claimed_at timestamptz not null default now()
+)
 `;
 
 /** Moves everything attached to school `from` onto school `into`, then deletes `from`. No-op once done. */
