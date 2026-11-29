@@ -80,6 +80,53 @@ export async function calendarMonth(month: string): Promise<CalendarDay[]> {
   });
 }
 
+/** Détail de chaque jour d'un mois (29/11) : les cartes des jours sont toutes dessinées d'avance et s'ouvrent sans
+ *  aller-retour au serveur. Par jour : les e-mails de chaque compte (total du jour) et les ventes, au total et par école.
+ *  Mêmes règles que calendarDay ; des totaux seulement, jamais une adresse d'élève. Trois requêtes pour tout le mois. */
+export type DayDetail = {
+  accounts: { source: string; account: number; total: number; domain: string; firstName: string; school: string; schoolId: string }[];
+  sales: number;
+  salesBySchool: { id: string; name: string; n: number }[];
+};
+export async function calendarMonthDetail(month: string): Promise<Map<string, DayDetail>> {
+  const [y, m] = month.split('-').map(Number);
+  const first = `${month}-01`;
+  const next = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+  const [sends, feeds, salesRows] = await Promise.all([
+    sql(`select (hour at time zone 'Europe/Paris')::date::text as d, source, account, sum(sent)::int as n from smartmail_sends
+         where hour >= ${parisStart(1)} and hour < ${parisStart(2)} group by 1, 2, 3`, [first, next]),
+    sql(`select source, accounts from smartmail_send_feed order by source`),
+    sql(`select (coalesce(r.paid_at, r.created_at) at time zone 'Europe/Paris')::date::text as d, r.university_id::text as u,
+           coalesce(nullif(u.short_name, ''), u.name) as name, count(*)::int as n
+         from registrations r left join universities u on u.id = r.university_id
+         where r.status = 'paid' and r.payment_id is distinct from '${GUEST_PAYMENT}' and ${NOT_TEST.replaceAll('payment_id', 'r.payment_id')}
+           and coalesce(r.paid_at, r.created_at) >= ${parisStart(1)} and coalesce(r.paid_at, r.created_at) < ${parisStart(2)} group by 1, 2, 3`, [first, next]),
+  ]);
+  const names = new Map<string, FeedAccount>();
+  for (const f of feeds) for (const a of (f.accounts as FeedAccount[]) ?? []) names.set(`${f.source}:${a.id}`, a);
+  const schools = await schoolsOfDomains([...new Set([...names.values()].map((a) => a.domain).filter(Boolean))]);
+  const out = new Map<string, DayDetail>();
+  const dayOf = (d: string) => {
+    let x = out.get(d);
+    if (!x) out.set(d, (x = { accounts: [], sales: 0, salesBySchool: [] }));
+    return x;
+  };
+  for (const r of sends) {
+    const info = names.get(`${r.source}:${r.account}`);
+    const domain = info?.domain ?? '';
+    const s = schools.get(domain.toLowerCase());
+    dayOf(String(r.d)).accounts.push({ source: String(r.source), account: Number(r.account), total: Number(r.n), domain,
+      firstName: info?.first_name ?? '', school: s?.name ?? '', schoolId: s?.id ?? '' });
+  }
+  for (const r of salesRows) {
+    const x = dayOf(String(r.d));
+    x.sales += Number(r.n);
+    x.salesBySchool.push({ id: canonicalSchool(String(r.u ?? '')), name: String(r.name ?? ''), n: Number(r.n) });
+  }
+  for (const x of out.values()) x.accounts.sort((a, b) => b.total - a.total);
+  return out;
+}
+
 /** Le détail d'un jour (AAAA-MM-JJ) : Smart Mail compte par compte avec ses 24 heures, les ventes (au total et par école). */
 export async function calendarDay(day: string) {
   const next = new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);

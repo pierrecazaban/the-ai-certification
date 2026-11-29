@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { SchoolLogo } from '@/components/private/SchoolLogo';
-import ModalEscape from '@/components/private/ModalEscape';
+import DayCards from '@/components/private/DayCards';
 import type { ReactNode } from 'react';
-import { calendarDay, calendarMonth, feedFreshness, plannedByDay, sendPlan, type CalendarDay, type PlannedAccount, type PlanState } from '@/lib/sendCalendar';
+import { calendarMonth, calendarMonthDetail, feedFreshness, plannedByDay, sendPlan, type CalendarDay, type DayDetail, type PlannedAccount, type PlanState } from '@/lib/sendCalendar';
 
 // /admin › Calendrier (28/11) : les e-mails « Dear Students » (« Chers étudiants ») envoyés chaque jour par Smart Mail, un
 // par élève, heure de Paris. Depuis le 29/11, rien d'autre n'est compté : ni rappels de paiement, ni connexions et mots de
@@ -67,10 +67,12 @@ export default async function SendCalendar({ params, between, around }: { params
   const dayHref = (d: string) => `/admin?tab=envois&mois=${month}&jour=${d}${keep}`;
   const closeHref = `/admin?tab=envois&mois=${month}${keep}`;
 
-  const [days, fresh, plan] = await Promise.all([
+  const [days, fresh, plan, detail] = await Promise.all([
     calendarMonth(month), feedFreshness(),
     // Envois programmés (28/11) : jamais bloquants pour le calendrier.
     sendPlan().catch((e) => { console.error('[calendrier] programmation', e); return [] as PlannedAccount[]; }),
+    // Détail de tous les jours du mois d'un coup (29/11) : les cartes s'ouvrent ensuite sans recharger la page.
+    calendarMonthDetail(month).catch((e) => { console.error('[calendrier] détail du mois', e); return new Map<string, DayDetail>(); }),
   ]);
   const planned = plannedByDay(plan);
   const plannedOf = (d: string) => (d >= today ? planned.get(d) ?? 0 : 0);
@@ -156,7 +158,8 @@ export default async function SendCalendar({ params, between, around }: { params
           const cls = `sc-day${!future && t > 0 ? ' has-bar' : ''}${d.day === today ? ' today' : ''}${d.day === day ? ' sel' : ''}${future ? (p ? ' planned' : ' future') : ''}`;
           return future && !p
             ? <div key={d.day} className={cls} aria-hidden="true">{body}</div>
-            : <Link key={d.day} className={cls} href={dayHref(d.day)} scroll={false} aria-label={label} aria-current={d.day === day ? 'date' : undefined}>{body}</Link>;
+            // Un vrai lien (?jour=…) : DayCards ouvre la carte tout de suite ; sans script, la page s'ouvre avec la carte.
+            : <a key={d.day} className={cls} href={dayHref(d.day)} data-open-day={d.day} data-no-progress aria-haspopup="dialog" aria-controls={`md-${d.day}`} aria-label={label} aria-current={d.day === day ? 'date' : undefined}>{body}</a>;
         })}
       </div>
 
@@ -172,8 +175,12 @@ export default async function SendCalendar({ params, between, around }: { params
       {/* « À débloquer » reste visible sous la grille (il y tient : Ynov, ECE, ICN…). */}
       <Unblock plan={plan} />
 
-      {/* Le jour choisi : une carte par-dessus la page, fond transparent (29/11). */}
-      {day && <DayModal day={day} today={today} plan={plan} close={closeHref} />}
+      {/* Cartes des jours (29/11) : toutes dessinées d'avance et cachées ; un clic en ouvre une tout de suite, montée du bas
+          (DayCards, sans aller-retour au serveur). ?jour=… l'ouvre dès l'arrivée. */}
+      {days.filter((d) => !(d.day > today && !plannedOf(d.day))).map((d) => (
+        <DayModal key={d.day} day={d.day} today={today} plan={plan} detail={detail.get(d.day)} open={d.day === day} close={closeHref} />
+      ))}
+      <DayCards close={closeHref} />
 
     </section>
   );
@@ -231,10 +238,10 @@ const stuckOf = (plan: PlannedAccount[]) => plan.filter((a) => !/Programmation a
 
 /** La carte d'un jour (29/11), par-dessus la page : passé = ce qui est parti, école par école (logo, e-mails, ventes) ;
  *  à venir = les envois programmés ce jour-là ; aujourd'hui = les deux. Fond flouté cliquable et Échap pour fermer. */
-async function DayModal({ day, today, plan, close }: { day: string; today: string; plan: PlannedAccount[]; close: string }) {
+function DayModal({ day, today, plan, detail, open, close }: { day: string; today: string; plan: PlannedAccount[]; detail?: DayDetail; open: boolean; close: string }) {
   const past = day <= today;
   const coming = dayEvents(plan, day);
-  const d = past ? await calendarDay(day) : null;
+  const d = past ? detail : null;
   // Une ligne par école : e-mails de ses comptes, ventes du jour (aussi pour une école sans e-mail ce jour-là).
   const rows = new Map<string, { id: string; name: string; mails: number; sales: number }>();
   for (const a of d?.accounts ?? []) {
@@ -253,13 +260,12 @@ async function DayModal({ day, today, plan, close }: { day: string; today: strin
   const sent = list.reduce((t, r) => t + r.mails, 0);
   const planned = coming.reduce((t, e) => t + e.n, 0);
   return (
-    <div className="md" role="dialog" aria-modal="true" aria-labelledby="md-title">
-      <Link href={close} scroll={false} className="md-backdrop" aria-label="Fermer" />
-      <ModalEscape close={close} />
-      <div className="md-card">
+    <div className={`md${open ? ' open' : ''}`} id={`md-${day}`} data-day-card={day} role="dialog" aria-modal="true" aria-labelledby={`md-title-${day}`} aria-hidden={open ? undefined : true}>
+      <a href={close} className="md-backdrop" data-close-day data-no-progress aria-label="Fermer" tabIndex={-1} />
+      <div className="md-card" tabIndex={-1}>
         <div className="md-head">
-          <h3 id="md-title">{longDay(day, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
-          <Link href={close} scroll={false} className="md-close" aria-label="Fermer">×</Link>
+          <h3 id={`md-title-${day}`}>{longDay(day, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
+          <a href={close} className="md-close" data-close-day data-no-progress aria-label="Fermer">×</a>
         </div>
         <div className="md-pills">
           {past && <span className="sc-pill sent"><b>{n(sent)}</b> envoyés</span>}
