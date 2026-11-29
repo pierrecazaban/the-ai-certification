@@ -22,6 +22,7 @@ const longDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString
 type PodiumKind = 'taux' | 'ventes';
 const href = (podium: PodiumKind, tri: Sort, keep = '') => `/admin?tab=envois${podium === 'ventes' ? '&podium=ventes' : ''}${tri === 'mails' ? '' : `&tri=${tri}`}${keep}#conversion`;
 const BEST_SAMPLE = 1000;
+const SHOWN = 5; // écoles visibles avant « Voir les autres écoles »
 
 const GRADE_TEXT: Record<Grade, string> = { A: 'Excellent', B: 'Bon', C: 'Moyen', D: 'Faible', E: 'Très faible' };
 const gradeRule = (g: Grade) => {
@@ -141,11 +142,11 @@ export default async function Conversion({ params, afterTop }: { params: Params;
         )}
       </div>
 
-      {afterTop}
-
       <section className="cx-card cv">
         {contacted.length ? (
           <>
+            {/* Replié (29/11, à sa demande) : les SHOWN premières écoles, les autres au dépliage (case à cocher, sans script). */}
+            {contacted.length > SHOWN && <input type="checkbox" id="cv-more" className="cv-more-toggle" />}
             {/* Ordinateur : le tableau. */}
             <table className="cx-table cv-table">
               <thead>
@@ -157,8 +158,8 @@ export default async function Conversion({ params, afterTop }: { params: Params;
                 </tr>
               </thead>
               <tbody>
-                {contacted.map((s) => (
-                  <tr key={s.key}>
+                {contacted.map((s, i) => (
+                  <tr key={s.key} className={i >= SHOWN ? 'cv-extra' : undefined}>
                     <td>
                       <div className="cv-school">
                         <SchoolLogo s={s} />
@@ -187,8 +188,8 @@ export default async function Conversion({ params, afterTop }: { params: Params;
             {/* Téléphone : une ligne par école. */}
             <div className="cv-sortbar">Trier : {sortLink('mails', 'E-mails')} {sortLink('ventes', 'Ventes')} {sortLink('taux', 'Taux')}</div>
             <ul className="cv-list">
-              {contacted.map((s) => (
-                <li key={s.key}>
+              {contacted.map((s, i) => (
+                <li key={s.key} className={i >= SHOWN ? 'cv-extra' : undefined}>
                   <SchoolLogo s={s} />
                   <div className="cv-list-main">
                     <div className="cv-list-name">{s.name}{!s.known && <span className="cx-flag"> ⚑</span>}</div>
@@ -203,6 +204,12 @@ export default async function Conversion({ params, afterTop }: { params: Params;
                 <strong>{pct(c.rate)}</strong>
               </li>
             </ul>
+            {contacted.length > SHOWN && (
+              <label htmlFor="cv-more" className="cv-more">
+                <span className="cv-more-show">Voir les {plural(contacted.length - SHOWN, 'autre école', 'autres écoles')}</span>
+                <span className="cv-more-hide">Réduire</span>
+              </label>
+            )}
           </>
         ) : <p className="help">Aucun e-mail Smart Mail sur la période{fresh.length ? '' : ' (les chiffres Smart Mail ne sont pas encore arrivés)'}.</p>}
 
@@ -213,6 +220,8 @@ export default async function Conversion({ params, afterTop }: { params: Params;
           </details>
         )}
       </section>
+
+      {afterTop}
     </div>
   );
 }

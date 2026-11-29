@@ -3043,4 +3043,16 @@ a.sc-day.planned:hover { border-color: var(--navy); }
 .cv-logo { flex: none; width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: #fff; object-fit: cover; }
 .cv-logo-none { display: inline-grid; place-items: center; font-size: 13px; font-weight: 800; color: #8A93A8; background: var(--cream); }
 .cv-logo-blank { visibility: hidden; }
+/* Conversion par école repliée (29/11) : 5 écoles, les autres au dépliage (case à cocher cachée + étiquette). */
+.cv-more-toggle { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.cv-table tr.cv-extra, .cv-list li.cv-extra { display: none; }
+.cv-more-toggle:checked ~ .cv-table tr.cv-extra { display: table-row; }
+.cv-more { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 14px; font-weight: 600; color: var(--navy); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.cv-more::after { content: '▾'; text-decoration: none; }
+.cv-more-hide { display: none; }
+.cv-more-toggle:checked ~ .cv-more .cv-more-show { display: none; }
+.cv-more-toggle:checked ~ .cv-more .cv-more-hide { display: inline; }
+.cv-more-toggle:checked ~ .cv-more::after { content: '▴'; }
+.cv-more-toggle:focus-visible ~ .cv-more { outline: 3px solid var(--gold-mid); outline-offset: 2px; border-radius: 4px; }
+@media (max-width: 760px) { .cv-more-toggle:checked ~ .cv-list li.cv-extra { display: flex; } }
 
