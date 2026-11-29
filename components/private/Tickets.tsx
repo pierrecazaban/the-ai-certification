@@ -4,7 +4,7 @@ import { PRIVATE_SLUGS } from '@/lib/private';
 import { markPayoutPaidAction, refusePayoutAction, replyTicketAction } from '@/lib/privateActions';
 import TicketStatusSelect from '@/components/private/TicketStatusSelect';
 
-// Admin "Tickets" tab: every request sent from /support, answered from here by email.
+// Admin "Tickets" block (under the reviews in « Avis & tickets », 29/11): every request sent from /support, answered from here by email.
 
 const STATUS: Record<string, { label: string; tone: string }> = {
   open: { label: 'To handle', tone: 'warn' },
@@ -22,7 +22,9 @@ function Badge({ status }: { status: string }) {
   return <span className={`cx-badge tone-${s.tone}`}>{s.label}</span>;
 }
 
-export default async function Tickets({ id, status }: { id: string; status: string }) {
+export default async function Tickets({ id, status, stars = '' }: { id: string; status: string; stars?: string }) {
+  // Le filtre d'étoiles du bloc Avis, au-dessus, est gardé quand on change de filtre ici.
+  const keep = /^[1-5]$/.test(stars) ? `&stars=${stars}` : '';
   if (id) {
     const [t] = await sql('select * from tickets where id::text = $1', [id]);
     if (t) {
@@ -40,7 +42,7 @@ export default async function Tickets({ id, status }: { id: string; status: stri
       const mine = (p: Record<string, unknown>) => !p.ticket || p.ticket === String(t.id);
       return (
         <section className="cx-card">
-          <p><Link href={`/${PRIVATE_SLUGS.admin}?tab=tickets`}>← All tickets</Link></p>
+          <p><Link href={href(`${keep}#tickets`)}>← All tickets</Link></p>
           <div className="cx-toolbar">
             <h2>{t.reference}</h2>
             <TicketStatusSelect id={String(t.id)} status={t.status} back={`id=${t.id}`} />
@@ -124,7 +126,7 @@ export default async function Tickets({ id, status }: { id: string; status: stri
         <h2>Tickets <small>({rows.filter((r) => r.status === 'open').length} to handle)</small></h2>
         <nav className="cx-pills" aria-label="Status">
           {[['', 'All'], ['open', 'To handle'], ['answered', 'Answered'], ['closed', 'Closed']].map(([k, v]) => (
-            <Link key={k} href={href(k ? `&status=${k}#tickets` : '#tickets')} aria-current={status === k ? 'page' : undefined}>{v}</Link>
+            <Link key={k} href={href(`${k ? `&status=${k}` : ''}${keep}#tickets`)} aria-current={status === k ? 'page' : undefined}>{v}</Link>
           ))}
         </nav>
       </div>
@@ -135,7 +137,7 @@ export default async function Tickets({ id, status }: { id: string; status: stri
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>{dt(r.created_at)}</td>
-                <td><Link href={href(`&id=${r.id}`)}><strong>{r.reference}</strong></Link><small>{r.name} · {r.email}</small></td>
+                <td><Link href={href(`&id=${r.id}${keep}`)}><strong>{r.reference}</strong></Link><small>{r.name} · {r.email}</small></td>
                 <td>{CATEGORY[r.category] ?? r.category}</td>
                 <td style={{ maxWidth: 420 }}><small>{String(r.first ?? '').slice(0, 160)}</small></td>
                 <td><TicketStatusSelect id={String(r.id)} status={r.status} back={status ? `status=${status}` : ''} /></td>

@@ -2,6 +2,7 @@
 
 // Form actions for the private pages. They are called by opaque ids, and every one checks the session itself.
 import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
 import { currentUser } from './auth';
 import { describeForm, logAdmin } from './adminLog';
 import { claimSchool, decideSchoolRequest, pickedSchool, requestSchool, schoolCount, joinTeam, markPayoutPaid, joinWithEmail, nameMaster, hideInTree, showInTree, deleteShortAmbassador, removeLegend, deleteAmbassador, renameForMe, releaseSchool, requestPayout, saveBankDetails, addManualCommission, cancelCommission, cancelAutoCommissions, refusePayout } from './team';
@@ -211,9 +212,11 @@ export async function ticketStatusAction(formData: FormData) {
   const id = String(formData.get('ticket_id') ?? '');
   const status = String(formData.get('status') ?? '');
   if (status === 'open' || status === 'answered' || status === 'closed') await setTicketStatus(id, status);
-  // Retour là où le choix a été fait (21/11) : la fiche du ticket, ou la liste avec son filtre.
+  // Retour là où le choix a été fait (21/11) : la fiche du ticket, ou la liste avec son filtre. La liste est sous
+  // les avis depuis le 29/11 : on la rafraîchit sur place (une redirection perdrait l'ancre et remonterait en haut).
   const back = String(formData.get('back') ?? `id=${id}`);
-  redirect(`/${PRIVATE_SLUGS.admin}?tab=tickets${/^(id=[0-9a-f-]{36}|status=(open|answered|closed))$/.test(back) ? `&${back}` : ''}`);
+  if (/^id=[0-9a-f-]{36}$/.test(back)) redirect(`/${PRIVATE_SLUGS.admin}?tab=tickets&${back}`);
+  revalidatePath('/', 'layout');
 }
 
 // Keys are no longer changed from the admin (15/11): only in Vercel. The form and its action are gone.

@@ -54,9 +54,9 @@ function Badge({ status }: { status: string }) {
   return <span className={`cx-badge tone-${s.tone}`}>{s.label}</span>;
 }
 
-// Older addresses of sections now merged: students on the dashboard, contact requests and ambassadors in Tickets.
+// Older addresses of sections now merged: students on the dashboard, contact requests, ambassadors and reviews in Tickets.
 const MERGED: Record<string, string> = {
-  demandes: 'tickets', ambassadeurs: 'tickets', inscriptions: 'etudiants', 'attente-paiement': 'etudiants', progression: 'etudiants', 'liste-attente': 'etudiants',
+  demandes: 'tickets', ambassadeurs: 'tickets', avis: 'tickets', inscriptions: 'etudiants', 'attente-paiement': 'etudiants', progression: 'etudiants', 'liste-attente': 'etudiants',
   calendrier: 'envois', conversion: 'envois',
 };
 
@@ -77,15 +77,26 @@ export default async function AdminConsole({ admin, params }: { admin: User; par
             <Emails id={id} q={q} />
           </>
         ) : tab === 'tickets' ? (
-          <>
-            {/* Ambassadors asking for one more school: decided here, next to the other requests. */}
-            {!id && <SchoolRequests msg={String(params.msg ?? '')} />}
-            <Tickets id={id} status={statusFilter} />
-          </>
+          // Avis & tickets (29/11) : le bloc des avis en haut, les tickets dessous. Un ticket ouvert s'affiche seul.
+          // Chaque bloc garde le filtre de l'autre (étoiles des avis, statut des tickets).
+          id ? (
+            <Tickets id={id} status={statusFilter} stars={String(params.stars ?? '')} />
+          ) : (
+            <>
+              <nav className="cx-jump ev-jump" aria-label="Sur cette page">
+                <a href="#avis">Avis</a>
+                <a href="#tickets">Tickets</a>
+              </nav>
+              <div id="avis" className="cx-anchor"><Reviews stars={String(params.stars ?? '')} status={statusFilter} /></div>
+              <div id="tickets" className="cx-anchor">
+                {/* Ambassadors asking for one more school: decided here, next to the other requests. */}
+                <SchoolRequests msg={String(params.msg ?? '')} />
+                <Tickets id="" status={statusFilter} stars={String(params.stars ?? '')} />
+              </div>
+            </>
+          )
         ) : tab === 'commissions' ? (
           <Commissions id={id} msg={String(params.msg ?? '')} />
-        ) : tab === 'avis' ? (
-          <Reviews stars={String(params.stars ?? '')} />
         ) : tab === 'prospection' ? (
           <Outreach params={params} />
         ) : tab === 'envois' ? (

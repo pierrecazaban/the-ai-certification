@@ -2707,6 +2707,14 @@ html.chat-open { overflow: hidden; }
 .rv-top small, .rv-who { color: var(--muted); font-size: 12.5px; }
 .rv-list p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .rv-none { color: var(--muted); font-style: italic; }
+/* Avis & tickets (29/11) : le reste des avis se déplie sous les 3 derniers. */
+.rv-more { margin-top: 12px; }
+.rv-more > summary { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-size: 13px; font-weight: 700; color: var(--navy); padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; }
+.rv-more > summary::-webkit-details-marker { display: none; }
+.rv-more > summary::after { content: ""; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+.rv-more[open] > summary::after { transform: translateY(1px) rotate(-135deg); }
+.rv-more > summary:hover { border-color: var(--green); }
+.rv-more[open] > summary { margin-bottom: 12px; }
 @media (max-width: 640px) { .rv-summary { grid-template-columns: 1fr; gap: 14px; } }
 
 /* Réseau des ambassadeurs sur téléphone (23/11) : liste en retrait à la place de la pyramide en largeur. */

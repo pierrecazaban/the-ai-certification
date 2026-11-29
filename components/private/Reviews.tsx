@@ -1,8 +1,11 @@
 import { sql } from '@/lib/db';
 import { programBySlug } from '@/lib/catalog';
+import { PRIVATE_SLUGS } from '@/lib/private';
 
-// Onglet « Avis » de l'admin (23/11) : la note sur 5 et le commentaire que chaque élève laisse après son certificat
+// Bloc « Avis » de l'admin (23/11) : la note sur 5 et le commentaire que chaque élève laisse après son certificat
 // (certificates.rating, rating_comment, rated_at), du plus récent au plus ancien, avec la moyenne et la répartition.
+// En haut de « Avis & tickets » depuis le 29/11 : seuls les derniers avis sont dépliés, pour garder les tickets près.
+const FIRST = 3;
 const dt = (v: string | Date) => new Date(v).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
 
 function Stars({ n }: { n: number }) {
@@ -13,7 +16,22 @@ function Stars({ n }: { n: number }) {
   );
 }
 
-export default async function Reviews({ stars }: { stars: string }) {
+type Row = Record<string, any>; // une ligne de sql(), comme dans lib/db.ts
+
+function Item({ r }: { r: Row }) {
+  return (
+    <li>
+      <div className="rv-top">
+        <Stars n={Number(r.rating)} />
+        <small>{r.rated_at ? dt(r.rated_at) : ''}</small>
+      </div>
+      {r.rating_comment ? <p>{r.rating_comment}</p> : <p className="rv-none">Pas de commentaire.</p>}
+      <small className="rv-who">{r.holder_name} · {r.email}{r.school ? ` · ${r.school}` : ''}{programBySlug(r.program)?.title ? ` · ${programBySlug(r.program)!.title}` : ''}{Number(r.rating) === 5 ? ` · Trustpilot : ${r.tp_clicked_at ? `a cliqué${Number(r.tp_clicks) > 1 ? ` (${r.tp_clicks} fois)` : ''}` : r.tp_shown_at ? 'écran vu, pas de clic' : 'écran pas encore vu'}` : ''}</small>
+    </li>
+  );
+}
+
+export default async function Reviews({ stars, status = '' }: { stars: string; status?: string }) {
   const only = /^[1-5]$/.test(stars) ? Number(stars) : 0;
   const rows = await sql(
     `select c.reference, c.holder_name, c.program, c.rating, c.rating_comment, c.rated_at, c.tp_shown_at, c.tp_clicked_at, c.tp_clicks, u.email,
@@ -30,7 +48,12 @@ export default async function Reviews({ stars }: { stars: string }) {
   const five = rows.filter((r) => Number(r.rating) === 5);
   const tpSeen = five.filter((r) => r.tp_shown_at).length;
   const tpClicked = five.filter((r) => r.tp_clicked_at).length;
-  const href = (n: number) => `/admin?tab=avis${n ? `&stars=${n}` : ''}`;
+  // Le filtre de statut des tickets, dessous, est gardé quand on filtre les avis.
+  const keep = /^(open|answered|closed)$/.test(status) ? `&status=${status}` : '';
+  const href = (n: number) => `/${PRIVATE_SLUGS.admin}?tab=tickets${n ? `&stars=${n}` : ''}${keep}#avis`;
+  // Avec un filtre d'étoiles, tout est déplié : c'est ce qui a été demandé.
+  const first = only ? shown : shown.slice(0, FIRST);
+  const rest = only ? [] : shown.slice(FIRST);
 
   return (
     <section className="cx-card">
@@ -58,18 +81,17 @@ export default async function Reviews({ stars }: { stars: string }) {
       </p>
       {only > 0 && <p className="help"><a href={href(0)}>← Tous les avis</a> · seulement les {only} étoiles</p>}
       <ul className="rv-list">
-        {shown.map((r) => (
-          <li key={r.reference}>
-            <div className="rv-top">
-              <Stars n={Number(r.rating)} />
-              <small>{r.rated_at ? dt(r.rated_at) : ''}</small>
-            </div>
-            {r.rating_comment ? <p>{r.rating_comment}</p> : <p className="rv-none">Pas de commentaire.</p>}
-            <small className="rv-who">{r.holder_name} · {r.email}{r.school ? ` · ${r.school}` : ''}{programBySlug(r.program)?.title ? ` · ${programBySlug(r.program)!.title}` : ''}{Number(r.rating) === 5 ? ` · Trustpilot : ${r.tp_clicked_at ? `a cliqué${Number(r.tp_clicks) > 1 ? ` (${r.tp_clicks} fois)` : ''}` : r.tp_shown_at ? 'écran vu, pas de clic' : 'écran pas encore vu'}` : ''}</small>
-          </li>
-        ))}
+        {first.map((r) => <Item key={r.reference} r={r} />)}
         {shown.length === 0 && <li className="rv-none">Aucun avis pour l’instant.</li>}
       </ul>
+      {rest.length > 0 && (
+        <details className="rv-more">
+          <summary>Voir les {rest.length} autres avis</summary>
+          <ul className="rv-list">
+            {rest.map((r) => <Item key={r.reference} r={r} />)}
+          </ul>
+        </details>
+      )}
     </section>
   );
 }
