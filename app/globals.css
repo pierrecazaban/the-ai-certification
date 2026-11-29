@@ -2851,15 +2851,9 @@ a.sc-day:focus-visible { outline: 3px solid var(--gold-mid); outline-offset: 2px
 .sc-line em { font-style: normal; }
 .sc-sales { margin-top: auto; font-size: 12px; color: var(--muted); }
 .sc-sales.on { color: var(--violet); font-weight: 700; }
-.sc-day.lv-0 .sc-total { color: #9AA3B8; }
 .sc-none { font-size: 12px; color: #9AA3B8; }
 main > section.sc-detail::before { content: none; } /* pas de vague dorée du site public entre les deux cartes */
-.lv-1 { background: #F3F6FB; } .lv-2 { background: #E3EAF6; } .lv-3 { background: #CCD8EE; } .lv-4 { background: #AFC1E4; } .lv-5 { background: #8FA8D8; }
-.sc-day.lv-4 .sc-line, .sc-day.lv-5 .sc-line, .sc-day.lv-4 .sc-date, .sc-day.lv-5 .sc-date, .sc-day.lv-4 .sc-sales, .sc-day.lv-5 .sc-sales { color: var(--navy); }
-.sc-day.today.lv-4 .sc-date, .sc-day.today.lv-5 .sc-date { color: #fff; }
 .sc-foot { display: grid; gap: 8px; margin-top: 14px; }
-.sc-legend { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
-.sc-legend i { display: inline-block; width: 16px; height: 12px; border-radius: 3px; border: 1px solid var(--line); }
 .sc-h3 { font-size: 15px; margin: 18px 0 8px; }
 .sc-dayhours { overflow-x: auto; margin-bottom: 6px; }
 .sc-dayhours .sc-hours { width: 100%; max-width: 720px; height: auto; }
@@ -2981,3 +2975,23 @@ a.sc-day.planned:hover { border-color: var(--navy); }
 .sc-pill.sales { background: var(--violet-tint); color: #7A5612; box-shadow: inset 0 0 0 1px #EBD9B0; }
 .sc-pill.plan { background: #fff; color: #3E4F73; box-shadow: none; outline: 1.5px dashed #AFC1E4; outline-offset: -1.5px; }
 @media (max-width: 640px) { .sc-pill { padding: 3px 10px; font-size: 12px; } .sc-pill b { font-size: 13px; } .sc-sumline { gap: 6px; } .sc-sumline > b { flex-basis: 100%; } }
+/* Grille du calendrier (29/11, d'après sa maquette) : cases blanches, bâton hachuré « dessiné » à droite selon le volume du
+   jour, ventes en or, jours à venir en pointillé avec le nombre prévu en or. */
+.sc-day { background: var(--paper); border-color: #DCE3EF; min-height: 116px; }
+.sc-day.has-bar { padding-right: 50px; }
+.sc-day.sel.has-bar { padding-right: 49px; }
+.sc-day .sc-sales { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-bar { position: absolute; right: 10px; bottom: 10px; overflow: visible; transform-origin: 50% 100%; }
+.sc-day.sel .sc-bar { right: 9px; bottom: 9px; }
+.sc-bar-fill { fill: #EEF3FC; }
+.sc-hatch { stroke: #6F8CCB; stroke-width: 1.3; }
+.sc-bar-edge { fill: none; stroke: #1F3A75; stroke-width: 1.7; stroke-linejoin: round; }
+.sc-day.planned .sc-total { color: var(--violet); }
+@media (min-width: 761px) and (max-width: 1100px) { .sc-day.has-bar .sc-total { font-size: 19px; } }
+@media (max-width: 760px) {
+  .sc-bar { display: none; }
+  .sc-day.has-bar, .sc-day.sel.has-bar { padding-right: 5px; }
+  .sc-day.sel.has-bar { padding-right: 4px; }
+  .sc-day { min-height: 58px; }
+}
+

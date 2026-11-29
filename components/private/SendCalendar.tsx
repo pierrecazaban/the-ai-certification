@@ -29,7 +29,26 @@ const total = (d: CalendarDay) => d.smartmail;
 const WEEK = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
 
 // Intensité de la case : 5 niveaux sur une échelle logarithmique (un jour à 9 000 mails écraserait sinon tous les autres).
-const level = (v: number, max: number) => (v <= 0 ? 0 : Math.min(5, 1 + Math.floor((4 * Math.log(v)) / Math.log(Math.max(2, max)))));
+/** Bâton hachuré « dessiné à la main » (29/11, d'après sa maquette) : hauteur selon les e-mails du jour, contour un peu
+ *  irrégulier mais toujours le même pour un jour donné. */
+function SketchBar({ t, max, seed }: { t: number; max: number; seed: number }) {
+  const W = 34, H = 70;
+  const h = Math.max(7, Math.round((t / Math.max(1, max)) * H));
+  const j = (k: number) => ((((seed * 9301 + k * 49297) % 233280) + 233280) % 233280 / 233280 - 0.5) * 2.4;
+  const pts = [[2 + j(1), 2 + j(2)], [W - 2 + j(3), 2 + j(4)], [W - 2 + j(5), h + 2 + j(6) / 2], [2 + j(7), h + 2 + j(8) / 2]]
+    .map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const id = `sc-hatch-${seed}`;
+  return (
+    <svg className="sc-bar" width={W} height={h + 4} viewBox={`0 0 ${W} ${h + 4}`} aria-hidden="true" style={{ transform: `rotate(${(j(9) * 0.8).toFixed(2)}deg)` }}>
+      <defs>
+        <pattern id={id} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" className="sc-hatch" /></pattern>
+      </defs>
+      <polygon points={pts} className="sc-bar-fill" />
+      <polygon points={pts} fill={`url(#${id})`} />
+      <polygon points={pts} className="sc-bar-edge" />
+    </svg>
+  );
+}
 
 /** 24 barres, une par heure de Paris. */
 function Hours({ hours, w = 120, h = 26, axis = false }: { hours: number[]; w?: number; h?: number; axis?: boolean }) {
@@ -134,18 +153,19 @@ export default async function SendCalendar({ params, between }: { params: Params
                     <small className="sc-line">prévus</small>
                   </>
                 )}
-                {!future && !t && !d.sales && !p && <small className="sc-none">aucun envoi</small>}
-                {!future && (t > 0 || d.sales > 0) && (
+                {!future && !t && !d.sales && !p && d.day !== today && <small className="sc-none">aucun envoi</small>}
+                {!future && (t > 0 || d.sales > 0 || d.day === today) && (
                   <>
                     <strong className="sc-total"><span className="sc-full">{n(t)}</span><span className="sc-short">{compact(t)}</span></strong>
-                    <small className="sc-line">e-mails envoyés</small>
+                    <small className="sc-line">envoyés</small>
                     <small className={`sc-sales${d.sales ? ' on' : ''}`}>{d.sales ? plural(d.sales, 'vente') : '0 vente'}</small>
+                    {t > 0 && <SketchBar t={t} max={max} seed={Number(d.day.slice(8))} />}
                   </>
                 )}
                 {!future && p > 0 && <small className="sc-plan">+ ≈ {n(p)} prévus</small>}
               </>
             );
-            const cls = `sc-day lv-${future ? 0 : level(t, max)}${d.day === today ? ' today' : ''}${d.day === day ? ' sel' : ''}${future ? (p ? ' planned' : ' future') : ''}`;
+            const cls = `sc-day${!future && t > 0 ? ' has-bar' : ''}${d.day === today ? ' today' : ''}${d.day === day ? ' sel' : ''}${future ? (p ? ' planned' : ' future') : ''}`;
             return future && !p
               ? <div key={d.day} className={cls} aria-hidden="true">{body}</div>
               : <Link key={d.day} className={cls} href={go(month, d.day)} aria-label={label} aria-current={d.day === day ? 'date' : undefined}>{body}</Link>;
@@ -153,7 +173,6 @@ export default async function SendCalendar({ params, between }: { params: Params
         </div>
 
         <div className="sc-foot">
-          <span className="sc-legend" aria-hidden="true">Moins {[1, 2, 3, 4, 5].map((l) => <i key={l} className={`lv-${l}`} />)} Plus</span>
           {/* Texte d'explication retiré (29/11, à sa demande) : seule une alerte reste, quand Smart Mail ne donne plus ses chiffres. */}
           {(!fresh.length || stale.length > 0) && (
             <p className="help"><strong className="cx-flag">{fresh.length
