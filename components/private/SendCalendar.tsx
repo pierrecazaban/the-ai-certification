@@ -82,7 +82,7 @@ export default async function SendCalendar({ params, between, around }: { params
   const askedDay = String(params.jour ?? '');
   const day = /^\d{4}-\d{2}-\d{2}$/.test(askedDay) && askedDay.startsWith(month) && !Number.isNaN(Date.parse(askedDay))
     ? askedDay : today.startsWith(month) ? today : '';
-  const keep = ['periode', 'tri'].map((k) => (params[k] ? `&${k}=${encodeURIComponent(String(params[k]))}` : '')).join('');
+  const keep = ['podium', 'tri'].map((k) => (params[k] ? `&${k}=${encodeURIComponent(String(params[k]))}` : '')).join('');
   const go = (month: string, day?: string) => href(month, day, keep);
 
   const [days, fresh, plan] = await Promise.all([

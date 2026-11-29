@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { GRADES, MIN_SAMPLE, PERIODS, conversionBySchool, isPeriod, type Grade, type SchoolConversion } from '@/lib/conversion';
+import { GRADES, MIN_SAMPLE, conversionBySchool, type Grade, type SchoolConversion } from '@/lib/conversion';
 import { feedFreshness } from '@/lib/sendCalendar';
 
 // /admin › Envois & conversion (28/11, sous le calendrier depuis le 29/11) : pour chaque école, les e-mails Smart Mail reçus par ses élèves face à ses ventes, avec une
@@ -18,7 +18,9 @@ export const pct = (v: number | null) => (v === null ? '—'
 const shortDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 const longDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
 // Même page que le calendrier (29/11) : `keep` garde son mois et son jour.
-const href = (periode: string, tri: Sort, keep = '') => `/admin?tab=envois&periode=${periode}${tri === 'mails' ? '' : `&tri=${tri}`}${keep}#conversion`;
+// Plus de choix de période (29/11, à sa demande) : toujours depuis le début ; deux pastilles choisissent le podium affiché.
+type PodiumKind = 'taux' | 'ventes';
+const href = (podium: PodiumKind, tri: Sort, keep = '') => `/admin?tab=envois${podium === 'ventes' ? '&podium=ventes' : ''}${tri === 'mails' ? '' : `&tri=${tri}`}${keep}#conversion`;
 const BEST_SAMPLE = 1000;
 
 const GRADE_TEXT: Record<Grade, string> = { A: 'Excellent', B: 'Bon', C: 'Moyen', D: 'Faible', E: 'Très faible' };
@@ -77,7 +79,7 @@ function Podium({ title, total, entries }: { title: string; total: string; entri
             );
           })}
         </ol>
-      ) : <p className="help">Pas encore assez de données sur la période.</p>}
+      ) : <p className="help">Pas encore assez de données.</p>}
     </section>
   );
 }
@@ -91,8 +93,8 @@ export function GradeLetter({ grade, size = 'md', indicative = false }: { grade:
 
 /** `afterTop` (29/11) : ce qui s'affiche sous les podiums, avant le tableau (le calendrier des e-mails). */
 export default async function Conversion({ params, afterTop }: { params: Params; afterTop?: ReactNode }) {
-  const asked = String(params.periode ?? '');
-  const period = isPeriod(asked) ? asked : 'tout';
+  const period = 'tout';
+  const podium: PodiumKind = params.podium === 'ventes' ? 'ventes' : 'taux';
   const tri: Sort = params.tri === 'ventes' || params.tri === 'taux' ? params.tri : 'mails';
   const [c, fresh] = await Promise.all([conversionBySchool(period), feedFreshness()]);
   const keep = ['mois', 'jour'].map((k) => (params[k] ? `&${k}=${encodeURIComponent(String(params[k]))}` : '')).join('');
@@ -113,7 +115,7 @@ export default async function Conversion({ params, afterTop }: { params: Params;
   const bySales = c.schools.filter((s) => s.sales > 0).sort((a, b) => b.sales - a.sales || (b.rate ?? 0) - (a.rate ?? 0)).slice(0, 3);
   const span = c.from === c.to ? longDay(c.from) : `du ${shortDay(c.from)} au ${shortDay(c.to)}`;
   const sortLink = (id: Sort, text: string) => (
-    <Link href={href(period, id, keep)} className={`cv-sort${tri === id ? ' on' : ''}`} aria-current={tri === id ? 'true' : undefined}>{text}{tri === id ? ' ↓' : ''}</Link>
+    <Link href={href(podium, id, keep)} className={`cv-sort${tri === id ? ' on' : ''}`} aria-current={tri === id ? 'true' : undefined}>{text}{tri === id ? ' ↓' : ''}</Link>
   );
 
   return (
@@ -121,17 +123,22 @@ export default async function Conversion({ params, afterTop }: { params: Params;
     <div id="conversion" className="cv-block">
       <div className="cx-toolbar cv-head">
         <h2>Conversion par école <small>· {span}</small></h2>
-        <nav className="cx-pills" aria-label="Période">
-          {PERIODS.map((p) => <Link key={p.id} href={href(p.id, tri, keep)} aria-current={p.id === period ? 'page' : undefined}>{p.label}</Link>)}
+        <nav className="cx-pills" aria-label="Podium">
+          <Link href={href('taux', tri, keep)} aria-current={podium === 'taux' ? 'page' : undefined}>Taux de conversion</Link>
+          <Link href={href('ventes', tri, keep)} aria-current={podium === 'ventes' ? 'page' : undefined}>Ventes</Link>
         </nav>
       </div>
 
-      {/* Podiums (29/11, à sa demande) à la place des 4 tuiles : les 3 meilleures écoles par taux et par ventes, avec leur logo. */}
-      <div className="cv-podiums">
-        <Podium title="Taux de conversion" total={c.mails ? `${pct(c.rate)} sur l’ensemble` : 'aucun e-mail sur la période'}
-          entries={byRate.map((s) => ({ s, value: pct(s.rate), sub: `${plural(s.sales, 'vente')} · ${n(s.mails)} e-mails` }))} />
-        <Podium title="Ventes" total={`${plural(c.sales, 'vente')} au total`}
-          entries={bySales.map((s) => ({ s, value: n(s.sales), sub: `${s.sales > 1 ? 'ventes' : 'vente'}${s.mails ? ` · ${pct(s.rate)}` : ' · sans e-mail'}` }))} />
+      {/* Podium (29/11, à sa demande) à la place des 4 tuiles : les 3 meilleures écoles, avec leur logo ; un seul à la fois,
+          par taux ou par ventes selon la pastille choisie. */}
+      <div className="cv-podiums one">
+        {podium === 'ventes' ? (
+          <Podium title="Ventes" total={`${plural(c.sales, 'vente')} au total`}
+            entries={bySales.map((s) => ({ s, value: n(s.sales), sub: `${s.sales > 1 ? 'ventes' : 'vente'}${s.mails ? ` · ${pct(s.rate)}` : ' · sans e-mail'}` }))} />
+        ) : (
+          <Podium title="Taux de conversion" total={c.mails ? `${pct(c.rate)} sur l’ensemble` : 'aucun e-mail pour l’instant'}
+            entries={byRate.map((s) => ({ s, value: pct(s.rate), sub: `${plural(s.sales, 'vente')} · ${n(s.mails)} e-mails` }))} />
+        )}
       </div>
 
       {afterTop}

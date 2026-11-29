@@ -2907,6 +2907,8 @@ main > section.sc-detail::before { content: none; } /* pas de vague dorée du si
 .cv-block { display: grid; gap: inherit; min-width: 0; }
 /* Podiums (29/11) : par taux et par ventes, à la place des 4 tuiles ; 1re au centre et plus haute, marches sobres. */
 .cv-podiums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.cv-podiums.one { grid-template-columns: minmax(0, 1fr); }
+.cv-podiums.one .cv-podium ol { max-width: 640px; margin: 0 auto; }
 .cv-podium h3 { margin: 0 0 16px; font-size: 16px; color: var(--navy); }
 .cv-podium h3 small { color: var(--muted); font-weight: 600; font-size: 14px; }
 .cv-podium ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; }
