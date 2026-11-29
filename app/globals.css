@@ -2967,4 +2967,13 @@ a.sc-day.planned:hover { border-color: var(--navy); }
 .sp-stuck li { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid var(--line); cursor: default; min-width: 0; }
 .sp-school { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) { .sc-sumfold > summary { font-size: 13px; padding: 8px 12px; } .sp-stuck { grid-template-columns: 1fr; gap: 0; font-size: 13px; } }
-
+/* « Chiffres du mois » en pastilles (29/11), aux couleurs de la grille : envoyés = bleu des cases, ventes = or, prévus = pointillé. */
+.sc-sumline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.sc-sumline > b { color: var(--navy); margin-right: 2px; }
+.sc-pill { display: inline-flex; align-items: baseline; gap: 5px; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; line-height: 1.4;
+  white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sc-pill b { font-size: 14px; font-weight: 800; letter-spacing: -.1px; }
+.sc-pill.sent { background: #E3EAF6; color: #142A57; box-shadow: inset 0 0 0 1px #CCD8EE; }
+.sc-pill.sales { background: var(--violet-tint); color: #7A5612; box-shadow: inset 0 0 0 1px #EBD9B0; }
+.sc-pill.plan { background: #fff; color: #3E4F73; box-shadow: none; outline: 1.5px dashed #AFC1E4; outline-offset: -1.5px; }
+@media (max-width: 640px) { .sc-pill { padding: 3px 10px; font-size: 12px; } .sc-pill b { font-size: 13px; } .sc-sumline { gap: 6px; } .sc-sumline > b { flex-basis: 100%; } }

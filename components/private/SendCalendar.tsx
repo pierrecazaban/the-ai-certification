@@ -93,7 +93,13 @@ export default async function SendCalendar({ params }: { params: Params }) {
         {/* Les chiffres du mois, repliés (29/11) : une ligne de résumé, les tuiles au dépliage. */}
         <details className="sc-sumfold">
           <summary>
-            <span><b>Chiffres du mois</b> · {n(sum(total))} envoyés · {plural(sum((d) => d.sales), 'vente')}{month >= today.slice(0, 7) && plannedMonth ? ` · ≈ ${n(plannedMonth)} prévus` : ''}</span>
+            {/* Pastilles aux couleurs de la grille (29/11) : envoyés en bleu (cases), ventes en or, prévus en pointillé. */}
+            <span className="sc-sumline">
+              <b>Chiffres du mois</b>
+              <span className="sc-pill sent"><b>{n(sum(total))}</b> envoyés</span>
+              <span className="sc-pill sales"><b>{n(sum((d) => d.sales))}</b> vente{sum((d) => d.sales) > 1 ? 's' : ''}</span>
+              {month >= today.slice(0, 7) && plannedMonth > 0 && <span className="sc-pill plan"><b>≈ {n(plannedMonth)}</b> prévus</span>}
+            </span>
           </summary>
           <div className="sc-sum">
             <div><span>Envoyés ce mois</span><strong>{n(sum(total))}</strong><small>e-mails Dear Students reçus par les élèves</small></div>
