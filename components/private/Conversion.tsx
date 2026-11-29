@@ -75,7 +75,8 @@ function Podium({ title, total, entries }: { title: string; total: string; entri
                     <small>{e.sub}</small>
                   </div>
                 ) : <div className="cv-place-who cv-place-empty">—</div>}
-                <div className="cv-step" aria-hidden="true">{i + 1}</div>
+                {/* Marche en or, argent ou bronze (29/11), une médaille numérotée dessus. */}
+                <div className="cv-step" aria-hidden="true"><span className="cv-medal">{i + 1}</span></div>
               </li>
             );
           })}
