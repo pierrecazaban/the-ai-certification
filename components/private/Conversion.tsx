@@ -35,33 +35,6 @@ export function GradeLetter({ grade, size = 'md', indicative = false }: { grade:
   return <span className={`cv-grade g-${grade.toLowerCase()} ${size}${indicative ? ' faint' : ''}`} title={title} role="img" aria-label={title}>{grade}</span>;
 }
 
-/** E-mails par jour (ou par heure) en barres grises, jours de vente marqués d'un point. */
-function Spark({ s, buckets, hourly }: { s: SchoolConversion; buckets: string[]; hourly: boolean }) {
-  const w = 140, h = 30, top = 8, inner = h - top - 1;
-  const bw = w / Math.max(1, buckets.length);
-  const max = Math.max(1, ...s.series.mails);
-  const label = (i: number) => (hourly ? `${buckets[i]} h` : shortDay(buckets[i]));
-  return (
-    <svg className="cv-spark" viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img"
-      aria-label={buckets.map((_, i) => (s.series.mails[i] || s.series.sales[i] ? `${label(i)} : ${n(s.series.mails[i])} e-mails, ${plural(s.series.sales[i], 'vente')}` : '')).filter(Boolean).join(' ; ') || 'rien sur la période'}>
-      <line x1={0} x2={w} y1={h - 0.5} y2={h - 0.5} stroke="var(--line)" />
-      {buckets.map((_, i) => {
-        const m = s.series.mails[i], v = s.series.sales[i];
-        if (!m && !v) return null;
-        const bh = m ? Math.max(1.5, (m / max) * inner) : 0;
-        return (
-          <g key={i}>
-            <title>{`${label(i)} : ${n(m)} e-mail${m > 1 ? 's' : ''}, ${plural(v, 'vente')}`}</title>
-            <rect x={i * bw} y={0} width={bw} height={h} fill="transparent" />
-            {m > 0 && <rect x={i * bw + bw * 0.15} y={h - 1 - bh} width={Math.max(1, bw * 0.7)} height={bh} className="cv-bar" />}
-            {v > 0 && <circle cx={i * bw + bw / 2} cy={3.5} r={2.5} className="cv-dot" />}
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
 export default async function Conversion({ params }: { params: Params }) {
   const asked = String(params.periode ?? '');
   const period = isPeriod(asked) ? asked : 'tout';
@@ -122,8 +95,6 @@ export default async function Conversion({ params }: { params: Params }) {
                   <th className="num">{sortLink('mails', 'E-mails')}</th>
                   <th className="num">{sortLink('ventes', 'Ventes')}</th>
                   <th className="num">{sortLink('taux', 'Taux')}</th>
-                  <th className="num">1 vente pour</th>
-                  <th>{c.hourly ? 'Par heure' : 'Par jour'}</th>
                 </tr>
               </thead>
               <tbody>
@@ -141,8 +112,6 @@ export default async function Conversion({ params }: { params: Params }) {
                     <td className="num">{n(s.mails)}</td>
                     <td className="num">{n(s.sales)}</td>
                     <td className="num"><strong>{pct(s.rate)}</strong></td>
-                    <td className="num cv-muted">{s.perSale ? `${n(s.perSale)} e-mails` : '—'}</td>
-                    <td><Spark s={s} buckets={c.buckets} hourly={c.hourly} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -152,8 +121,6 @@ export default async function Conversion({ params }: { params: Params }) {
                   <td className="num"><strong>{n(c.mails)}</strong></td>
                   <td className="num"><strong>{n(c.salesContacted)}</strong></td>
                   <td className="num"><strong>{pct(c.rate)}</strong></td>
-                  <td className="num cv-muted">{c.perSale ? `${n(c.perSale)} e-mails` : '—'}</td>
-                  <td />
                 </tr>
               </tfoot>
             </table>
