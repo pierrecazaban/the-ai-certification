@@ -13,7 +13,8 @@ import { addCommissionAction, cancelAutoCommissionsAction, cancelCommissionActio
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const href = (q = '') => `/${PRIVATE_SLUGS.admin}?tab=commissions${q}`;
+// Dans « Retours & Commissions » (29/11) : la fiche d'un ambassadeur garde ?tab=commissions&id= ; la liste est la section #commissions.
+const href = (q = '') => (q ? `/${PRIVATE_SLUGS.admin}?tab=commissions${q}` : `/${PRIVATE_SLUGS.admin}?tab=tickets#commissions`);
 const dt = (v: string | Date) => new Date(v).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
 // Une monnaie inconnue ferait planter Intl : elle s'affiche alors telle quelle.
 const money = (cents: number, currency: string) => {

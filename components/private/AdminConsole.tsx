@@ -58,7 +58,7 @@ function Badge({ status }: { status: string }) {
 // Older addresses of sections now merged: students on the dashboard, contact requests, ambassadors and reviews in Tickets.
 const MERGED: Record<string, string> = {
   demandes: 'tickets', ambassadeurs: 'tickets', avis: 'tickets', inscriptions: 'etudiants', 'attente-paiement': 'etudiants', progression: 'etudiants', 'liste-attente': 'etudiants',
-  calendrier: 'envois', conversion: 'envois',
+  calendrier: 'envois', conversion: 'envois', commissions: 'tickets',
 };
 
 export default async function AdminConsole({ admin, params }: { admin: User; params: Params }) {
@@ -67,6 +67,10 @@ export default async function AdminConsole({ admin, params }: { admin: User; par
   const q = String(params.q ?? '').trim().toLowerCase();
   const statusFilter = String(params.status ?? '');
   const id = String(params.id ?? '');
+  // Commissions dans « Retours & Commissions » (29/11) : ?tab=commissions garde son sens (fiche d'un ambassadeur avec &id=,
+  // message d'une action avec &msg=), le reste de l'onglet garde le sien (ticket ouvert, demandes d'école).
+  const commissionsAsked = String(params.tab ?? '') === 'commissions';
+  const msg = String(params.msg ?? '');
 
   return (
     <div className="cx">
@@ -78,26 +82,28 @@ export default async function AdminConsole({ admin, params }: { admin: User; par
             <Emails id={id} q={q} />
           </>
         ) : tab === 'tickets' ? (
-          // Avis & tickets (29/11) : le bloc des avis en haut, les tickets dessous. Un ticket ouvert s'affiche seul.
-          // Chaque bloc garde le filtre de l'autre (étoiles des avis, statut des tickets).
-          id ? (
+          // Retours & Commissions (29/11) : les avis en haut, les tickets, puis les commissions. Un ticket ouvert ou la fiche
+          // d'un ambassadeur (commissions) s'affiche seul. Chaque bloc garde le filtre de l'autre (étoiles, statut).
+          commissionsAsked && id ? (
+            <Commissions id={id} msg={msg} />
+          ) : id ? (
             <Tickets id={id} status={statusFilter} stars={String(params.stars ?? '')} />
           ) : (
             <>
               <nav className="cx-jump ev-jump" aria-label="Sur cette page">
                 <a href="#avis">Avis</a>
                 <a href="#tickets">Tickets</a>
+                <a href="#commissions">Commissions</a>
               </nav>
               <div id="avis" className="cx-anchor"><Reviews stars={String(params.stars ?? '')} status={statusFilter} /></div>
               <div id="tickets" className="cx-anchor">
                 {/* Ambassadors asking for one more school: decided here, next to the other requests. */}
-                <SchoolRequests msg={String(params.msg ?? '')} />
+                <SchoolRequests msg={commissionsAsked ? '' : msg} />
                 <Tickets id="" status={statusFilter} stars={String(params.stars ?? '')} />
               </div>
+              <div id="commissions" className="cx-anchor"><Commissions id="" msg={commissionsAsked ? msg : ''} /></div>
             </>
           )
-        ) : tab === 'commissions' ? (
-          <Commissions id={id} msg={String(params.msg ?? '')} />
         ) : tab === 'prospection' ? (
           <Outreach params={params} />
         ) : tab === 'envois' ? (

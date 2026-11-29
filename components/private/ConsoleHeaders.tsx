@@ -17,9 +17,8 @@ export const ADMIN_TABS = [
   { id: 'apercu', label: 'Dashboard' },
   // Calendrier et Conversion réunis (29/11) : une seule section, les anciennes adresses y mènent (MERGED d'AdminConsole).
   { id: 'envois', label: 'Envois & conversion' },
-  // Avis et Tickets réunis (29/11) : les avis en haut, les tickets dessous ; ?tab=avis y mène aussi.
-  { id: 'tickets', label: 'Avis & tickets' },
-  { id: 'commissions', label: 'Commissions' },
+  // Avis, Tickets et Commissions réunis (29/11) : « Retours & Commissions » ; ?tab=avis et ?tab=commissions y mènent aussi.
+  { id: 'tickets', label: 'Retours & Commissions' },
   { id: 'prospection', label: 'Prospection' },
 ] as const;
 
