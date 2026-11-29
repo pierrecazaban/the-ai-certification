@@ -27,10 +27,32 @@ const TEXTS = {
   screen: 'LinkedIn sign-in page',
 };
 
+// La page plein écran est en français (29/11, demande de Pierre : « tout le texte en français à part Connect my LinkedIn »).
+const ERRORS_FR: Record<string, string> = {
+  reserved: 'Seuls les ambassadeurs peuvent connecter un compte LinkedIn.',
+  off: 'La prospection avec LinkedIn est en pause pour le moment.',
+  full: 'Toutes les places du pilote sont prises pour le moment. Réessaie dans quelques jours.',
+  stopping: 'Ta connexion précédente est encore en train d’être effacée. Réessaie dans une minute.',
+  key: 'Le service de connexion n’est pas prêt. Réessaie plus tard.',
+};
+
+const TEXTS_FR = {
+  opening: 'Ouverture de LinkedIn…',
+  hint: 'C’est la vraie page de connexion LinkedIn. Tape ton e-mail, ton mot de passe et ton code comme d’habitude : ils ne vont qu’à LinkedIn.',
+  connected: 'Ton LinkedIn est connecté{nom}. L’assistant commence à son prochain passage.',
+  failed: 'La connexion n’a pas marché. Réessaie.',
+  closed: 'La connexion est fermée.',
+  network: 'La connexion avec le serveur a été coupée.',
+  retry: 'Réessayer',
+  cancel: 'Annuler',
+  screen: 'Page de connexion LinkedIn',
+};
+
 // Un seul bouton (26/11, demande de Pierre : plus de case à cocher) : l'appui vaut accord, il est daté sur le site
 // (consent_at) et ouvre tout de suite la connexion LinkedIn. Dans l'aperçu de l'admin, l'appui dit pourquoi rien ne s'ouvre.
-// `icon` (page plein écran, 29/11) : le logo LinkedIn dans le bouton, comme sur la maquette de Pierre.
-export default function AmbLinkedInConnect({ mode, preview = false, icon = false }: { mode: 'start' | 'resume'; preview?: boolean; icon?: boolean }) {
+// `icon` (page plein écran, 29/11) : le logo LinkedIn dans le bouton, comme sur la maquette de Pierre. `fr` : textes en
+// français, sauf « Connect my LinkedIn ».
+export default function AmbLinkedInConnect({ mode, preview = false, icon = false, fr = false }: { mode: 'start' | 'resume'; preview?: boolean; icon?: boolean; fr?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -43,9 +65,9 @@ export default function AmbLinkedInConnect({ mode, preview = false, icon = false
     try {
       const r = await ambConnectAction(true);
       if (r.ok) setPass({ token: r.token, url: r.url });
-      else setError(ERRORS[r.error] ?? 'Something went wrong. Try again.');
+      else setError((fr ? ERRORS_FR : ERRORS)[r.error] ?? (fr ? 'Un problème est survenu. Réessaie.' : 'Something went wrong. Try again.'));
     } catch {
-      setError('Something went wrong. Try again.');
+      setError(fr ? 'Un problème est survenu. Réessaie.' : 'Something went wrong. Try again.');
     } finally {
       setBusy(false);
     }
@@ -56,7 +78,7 @@ export default function AmbLinkedInConnect({ mode, preview = false, icon = false
       <LinkedInLive
         wsUrl={pass.url}
         token={pass.token}
-        texts={TEXTS}
+        texts={fr ? TEXTS_FR : TEXTS}
         onConnected={() => router.refresh()}
         // A pass opens only once: “Try again” asks the site for a new one.
         onRetry={() => { setPass(null); void start(); }}
@@ -73,7 +95,7 @@ export default function AmbLinkedInConnect({ mode, preview = false, icon = false
               <path fill="#FFB626" d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452z" />
             </svg>
           )}
-          {busy ? 'Opening…' : mode === 'start' ? 'Connect my LinkedIn' : 'Sign in to LinkedIn again'}
+          {busy ? (fr ? 'Ouverture…' : 'Opening…') : mode === 'start' ? 'Connect my LinkedIn' : fr ? 'Me reconnecter à LinkedIn' : 'Sign in to LinkedIn again'}
         </button>
       </div>
       {error && <p className="help" role="alert">{error}</p>}

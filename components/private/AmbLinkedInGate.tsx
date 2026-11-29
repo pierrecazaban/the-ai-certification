@@ -42,15 +42,15 @@ export default async function AmbLinkedInGate({ userId, preview = false, voir }:
   const resume = status === 'connecting' || status === 'paused';
   const skip = `?ensuite=1${preview && voir ? `&voir=${encodeURIComponent(voir)}` : ''}`;
   return (
-    <main id="main" className="lk-gate">
+    <main id="main" className="lk-gate" lang="fr">
       <div className="container lk-gate-box" id="linkedin">
         <Orbit />
-        <h1>Find your fellow students with&nbsp;LinkedIn</h1>
-        <p className="lead">Connect your LinkedIn account: it reaches out to students at other schools for you and brings new schools on board.</p>
-        {status === 'paused' && <p className="price-alert" role="status">Paused: {p?.account?.reason || 'safety stop'}. Sign in to LinkedIn again to start again.</p>}
-        <AmbLinkedInConnect mode={resume ? 'resume' : 'start'} preview={preview} icon />
+        <h1>Trouve de nouveaux étudiants avec&nbsp;LinkedIn</h1>
+        <p className="lead">Connecte ton compte LinkedIn : il contacte pour toi des étudiants d’autres écoles et fait venir de nouvelles écoles.</p>
+        {status === 'paused' && <p className="price-alert" role="status">En pause : {p?.account?.reason || 'arrêt de sécurité'}. Reconnecte-toi à LinkedIn pour reprendre.</p>}
+        <AmbLinkedInConnect mode={resume ? 'resume' : 'start'} preview={preview} icon fr />
         <p className="lk-gate-skip">
-          <a href={skip}>Not now, go to my space</a>
+          <a href={skip}>Pas maintenant, aller à mon espace</a>
         </p>
       </div>
     </main>
