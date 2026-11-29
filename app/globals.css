@@ -2923,23 +2923,18 @@ main > section.sc-detail::before { content: none; } /* pas de vague dorée du si
 .cv-place.p1 .cv-place-who strong { font-size: 26px; }
 .cv-place-who small { font-size: 12.5px; color: var(--muted); }
 .cv-place-empty { color: var(--muted); padding-bottom: 8px; }
-/* Marches métalliques (29/11, à sa demande) : or (1re), argent (2e), bronze (3e) ; reflet en biais, médaille numérotée,
-   logo cerclé du même métal. Chaque place porte ses teintes dans des variables (--m1 clair → --m4 sombre, --mt texte). */
-.cv-place.p1 { --m1: #FBEBA8; --m2: #EBC659; --m3: #C9992C; --m4: #9C7418; --mt: #6E4F0B; --glow: rgba(201, 153, 44, .45); }
-.cv-place.p2 { --m1: #FAFBFD; --m2: #DDE2EA; --m3: #B3BBC7; --m4: #8D96A5; --mt: #46505F; --glow: rgba(141, 150, 165, .4); }
-.cv-place.p3 { --m1: #F7D2B0; --m2: #DE9C68; --m3: #B5703B; --m4: #8C5325; --mt: #5F3613; --glow: rgba(181, 112, 59, .42); }
-.cv-step { position: relative; overflow: hidden; display: grid; place-items: start center; padding-top: 10px; height: 52px; border-radius: 12px 12px 4px 4px;
-  background: linear-gradient(180deg, var(--m1) 0%, var(--m2) 38%, var(--m3) 78%, var(--m4) 100%);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .65), inset 0 -3px 0 rgba(0, 0, 0, .12), 0 14px 24px -18px var(--glow); }
-.cv-step::before { content: ""; position: absolute; inset: 0; background: linear-gradient(112deg, transparent 32%, rgba(255, 255, 255, .45) 46%, transparent 60%); pointer-events: none; }
-.cv-medal { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-size: 16px; font-weight: 800; color: var(--mt);
-  background: radial-gradient(circle at 34% 28%, #fff 0%, var(--m1) 26%, var(--m2) 58%, var(--m3) 100%);
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, .7), 0 0 0 3px var(--m4), 0 4px 8px -2px rgba(0, 0, 0, .3); text-shadow: 0 1px 0 rgba(255, 255, 255, .55); }
-.cv-place.p1 .cv-medal { width: 40px; height: 40px; font-size: 19px; }
-.cv-place-who .cv-logo { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--m2), 0 10px 20px -10px var(--glow); }
-.cv-place-who strong { color: var(--mt); }
-.cv-place.p1 .cv-step { height: 100px; }
-.cv-place.p2 .cv-step { height: 74px; }
+/* Podium (29/11, v2 « plus pro, moins brillant ») : marches mates teintées or (1re), argent (2e), bronze (3e), liseré du
+   métal en haut, rang écrit net (1er, 2e, 3e), logo cerclé d'un filet du métal. --mc métal, --mt texte, --mb/--mb2 fond. */
+.cv-place.p1 { --mc: #B8892B; --mt: #6E5112; --mb: #F8F0DD; --mb2: #F1E5C8; }
+.cv-place.p2 { --mc: #9AA3B2; --mt: #4A5363; --mb: #F3F5F8; --mb2: #E7EAF0; }
+.cv-place.p3 { --mc: #B07446; --mt: #6B3F1D; --mb: #F8EDE5; --mb2: #F0DFD2; }
+.cv-step { display: grid; place-items: center; height: 46px; border-radius: 10px 10px 2px 2px; background: linear-gradient(180deg, var(--mb), var(--mb2)); border-top: 3px solid var(--mc); }
+.cv-rank { font-size: 22px; font-weight: 800; letter-spacing: -.5px; line-height: 1; color: var(--mt); font-variant-numeric: tabular-nums; }
+.cv-rank sup { font-size: 11px; font-weight: 700; letter-spacing: 0; margin-left: 1px; vertical-align: 9px; }
+.cv-place.p1 .cv-rank { font-size: 28px; }
+.cv-place-who .cv-logo { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--mc); }
+.cv-place.p1 .cv-step { height: 88px; }
+.cv-place.p2 .cv-step { height: 64px; }
 @media (max-width: 760px) {
   .cv-podiums { grid-template-columns: 1fr; }
   .cv-place-who strong { font-size: 19px; }
@@ -3061,12 +3056,15 @@ a.sc-day.planned:hover { border-color: var(--navy); }
 .cv-more-toggle { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .cv-table tr.cv-extra, .cv-list li.cv-extra { display: none; }
 .cv-more-toggle:checked ~ .cv-table tr.cv-extra { display: table-row; }
-.cv-more { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 14px; font-weight: 600; color: var(--navy); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.cv-more { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; font-weight: 600; color: var(--navy); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .cv-more::after { content: '▾'; text-decoration: none; }
 .cv-more-hide { display: none; }
-.cv-more-toggle:checked ~ .cv-more .cv-more-show { display: none; }
-.cv-more-toggle:checked ~ .cv-more .cv-more-hide { display: inline; }
-.cv-more-toggle:checked ~ .cv-more::after { content: '▴'; }
-.cv-more-toggle:focus-visible ~ .cv-more { outline: 3px solid var(--gold-mid); outline-offset: 2px; border-radius: 4px; }
+.cv-more-toggle:checked ~ * .cv-more .cv-more-show { display: none; }
+.cv-more-toggle:checked ~ * .cv-more .cv-more-hide { display: inline; }
+.cv-more-toggle:checked ~ * .cv-more::after { content: '▴'; }
+.cv-more-toggle:focus-visible ~ * .cv-more { outline: 3px solid var(--gold-mid); outline-offset: 2px; border-radius: 4px; }
 @media (max-width: 760px) { .cv-more-toggle:checked ~ .cv-list li.cv-extra { display: flex; } }
+/* Lien « Voir les N autres écoles » en ligne du tableau (29/11), avant « Sans ambassadeurs ». */
+.cv-table tr.cv-more-row td { padding-top: 12px; padding-bottom: 12px; }
+.cv-list li.cv-more-row { padding: 10px 0; }
 

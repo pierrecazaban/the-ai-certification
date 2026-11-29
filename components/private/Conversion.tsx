@@ -75,8 +75,8 @@ function Podium({ title, total, entries }: { title: string; total: string; entri
                     <small>{e.sub}</small>
                   </div>
                 ) : <div className="cv-place-who cv-place-empty">—</div>}
-                {/* Marche en or, argent ou bronze (29/11), une médaille numérotée dessus. */}
-                <div className="cv-step" aria-hidden="true"><span className="cv-medal">{i + 1}</span></div>
+                {/* Marche mate or, argent ou bronze (29/11), le rang écrit dessus (1er, 2e, 3e). */}
+                <div className="cv-step" aria-hidden="true"><span className="cv-rank">{i + 1}<sup>{i === 0 ? 'er' : 'e'}</sup></span></div>
               </li>
             );
           })}
@@ -179,6 +179,17 @@ export default async function Conversion({ params, afterTop }: { params: Params;
                     <td className="num"><strong>{pct(s.rate)}</strong></td>
                   </tr>
                 ))}
+                {/* Le lien de dépliage juste sous les écoles, avant « Sans ambassadeurs » (29/11, à sa demande). */}
+                {contacted.length > SHOWN && (
+                  <tr className="cv-more-row">
+                    <td colSpan={4}>
+                      <label htmlFor="cv-more" className="cv-more">
+                        <span className="cv-more-show">Voir les {plural(contacted.length - SHOWN, 'autre école', 'autres écoles')}</span>
+                        <span className="cv-more-hide">Réduire</span>
+                      </label>
+                    </td>
+                  </tr>
+                )}
                 {others.length > 0 && (
                   <tr className="cv-noamb">
                     <td>
@@ -216,6 +227,14 @@ export default async function Conversion({ params, afterTop }: { params: Params;
                   <strong>{pct(s.rate)}</strong>
                 </li>
               ))}
+              {contacted.length > SHOWN && (
+                <li className="cv-more-row">
+                  <label htmlFor="cv-more" className="cv-more">
+                    <span className="cv-more-show">Voir les {plural(contacted.length - SHOWN, 'autre école', 'autres écoles')}</span>
+                    <span className="cv-more-hide">Réduire</span>
+                  </label>
+                </li>
+              )}
               {others.length > 0 && (
                 <li className="cv-noamb">
                   <span className="cv-logo cv-logo-none" aria-hidden="true">–</span>
@@ -229,12 +248,6 @@ export default async function Conversion({ params, afterTop }: { params: Params;
                 <strong>{pct(c.rate)}</strong>
               </li>
             </ul>
-            {contacted.length > SHOWN && (
-              <label htmlFor="cv-more" className="cv-more">
-                <span className="cv-more-show">Voir les {plural(contacted.length - SHOWN, 'autre école', 'autres écoles')}</span>
-                <span className="cv-more-hide">Réduire</span>
-              </label>
-            )}
           </>
         ) : <p className="help">Aucun e-mail Smart Mail sur la période{fresh.length ? '' : ' (les chiffres Smart Mail ne sont pas encore arrivés)'}.</p>}
 
