@@ -8,10 +8,14 @@ export default function ContactsView() {
   useEffect(() => {
     const onChange = (e: Event) => {
       const t = e.target as HTMLInputElement | null;
-      if (!t || t.name !== 'pr-view' || !t.checked) return;
+      if (!t || !t.checked) return;
+      // Onglets de Prospection (29/11) : contacts (pr-view), Contacts donnés / Certifiés (pr-liste), base d'écoles (pr-ecoles).
+      const param: Record<string, [string, string]> = { 'pr-view': ['contacts', 'afaire'], 'pr-liste': ['liste', 'donnes'], 'pr-ecoles': ['ecoles', 'couvertes'] };
+      const p = param[t.name];
+      if (!p) return;
       const url = new URL(window.location.href);
-      if (t.value === 'faits') url.searchParams.set('contacts', 'faits');
-      else url.searchParams.delete('contacts');
+      if (t.value === p[1]) url.searchParams.delete(p[0]);
+      else url.searchParams.set(p[0], t.value);
       window.history.replaceState(window.history.state, '', url.toString());
     };
     document.addEventListener('change', onChange);

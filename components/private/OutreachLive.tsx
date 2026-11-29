@@ -76,17 +76,23 @@ export default function OutreachLive() {
       </div>
       <p className="help ol-week">{d.today.invitesWeek} / {d.weeklyCap} invitations sur 7 jours · {t.accepted_today} acceptation(s) aujourd’hui</p>
 
-      <h3 className="ol-sub">Depuis le début</h3>
-      <ol className="ol-funnel">
-        <li><b>{t.invited}</b><span>invités</span></li>
-        <li><b>{t.accepted}</b><span>ont accepté <em>{rate(t.accepted, t.invited)}</em></span></li>
-        <li><b>{t.contacts}</b><span>contacts obtenus</span></li>
-      </ol>
+      {/* Replié (29/11, à sa demande) : depuis le début, la liste à contacter et les conversations à traiter. */}
+      <details className="ol-more">
+        <summary>
+          Depuis le début · <b>{t.invited}</b> invités · <b>{t.contacts}</b> contacts
+          {d.toHandle > 0 && <span className="cx-dot" title={`${d.toHandle} conversation(s) à traiter par toi`}>{d.toHandle}</span>}
+        </summary>
+        <ol className="ol-funnel">
+          <li><b>{t.invited}</b><span>invités</span></li>
+          <li><b>{t.accepted}</b><span>ont accepté <em>{rate(t.accepted, t.invited)}</em></span></li>
+          <li><b>{t.contacts}</b><span>contacts obtenus</span></li>
+        </ol>
 
-      <h3 className="ol-sub">Liste à contacter</h3>
-      <Bar value={d.listed} max={d.target} />
-      <p className="help ol-week">{d.listed} / {d.target} étudiants trouvés · {d.schoolsFull} / {d.schools} écoles complètes (au moins un contact)</p>
-      {d.toHandle > 0 && <p className="price-alert" style={{ margin: '10px 0 0' }}>{d.toHandle} conversation(s) à traiter par toi</p>}
+        <h3 className="ol-sub">Liste à contacter</h3>
+        <Bar value={d.listed} max={d.target} />
+        <p className="help ol-week">{d.listed} / {d.target} étudiants trouvés · {d.schoolsFull} / {d.schools} écoles complètes (au moins un contact)</p>
+        {d.toHandle > 0 && <p className="price-alert" style={{ margin: '10px 0 0' }}>{d.toHandle} conversation(s) à traiter par toi</p>}
+      </details>
     </aside>
   );
 }

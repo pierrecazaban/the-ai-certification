@@ -3254,4 +3254,52 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
   .sc-plan-today b { font-size: 12px; }
   .sc-plan-word { display: none; }
 }
+/* Prospection (29/11) : blocs à onglets « classeur » (comme Conversion / E-mails) ; bascule instantanée (boutons radio
+   cachés). Contacts donnés | Certifiés intéressés ; Écoles couvertes | En cours de prospection | Dernières écoles ajoutées. */
+.ft { min-width: 0; }
+.ft-radio { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.ft-bar { position: relative; z-index: 1; display: flex; gap: 4px; padding-left: 14px; margin-bottom: -1px; overflow-x: auto; scrollbar-width: none; }
+.ft-bar::-webkit-scrollbar { display: none; }
+.ft-bar label { display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 10px 18px 9px; border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0;
+  background: var(--cream); font-size: 14px; font-weight: 700; color: var(--muted); cursor: pointer; user-select: none; white-space: nowrap; transition: color .15s, background .15s; }
+.ft-bar label:hover { color: var(--navy); }
+.ft-n { min-width: 20px; padding: 0 6px; border-radius: 999px; background: #E7EBF2; color: var(--muted); font-size: 11.5px; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.ft-bar .cx-dot { min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; }
+.ft-panel { margin: 0; }
+.ft-list { list-style: none; margin: 0; padding: 0; }
+.ft-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.ft-list li:last-child { border-bottom: 0; }
+.ft-list li > span { color: var(--muted); font-size: 13px; }
+/* Contacts donnés | Certifiés intéressés */
+#prt-donnes:checked ~ .prt-p-certif, #prt-certif:checked ~ .prt-p-donnes { display: none; }
+#prt-donnes:checked ~ .ft-bar label[for="prt-donnes"], #prt-certif:checked ~ .ft-bar label[for="prt-certif"],
+/* Écoles couvertes | En cours | Dernières */
+#pre-couvertes:checked ~ .ft-bar label[for="pre-couvertes"], #pre-encours:checked ~ .ft-bar label[for="pre-encours"], #pre-dernieres:checked ~ .ft-bar label[for="pre-dernieres"] {
+  background: var(--paper); color: var(--navy); box-shadow: inset 0 3px 0 var(--navy); padding-bottom: 10px; margin-bottom: -1px; }
+#pre-couvertes:checked ~ .pre-p-encours, #pre-couvertes:checked ~ .pre-p-dernieres,
+#pre-encours:checked ~ .pre-p-couvertes, #pre-encours:checked ~ .pre-p-dernieres,
+#pre-dernieres:checked ~ .pre-p-couvertes, #pre-dernieres:checked ~ .pre-p-encours { display: none; }
+#prt-donnes:focus-visible ~ .ft-bar label[for="prt-donnes"], #prt-certif:focus-visible ~ .ft-bar label[for="prt-certif"],
+#pre-couvertes:focus-visible ~ .ft-bar label[for="pre-couvertes"], #pre-encours:focus-visible ~ .ft-bar label[for="pre-encours"],
+#pre-dernieres:focus-visible ~ .ft-bar label[for="pre-dernieres"] { outline: 3px solid var(--gold-mid); outline-offset: 2px; }
+.ft > .ft-panel .pr-head { margin-bottom: 10px; }
+/* En direct : « Depuis le début » replié */
+.ol-more { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ol-more > summary { cursor: pointer; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 13.5px; color: var(--muted); }
+.ol-more > summary b { color: var(--navy); }
+.ol-more > summary .cx-dot { margin-left: 6px; }
+.ol-more[open] > summary { margin-bottom: 8px; }
+@media (max-width: 640px) { .ft-bar { padding-left: 8px; } .ft-bar label { padding: 9px 13px 8px; font-size: 13px; } }
+/* Base d'écoles repliée (29/11) : 2 écoles par onglet, « Voir les N autres écoles » déplie le reste (case à cocher cachée). */
+.ft-more-toggle { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.ft-panel tr.ft-extra, .ft-panel li.ft-extra { display: none; }
+.ft-more-toggle:checked ~ div tr.ft-extra { display: table-row; }
+.ft-more-toggle:checked ~ ul li.ft-extra { display: flex; }
+.ft-more { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 14px; font-weight: 600; color: var(--navy); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.ft-more::after { content: '▾'; text-decoration: none; }
+.ft-more-hide { display: none; }
+.ft-more-toggle:checked ~ .ft-more .ft-more-show { display: none; }
+.ft-more-toggle:checked ~ .ft-more .ft-more-hide { display: inline; }
+.ft-more-toggle:checked ~ .ft-more::after { content: '▴'; }
+.ft-more-toggle:focus-visible ~ .ft-more { outline: 3px solid var(--gold-mid); outline-offset: 2px; border-radius: 4px; }
 
