@@ -118,7 +118,11 @@ export default async function SendCalendar({ params, between, around }: { params
                   <small className={`sc-sales${d.sales ? ' on' : ''}`}>{d.sales ? plural(d.sales, 'vente') : '0 vente'}</small>
                 </>
               )}
-              {!future && p > 0 && <small className="sc-plan">+ ≈ {n(p)} prévus</small>}
+              {/* Aujourd'hui (29/11) : le prévu de la journée bien visible sous l'envoyé, en or comme les jours à venir (aussi sur
+                  téléphone, en court). */}
+              {!future && p > 0 && (
+                <span className="sc-plan-today"><b><span className="sc-full">≈ {n(p)}</span><span className="sc-short"><span className="sc-approx">≈</span>{compact(p)}</span></b><span className="sc-plan-word"> prévus</span></span>
+              )}
             </>
           );
           const cls = `sc-day${d.day === today ? ' today' : ''}${d.day === day ? ' sel' : ''}${future ? (p ? ' planned' : ' future') : ''}`;

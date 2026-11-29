@@ -3241,4 +3241,12 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
   .sc-dow { text-align: center; }
 }
 @media (max-width: 360px) { .sc-total { font-size: 12px; } .sc-day { padding: 4px 3px; } .sc-approx { display: none; } }
+/* Case d'aujourd'hui (29/11) : envoyés ET prévus du jour, les prévus en or (comme les jours à venir), visibles partout. */
+.sc-plan-today { display: block; margin-top: 2px; font-size: 13px; color: #5E6E90; line-height: 1.25; }
+.sc-plan-today b { font-size: 16px; font-weight: 800; color: var(--violet); letter-spacing: -.2px; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .sc-plan-today { margin-top: 1px; white-space: nowrap; overflow: hidden; }
+  .sc-plan-today b { font-size: 12px; }
+  .sc-plan-word { display: none; }
+}
 
