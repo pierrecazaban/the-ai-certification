@@ -78,20 +78,17 @@ export default async function Conversion({ params, afterTop }: { params: Params;
 
   const contacted = c.schools.filter((s) => s.mails > 0);
   const others = c.schools.filter((s) => s.mails === 0 && s.sales > 0).sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name));
-  // « Sans ambassadeurs » (29/11) : les ventes des écoles qu'aucun ambassadeur n'a écrites, une ligne comptée dans le Total.
-  const noAmbSales = others.reduce((t, s) => t + s.sales, 0);
-  const noAmbCents = others.reduce((t, s) => t + s.cents, 0);
+  // Écoles sans ambassadeur (aucun e-mail Smart Mail) mais avec des ventes (29/11) : des lignes comme les autres, repliées
+  // avec elles sous « Voir les N autres écoles » (avant : une ligne « Sans ambassadeurs » à part), comptées dans le Total.
   // Ventes d'aujourd'hui (29/11) : la dernière case de la série jour par jour (la période va jusqu'à aujourd'hui, Paris).
   const todayIdx = c.buckets.lastIndexOf(c.to);
   const todayOf = (s: SchoolConversion) => (todayIdx >= 0 ? s.series.sales[todayIdx] ?? 0 : 0);
-  const noAmbToday = others.reduce((t, s) => t + todayOf(s), 0);
   const allToday = c.schools.reduce((t, s) => t + todayOf(s), 0);
   /** Colonne « Today » de l'onglet Ventes (29/11) : les ventes du jour, en or ; 0 en gris s'il n'y en a pas. */
   const Auj = ({ v, strong = false }: { v: number; strong?: boolean }) => (
     <td className={`num cv-auj${v > 0 ? ' on' : ''}`} title={`${plural(v, 'vente')} aujourd’hui`}>{v > 0 ? (strong ? <strong>+{n(v)}</strong> : `+${n(v)}`) : '0'}</td>
   );
   const todayText = (sales: boolean, v: number) => (sales && v > 0 ? ` · +${n(v)} aujourd’hui` : '');
-  const noAmbNames = others.slice(0, 6).map((s) => s.name).join(', ') + (others.length > 6 ? ` et ${others.length - 6} autres` : '');
   // Taux : les notes indicatives (trop peu d'e-mails) passent après les autres. Ventes : puis chiffre d'affaires.
   const byRate = (a: SchoolConversion, b: SchoolConversion) => Number(a.indicative) - Number(b.indicative) || (b.rate ?? 0) - (a.rate ?? 0) || b.mails - a.mails;
   const bySales = (a: SchoolConversion, b: SchoolConversion) => b.sales - a.sales || b.cents - a.cents || b.mails - a.mails;
@@ -106,7 +103,8 @@ export default async function Conversion({ params, afterTop }: { params: Params;
   /** Une vue (podium et tableau) : « ventes » ou « taux ». Les deux sont dans la page, une seule visible à la fois. */
   const renderView = (kind: PodiumKind) => {
     const sales = kind === 'ventes';
-    const rows = [...contacted].sort(sales ? bySales : byRate);
+    // Ventes : toutes les écoles qui ont vendu, ambassadeur ou non, par ventes. Taux : les écoles écrites, puis celles sans e-mail.
+    const rows = sales ? [...contacted, ...others].sort(bySales) : [...[...contacted].sort(byRate), ...others];
     const more = rows.length > SHOWN;
     const moreId = `cv-more-${kind}`;
     const moreLabel = (
@@ -125,7 +123,7 @@ export default async function Conversion({ params, afterTop }: { params: Params;
               entries={rateTop.map((s) => ({ s, value: pct(s.rate), sub: `${plural(s.sales, 'vente')} · ${n(s.mails)} e-mails` }))} />
           )}
 
-          {rows.length || others.length ? (
+          {rows.length ? (
             <>
               {/* Replié : les SHOWN premières écoles, les autres au dépliage (case à cocher, sans script). */}
               {more && <input type="checkbox" id={moreId} className="cv-more-toggle" />}
@@ -149,34 +147,19 @@ export default async function Conversion({ params, afterTop }: { params: Params;
                           <SchoolLogo s={s} />
                           <div>
                             {s.name}{!s.known && <span className="cx-flag" title="Aucune école du site n’a ce domaine"> ⚑</span>}
-                            <small>{[s.domains.join(', '), plural(s.accounts, 'compte')].filter(Boolean).join(' · ')}</small>
+                            <small>{s.mails ? [s.domains.join(', '), plural(s.accounts, 'compte')].filter(Boolean).join(' · ') : 'sans ambassadeur'}</small>
                           </div>
                         </div>
                       </td>
                       {sales ? (
                         <><td className="num"><strong>{n(s.sales)}</strong></td><Auj v={todayOf(s)} /><td className="num">{eur(s.cents)}</td></>
                       ) : (
-                        <><td className="num">{n(s.mails)}</td><td className="num">{n(s.sales)}</td><td className="num"><strong>{pct(s.rate)}</strong></td></>
+                        <><td className="num">{n(s.mails)}</td><td className="num">{n(s.sales)}</td><td className="num"><strong>{s.mails ? pct(s.rate) : '—'}</strong></td></>
                       )}
                     </tr>
                   ))}
-                  {/* Le lien de dépliage juste sous les écoles, avant « Sans ambassadeurs ». */}
+                  {/* Le lien de dépliage juste sous les écoles. */}
                   {more && <tr className="cv-more-row"><td colSpan={cols}>{moreLabel}</td></tr>}
-                  {others.length > 0 && (
-                    <tr className="cv-noamb">
-                      <td>
-                        <div className="cv-school">
-                          <span className="cv-logo cv-logo-none" aria-hidden="true">–</span>
-                          <div>Sans ambassadeurs<small title={others.map((s) => `${s.name} : ${plural(s.sales, 'vente')}`).join(' · ')}>{noAmbNames}</small></div>
-                        </div>
-                      </td>
-                      {sales ? (
-                        <><td className="num"><strong>{n(noAmbSales)}</strong></td><Auj v={noAmbToday} /><td className="num">{eur(noAmbCents)}</td></>
-                      ) : (
-                        <><td className="num">0</td><td className="num">{n(noAmbSales)}</td><td className="num">—</td></>
-                      )}
-                    </tr>
-                  )}
                 </tbody>
                 <tfoot>
                   <tr>
@@ -197,19 +180,12 @@ export default async function Conversion({ params, afterTop }: { params: Params;
                     <SchoolLogo s={s} />
                     <div className="cv-list-main">
                       <div className="cv-list-name">{s.name}{!s.known && <span className="cx-flag"> ⚑</span>}</div>
-                      <small>{sales ? plural(s.sales, 'vente') : `${plural(s.mails, 'e-mail')} · ${plural(s.sales, 'vente')}`}{todayText(sales, todayOf(s))}</small>
+                      <small>{sales ? plural(s.sales, 'vente') : s.mails ? `${plural(s.mails, 'e-mail')} · ${plural(s.sales, 'vente')}` : `sans ambassadeur · ${plural(s.sales, 'vente')}`}{todayText(sales, todayOf(s))}</small>
                     </div>
-                    <strong>{sales ? eur(s.cents) : pct(s.rate)}</strong>
+                    <strong>{sales ? eur(s.cents) : s.mails ? pct(s.rate) : '—'}</strong>
                   </li>
                 ))}
                 {more && <li className="cv-more-row">{moreLabel}</li>}
-                {others.length > 0 && (
-                  <li className="cv-noamb">
-                    <span className="cv-logo cv-logo-none" aria-hidden="true">–</span>
-                    <div className="cv-list-main"><div className="cv-list-name">Sans ambassadeurs</div><small>{plural(noAmbSales, 'vente')}{todayText(sales, noAmbToday)} · {noAmbNames}</small></div>
-                    <strong>{sales ? eur(noAmbCents) : '—'}</strong>
-                  </li>
-                )}
                 <li className="cv-list-total">
                   <span className="cv-logo cv-logo-blank" aria-hidden="true" />
                   <div className="cv-list-main"><div className="cv-list-name">Total</div><small>{sales ? plural(c.sales, 'vente') : `${plural(c.mails, 'e-mail')} · ${plural(c.sales, 'vente')}`}{todayText(sales, allToday)}</small></div>
