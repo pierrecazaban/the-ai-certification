@@ -197,7 +197,6 @@ export default async function Conversion({ params }: { params: Params }) {
 
         <p className="help cv-help">
           Taux = ventes de l’école ÷ e-mails Smart Mail reçus par ses élèves, sur la même période. Une vente suit souvent l’e-mail d’un jour : les périodes longues sont plus justes.
-          {' '}L’heure des derniers chiffres Smart Mail est sous le calendrier.
         </p>
       </section>
     </div>

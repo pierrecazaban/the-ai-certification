@@ -244,7 +244,6 @@ function shortStatus(a: PlannedAccount) {
   if (/Microsoft a bloqué/i.test(m)) return 'Bloqué par Microsoft';
   if (/Google demande de se reconnecter|Gmail/i.test(m)) return 'Gmail à reconnecter';
   if (/reconnex/i.test(m)) return 'Reconnexion';
-  if (/Programmation annulée/i.test(m)) return 'Annulé';
   if (/Aucun élève à qui envoyer/i.test(m)) return 'Liste vide';
   if (/erreur/i.test(m)) return 'Erreur';
   return STATE[a.state].label;
@@ -300,8 +299,11 @@ function ComingTable({ events }: { events: Coming[] }) {
 function Planned({ plan }: { plan: PlannedAccount[] }) {
   const on = plan.filter((a) => a.state === 'programme');
   // À débloquer : tout envoi arrêté qui a encore des élèves, et toute erreur, même liste vide (Jaspreet, 29/11 : tri échoué).
-  const stuck = plan.filter((a) => (a.state === 'reconnexion' || a.state === 'retard' || a.state === 'erreur' || a.state === 'pause') && (a.remaining > 0 || a.collecting !== null || a.state === 'erreur'));
-  const stopped = plan.filter((a) => a.state === 'arrete' && a.remaining > 0);
+  // Programmations annulées masquées partout (29/11, à sa demande) : un arrêt voulu, pas un blocage (NEOMA de Celina sur
+  // Paris, compte fermé et envoi annulé le 22/11 sans rien envoyer ; gmail.com n° 9, annulé le 14/11).
+  const shown = plan.filter((a) => !/Programmation annulée/i.test(a.message));
+  const stuck = shown.filter((a) => (a.state === 'reconnexion' || a.state === 'retard' || a.state === 'erreur' || a.state === 'pause') && (a.remaining > 0 || a.collecting !== null || a.state === 'erreur'));
+  const stopped = shown.filter((a) => a.state === 'arrete' && a.remaining > 0);
   const perDay = on.reduce((s, a) => s + (Number.isFinite(a.perDay) ? a.perDay : 0), 0);
   const waiting = stuck.reduce((s, a) => s + a.remaining, 0);
   return (
@@ -356,7 +358,7 @@ function Planned({ plan }: { plan: PlannedAccount[] }) {
       {stopped.length > 0 && (
         <details className="cv-details">
           <summary>Comptes arrêtés avec des élèves restants · {plural(stopped.length, 'compte')}, {n(stopped.reduce((s, a) => s + a.remaining, 0))} élèves</summary>
-          <ul className="cv-plain">{stopped.map((a) => <li key={a.key}><span>{who(a)} · {accountName(a)}</span><span>{n(a.remaining)} restants · {a.message}</span></li>)}</ul>
+          <ul className="cv-plain">{stopped.map((a) => <li key={a.key}><span>{who(a)} · {accountName(a)}{a.active ? '' : ' (compte fermé)'}</span><span>{plural(a.remaining, 'restant')} · {a.message}</span></li>)}</ul>
         </details>
       )}
 
