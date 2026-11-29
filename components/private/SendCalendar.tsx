@@ -30,28 +30,6 @@ const href = (month: string, day?: string, keep = '') => `/admin?tab=envois&mois
 const total = (d: CalendarDay) => d.smartmail;
 const WEEK = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
 
-// Intensité de la case : 5 niveaux sur une échelle logarithmique (un jour à 9 000 mails écraserait sinon tous les autres).
-/** Bâton hachuré « dessiné à la main » (29/11, d'après sa maquette) : hauteur selon les e-mails du jour, contour un peu
- *  irrégulier mais toujours le même pour un jour donné. */
-function SketchBar({ t, max, seed }: { t: number; max: number; seed: number }) {
-  const W = 34, H = 70;
-  const h = Math.max(7, Math.round((t / Math.max(1, max)) * H));
-  const j = (k: number) => ((((seed * 9301 + k * 49297) % 233280) + 233280) % 233280 / 233280 - 0.5) * 2.4;
-  const pts = [[2 + j(1), 2 + j(2)], [W - 2 + j(3), 2 + j(4)], [W - 2 + j(5), h + 2 + j(6) / 2], [2 + j(7), h + 2 + j(8) / 2]]
-    .map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
-  const id = `sc-hatch-${seed}`;
-  return (
-    <svg className="sc-bar" width={W} height={h + 4} viewBox={`0 0 ${W} ${h + 4}`} aria-hidden="true" style={{ transform: `rotate(${(j(9) * 0.8).toFixed(2)}deg)` }}>
-      <defs>
-        <pattern id={id} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" className="sc-hatch" /></pattern>
-      </defs>
-      <polygon points={pts} className="sc-bar-fill" />
-      <polygon points={pts} fill={`url(#${id})`} />
-      <polygon points={pts} className="sc-bar-edge" />
-    </svg>
-  );
-}
-
 /** `between` : ce qui s'affiche entre le calendrier et les envois programmés (la conversion par école, 29/11).
  *  `around` (29/11) : place la carte du calendrier ailleurs (sous les podiums de la conversion) ; remplace `between`. */
 export default async function SendCalendar({ params, between, around }: { params: Params; between?: ReactNode; around?: (calendar: ReactNode) => ReactNode }) {
@@ -77,7 +55,6 @@ export default async function SendCalendar({ params, between, around }: { params
   const planned = plannedByDay(plan);
   const plannedOf = (d: string) => (d >= today ? planned.get(d) ?? 0 : 0);
   const plannedMonth = days.reduce((s, d) => s + plannedOf(d.day), 0);
-  const max = Math.max(0, ...days.map(total));
   const sum = (f: (d: CalendarDay) => number) => days.reduce((s, d) => s + f(d), 0);
   const best = days.reduce<CalendarDay | null>((a, d) => (total(d) > (a ? total(a) : 0) ? d : a), null);
   const [y, m] = month.split('-').map(Number);
@@ -149,13 +126,12 @@ export default async function SendCalendar({ params, between, around }: { params
                   <strong className="sc-total"><span className="sc-full">{n(t)}</span><span className="sc-short">{compact(t)}</span></strong>
                   <small className="sc-line">envoyés</small>
                   <small className={`sc-sales${d.sales ? ' on' : ''}`}>{d.sales ? plural(d.sales, 'vente') : '0 vente'}</small>
-                  {t > 0 && <SketchBar t={t} max={max} seed={Number(d.day.slice(8))} />}
                 </>
               )}
               {!future && p > 0 && <small className="sc-plan">+ ≈ {n(p)} prévus</small>}
             </>
           );
-          const cls = `sc-day${!future && t > 0 ? ' has-bar' : ''}${d.day === today ? ' today' : ''}${d.day === day ? ' sel' : ''}${future ? (p ? ' planned' : ' future') : ''}`;
+          const cls = `sc-day${d.day === today ? ' today' : ''}${d.day === day ? ' sel' : ''}${future ? (p ? ' planned' : ' future') : ''}`;
           return future && !p
             ? <div key={d.day} className={cls} aria-hidden="true">{body}</div>
             // Un vrai lien (?jour=…) : DayCards ouvre la carte tout de suite ; sans script, la page s'ouvre avec la carte.
