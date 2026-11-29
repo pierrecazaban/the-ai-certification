@@ -1,6 +1,6 @@
 // Logos des réseaux à côté des contacts donnés (admin › Prospection, 29/11, logos fournis par lui) : public/reseaux/.
-// Instagram, Snapchat, Telegram, Teams, Skype, LinkedIn et la caméra « Visio » sont les siens ; WhatsApp et TikTok
-// viennent de Simple Icons (couleurs officielles), téléphone et e-mail sont deux vignettes marine du site.
+// Instagram, Snapchat, Telegram, Teams, Skype, LinkedIn, le téléphone et la caméra « Visio » sont les siens ; WhatsApp et TikTok
+// viennent de Simple Icons (couleurs officielles), l’e-mail est une vignette marine du site.
 const LOGOS = {
   instagram: { file: 'instagram.png', label: 'Instagram' },
   snapchat: { file: 'snapchat.svg', label: 'Snapchat' },
@@ -11,7 +11,7 @@ const LOGOS = {
   visio: { file: 'visio.png', label: 'Visio' },
   whatsapp: { file: 'whatsapp.svg', label: 'WhatsApp' },
   tiktok: { file: 'tiktok.svg', label: 'TikTok' },
-  phone: { file: 'phone.svg', label: 'Téléphone' },
+  phone: { file: 'phone.png', label: 'Téléphone' },
   email: { file: 'email.svg', label: 'E-mail' },
 } as const;
 type LogoKey = keyof typeof LOGOS;
