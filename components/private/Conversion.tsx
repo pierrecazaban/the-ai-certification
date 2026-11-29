@@ -89,9 +89,9 @@ export default async function Conversion({ params, afterTop }: { params: Params;
   const todayOf = (s: SchoolConversion) => (todayIdx >= 0 ? s.series.sales[todayIdx] ?? 0 : 0);
   const noAmbToday = others.reduce((t, s) => t + todayOf(s), 0);
   const allToday = c.schools.reduce((t, s) => t + todayOf(s), 0);
-  /** Colonne « Auj. » de l'onglet Ventes (29/11) : les ventes du jour, en or ; un tiret s'il n'y en a pas. */
+  /** Colonne « Today » de l'onglet Ventes (29/11) : les ventes du jour, en or ; 0 en gris s'il n'y en a pas. */
   const Auj = ({ v, strong = false }: { v: number; strong?: boolean }) => (
-    <td className={`num cv-auj${v > 0 ? ' on' : ''}`} title={v > 0 ? `${plural(v, 'vente')} aujourd’hui` : undefined}>{v > 0 ? (strong ? <strong>+{n(v)}</strong> : `+${n(v)}`) : '—'}</td>
+    <td className={`num cv-auj${v > 0 ? ' on' : ''}`} title={`${plural(v, 'vente')} aujourd’hui`}>{v > 0 ? (strong ? <strong>+{n(v)}</strong> : `+${n(v)}`) : '0'}</td>
   );
   const todayText = (v: number) => (sales && v > 0 ? ` · +${n(v)} aujourd’hui` : '');
   const noAmbNames = others.slice(0, 6).map((s) => s.name).join(', ') + (others.length > 6 ? ` et ${others.length - 6} autres` : '');
@@ -144,7 +144,7 @@ export default async function Conversion({ params, afterTop }: { params: Params;
                 <tr>
                   <th>École</th>
                   {sales ? (
-                    <><th className="num">Ventes ↓</th><th className="num" title="Ventes d’aujourd’hui">Auj.</th><th className="num">CA</th></>
+                    <><th className="num">Ventes ↓</th><th className="num" title="Ventes d’aujourd’hui">Today</th><th className="num">CA</th></>
                   ) : (
                     <><th className="num">E-mails</th><th className="num">Ventes</th><th className="num">Taux ↓</th></>
                   )}
