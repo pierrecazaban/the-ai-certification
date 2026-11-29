@@ -261,8 +261,9 @@ export async function conversionBySchool(period: Period): Promise<Conversion> {
     schools: list,
     mails, sales: salesAll, salesContacted,
     accounts: list.reduce((t, s) => t + s.accounts, 0),
-    rate: mails ? (salesContacted / mails) * 100 : null,
-    perSale: mails && salesContacted ? mails / salesContacted : null,
-    grade: gradeOf(mails, salesContacted),
+    // Total (29/11, à sa demande) : toutes les ventes, celles des écoles sans ambassadeur (aucun e-mail Smart Mail) comprises.
+    rate: mails ? (salesAll / mails) * 100 : null,
+    perSale: mails && salesAll ? mails / salesAll : null,
+    grade: gradeOf(mails, salesAll),
   };
 }

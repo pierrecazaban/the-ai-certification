@@ -102,6 +102,10 @@ export default async function Conversion({ params, afterTop }: { params: Params;
 
   const contacted = c.schools.filter((s) => s.mails > 0);
   const others = c.schools.filter((s) => s.mails === 0 && s.sales > 0).sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name));
+  // « Sans ambassadeurs » (29/11) : les ventes des écoles qu'aucun ambassadeur n'a écrites, une ligne du tableau comptée
+  // dans le Total (elle remplace la liste repliée « Ventes sans e-mail Smart Mail »).
+  const noAmbSales = others.reduce((t, s) => t + s.sales, 0);
+  const noAmbNames = others.slice(0, 6).map((s) => s.name).join(', ') + (others.length > 6 ? ` et ${others.length - 6} autres` : '');
   const order: Record<Sort, (a: SchoolConversion, b: SchoolConversion) => number> = {
     mails: (a, b) => b.mails - a.mails || b.sales - a.sales,
     ventes: (a, b) => b.sales - a.sales || b.mails - a.mails,
@@ -174,12 +178,25 @@ export default async function Conversion({ params, afterTop }: { params: Params;
                     <td className="num"><strong>{pct(s.rate)}</strong></td>
                   </tr>
                 ))}
+                {others.length > 0 && (
+                  <tr className="cv-noamb">
+                    <td>
+                      <div className="cv-school">
+                        <span className="cv-logo cv-logo-none" aria-hidden="true">–</span>
+                        <div>Sans ambassadeurs<small title={others.map((s) => `${s.name} : ${plural(s.sales, 'vente')}`).join(' · ')}>{noAmbNames}</small></div>
+                      </div>
+                    </td>
+                    <td className="num">0</td>
+                    <td className="num">{n(noAmbSales)}</td>
+                    <td className="num">—</td>
+                  </tr>
+                )}
               </tbody>
               <tfoot>
                 <tr>
                   <td><div className="cv-school"><span className="cv-logo cv-logo-blank" aria-hidden="true" /><div><strong>Total</strong></div></div></td>
                   <td className="num"><strong>{n(c.mails)}</strong></td>
-                  <td className="num"><strong>{n(c.salesContacted)}</strong></td>
+                  <td className="num"><strong>{n(c.sales)}</strong></td>
                   <td className="num"><strong>{pct(c.rate)}</strong></td>
                 </tr>
               </tfoot>
@@ -198,9 +215,16 @@ export default async function Conversion({ params, afterTop }: { params: Params;
                   <strong>{pct(s.rate)}</strong>
                 </li>
               ))}
+              {others.length > 0 && (
+                <li className="cv-noamb">
+                  <span className="cv-logo cv-logo-none" aria-hidden="true">–</span>
+                  <div className="cv-list-main"><div className="cv-list-name">Sans ambassadeurs</div><small>{plural(noAmbSales, 'vente')} · {noAmbNames}</small></div>
+                  <strong>—</strong>
+                </li>
+              )}
               <li className="cv-list-total">
                 <span className="cv-logo cv-logo-blank" aria-hidden="true" />
-                <div className="cv-list-main"><div className="cv-list-name">Total</div><small>{plural(c.mails, 'e-mail')} · {plural(c.salesContacted, 'vente')}</small></div>
+                <div className="cv-list-main"><div className="cv-list-name">Total</div><small>{plural(c.mails, 'e-mail')} · {plural(c.sales, 'vente')}</small></div>
                 <strong>{pct(c.rate)}</strong>
               </li>
             </ul>
@@ -213,12 +237,6 @@ export default async function Conversion({ params, afterTop }: { params: Params;
           </>
         ) : <p className="help">Aucun e-mail Smart Mail sur la période{fresh.length ? '' : ' (les chiffres Smart Mail ne sont pas encore arrivés)'}.</p>}
 
-        {others.length > 0 && (
-          <details className="cv-details">
-            <summary>Ventes sans e-mail Smart Mail sur la période : {plural(others.reduce((t, s) => t + s.sales, 0), 'vente')}, {plural(others.length, 'école')}</summary>
-            <ul className="cv-plain">{others.map((s) => <li key={s.key}><span>{s.name}</span><span>{plural(s.sales, 'vente')}</span></li>)}</ul>
-          </details>
-        )}
       </section>
 
       {afterTop}
