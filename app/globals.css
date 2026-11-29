@@ -3377,3 +3377,12 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
   .gift-people li { flex-direction: column; gap: 2px; }
   .gift-people li > small { text-align: left; }
 }
+
+/* Onglets « classeur » sur téléphone (29/11) : ils tiennent dans la largeur (partage égal, texte sur deux lignes au besoin),
+   plus de défilement de côté ni d'onglet caché derrière la carte. */
+@media (max-width: 640px) {
+  .ft-bar, .ce-tabs { overflow: visible; padding-left: 0; gap: 3px; }
+  .ft-bar label, .ce-tabs label { flex: 1 1 0; min-width: 0; justify-content: center; text-align: center; white-space: normal; line-height: 1.2;
+    padding: 9px 6px 8px; font-size: 12.5px; gap: 4px; flex-wrap: wrap; }
+  .ft-n { min-width: 0; padding: 0 5px; font-size: 10.5px; line-height: 16px; }
+}
