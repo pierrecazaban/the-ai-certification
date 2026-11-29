@@ -245,7 +245,7 @@ async function Earnings({ userId, amb, inviteUrl, preview }: { userId: string; a
         {/* Toujours là (29/11), aussi une fois le cadeau récupéré. */}
         <a className="cx-kpi gift-kpi" href="#gift">
           <span>Welcome gift</span><strong>{giftAmount()}</strong>
-          <small>{gift.claimedAt ? 'Unlocked · in your balance' : gift.ready ? 'Ready to add to your balance' : `Locked · ${Math.min(gift.count, GIFT_NEEDED)} of ${GIFT_NEEDED} ambassadors`}</small>
+          <small>{gift.claimedAt ? 'In your balance' : `${Math.min(gift.count, GIFT_NEEDED)} of ${GIFT_NEEDED}`}</small>
         </a>
       </div>
       {!gift.claimedAt && !preview && <GiftPopup amount={giftAmount()} count={Math.min(gift.count, GIFT_NEEDED)} needed={GIFT_NEEDED} />}

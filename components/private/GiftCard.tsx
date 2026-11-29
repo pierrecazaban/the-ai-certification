@@ -7,8 +7,9 @@ import { GiftInvite } from '@/components/private/GiftClient';
 export const giftAmount = () =>
   new Intl.NumberFormat('en-GB', { style: 'currency', currency: GIFT_CURRENCY, minimumFractionDigits: 2 }).format(GIFT_CENTS / 100);
 
+// Peu de texte (29/11, sa demande) : « Eligible » ou « Not eligible » ; la raison reste au survol.
 const REASON: Record<GiftReason, string> = {
-  '': 'Counts',
+  '': 'Eligible',
   personal: 'Personal address, not a school one',
   same_school: 'Same school as yours',
   smartmail: 'School already reached by The AI Certification',
@@ -30,15 +31,7 @@ export default function GiftCard({ gift, inviteUrl, code, preview }: { gift: Gif
       </div>
       {/* Toujours là (29/11) : la progression, les filleuls et le lien d'invitation, avant comme après le cadeau. */}
       <p className="help">
-        {gift.claimedAt ? (
-          <>Unlocked: {amount} is in your balance, you can withdraw it whenever you want. Keep inviting people from other schools with your link.</>
-        ) : (
-          <>
-            {amount} is waiting for you. It goes into your balance once <b>{GIFT_NEEDED} people from other schools</b> become
-            ambassadors with your invitation: they connect their school mailbox, program their e-mails and open their Dashboard.
-            Only schools where The AI Certification has not sent any e-mail yet count.
-          </>
-        )}
+        {gift.claimedAt ? <>{amount} added to your balance.</> : <>Invite <b>{GIFT_NEEDED} people from other schools</b> to get {amount}.</>}
       </p>
       <div className="gift-progress">
         <div className="gift-steps" aria-hidden="true">
@@ -51,11 +44,11 @@ export default function GiftCard({ gift, inviteUrl, code, preview }: { gift: Gif
           {gift.people.map((p, i) => (
             <li key={i} className={p.eligible ? 'ok' : ''}>
               <span><strong>{p.name}</strong>{p.school && <small> · {p.school}</small>}</span>
-              <small>{REASON[p.reason] ?? ''}</small>
+              <small title={p.eligible ? undefined : REASON[p.reason]}>{p.eligible ? 'Eligible' : 'Not eligible'}</small>
             </li>
           ))}
           {gift.waiting > 0 && (
-            <li className="wait"><span>{gift.waiting} invited</span><small>Not on their Dashboard yet</small></li>
+            <li className="wait"><span>{gift.waiting} invited</span><small>Waiting</small></li>
           )}
         </ul>
       )}

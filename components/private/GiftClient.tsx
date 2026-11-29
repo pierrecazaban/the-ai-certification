@@ -50,11 +50,11 @@ export function GiftPopup({ amount, count, needed }: { amount: string; count: nu
         <span className="gift-icon" aria-hidden="true" />
         <span className="eyebrow">Welcome gift</span>
         <strong id="gift-pop-title" className="gift-pop-amount">{amount}</strong>
-        <p>is waiting in your balance. Unlock it by bringing <b>{needed} ambassadors from new schools</b>.</p>
+        <p>Invite <b>{needed} people from other schools</b> to get it.</p>
         <div className="gift-steps" aria-label={`${count} of ${needed}`}>
           {Array.from({ length: needed }, (_, i) => <span key={i} className={i < count ? 'on' : ''} />)}
         </div>
-        <a className="btn btn-green" href="#gift" onClick={() => setOpen(false)}>See how to unlock it</a>
+        <a className="btn btn-green" href="#gift" onClick={() => setOpen(false)}>Invite people</a>
       </div>
     </div>
   );
