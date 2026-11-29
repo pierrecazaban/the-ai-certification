@@ -1,11 +1,12 @@
 import { sql } from '@/lib/db';
 import { programBySlug } from '@/lib/catalog';
 import { PRIVATE_SLUGS } from '@/lib/private';
+import ReviewsToggle from '@/components/private/ReviewsToggle';
 
 // Bloc « Avis » de l'admin (23/11) : la note sur 5 et le commentaire que chaque élève laisse après son certificat
 // (certificates.rating, rating_comment, rated_at), du plus récent au plus ancien, avec la moyenne et la répartition.
-// En haut de « Avis & tickets » depuis le 29/11 : seuls les derniers avis sont dépliés, pour garder les tickets près.
-const FIRST = 3;
+// En haut de « Avis & tickets » depuis le 29/11 : la liste est repliée sous « Voir les avis », juste sous les barres,
+// pour garder les tickets près (ReviewsToggle).
 const dt = (v: string | Date) => new Date(v).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
 
 function Stars({ n }: { n: number }) {
@@ -51,47 +52,49 @@ export default async function Reviews({ stars, status = '' }: { stars: string; s
   // Le filtre de statut des tickets, dessous, est gardé quand on filtre les avis.
   const keep = /^(open|answered|closed)$/.test(status) ? `&status=${status}` : '';
   const href = (n: number) => `/${PRIVATE_SLUGS.admin}?tab=tickets${n ? `&stars=${n}` : ''}${keep}#avis`;
-  // Avec un filtre d'étoiles, tout est déplié : c'est ce qui a été demandé.
-  const first = only ? shown : shown.slice(0, FIRST);
-  const rest = only ? [] : shown.slice(FIRST);
 
   return (
     <section className="cx-card">
       <div className="cx-toolbar">
         <h2>Avis <small>({total})</small></h2>
       </div>
-      <div className="rv-summary">
-        <div className="rv-avg">
-          <strong>{total ? avg.toFixed(1).replace('.', ',') : '—'}</strong>
-          <Stars n={Math.round(avg)} />
-          <small>{total} avis · {counts.certs} certificat{counts.certs === 1 ? '' : 's'} délivré{counts.certs === 1 ? '' : 's'}</small>
-        </div>
-        <div className="rv-bars">
-          {per.map((p) => (
-            <a key={p.n} href={href(only === p.n ? 0 : p.n)} className={only === p.n ? 'on' : ''} aria-label={`${p.count} avis à ${p.n} étoiles`}>
-              <span>{p.n} ★</span>
-              <i><b style={{ width: `${total ? Math.round((p.count / total) * 100) : 0}%` }} /></i>
-              <em>{p.count}</em>
-            </a>
-          ))}
-        </div>
-      </div>
-      <p className="help" title="L’écran Trustpilot ne s’affiche qu’après une note de 5 étoiles. Compté depuis le 23/11. Un clic veut dire que l’élève a ouvert Trustpilot, pas qu’il y a déposé son avis.">
-        Écran Trustpilot (5 étoiles seulement) : {five.length} note{five.length > 1 ? 's' : ''} à 5 étoiles · vu par {tpSeen} · {tpClicked} {tpClicked > 1 ? 'ont' : 'a'} cliqué sur le bouton{tpSeen ? ` (${Math.round((tpClicked / tpSeen) * 100)} %)` : ''}
-      </p>
-      {only > 0 && <p className="help"><a href={href(0)}>← Tous les avis</a> · seulement les {only} étoiles</p>}
-      <ul className="rv-list">
-        {first.map((r) => <Item key={r.reference} r={r} />)}
-        {shown.length === 0 && <li className="rv-none">Aucun avis pour l’instant.</li>}
-      </ul>
-      {rest.length > 0 && (
-        <details className="rv-more">
-          <summary>Voir les {rest.length} autres avis</summary>
-          <ul className="rv-list">
-            {rest.map((r) => <Item key={r.reference} r={r} />)}
-          </ul>
-        </details>
-      )}
+      {/* key : recréé à chaque filtre d'étoiles, pour que la liste s'ouvre d'office avec un filtre. */}
+      <ReviewsToggle
+        key={only}
+        open={only > 0}
+        avg={
+          <div className="rv-avg">
+            <strong>{total ? avg.toFixed(1).replace('.', ',') : '—'}</strong>
+            <Stars n={Math.round(avg)} />
+            <small>{total} avis · {counts.certs} certificat{counts.certs === 1 ? '' : 's'} délivré{counts.certs === 1 ? '' : 's'}</small>
+          </div>
+        }
+        bars={
+          <div className="rv-bars">
+            {per.map((p) => (
+              <a key={p.n} href={href(only === p.n ? 0 : p.n)} className={only === p.n ? 'on' : ''} aria-label={`${p.count} avis à ${p.n} étoiles`}>
+                <span>{p.n} ★</span>
+                <i><b style={{ width: `${total ? Math.round((p.count / total) * 100) : 0}%` }} /></i>
+                <em>{p.count}</em>
+              </a>
+            ))}
+          </div>
+        }
+        note={
+          <p className="help" title="L’écran Trustpilot ne s’affiche qu’après une note de 5 étoiles. Compté depuis le 23/11. Un clic veut dire que l’élève a ouvert Trustpilot, pas qu’il y a déposé son avis.">
+            Écran Trustpilot (5 étoiles seulement) : {five.length} note{five.length > 1 ? 's' : ''} à 5 étoiles · vu par {tpSeen} · {tpClicked} {tpClicked > 1 ? 'ont' : 'a'} cliqué sur le bouton{tpSeen ? ` (${Math.round((tpClicked / tpSeen) * 100)} %)` : ''}
+          </p>
+        }
+        list={
+          <>
+            {only > 0 && <p className="help"><a href={href(0)}>← Tous les avis</a> · seulement les {only} étoiles</p>}
+            <ul className="rv-list">
+              {shown.map((r) => <Item key={r.reference} r={r} />)}
+              {shown.length === 0 && <li className="rv-none">Aucun avis pour l’instant.</li>}
+            </ul>
+          </>
+        }
+      />
     </section>
   );
 }
