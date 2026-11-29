@@ -50,7 +50,7 @@ export function GiftPopup({ amount, count, needed }: { amount: string; count: nu
         <img className="gift-pop-hero" src="/cadeau/kai-billets.webp" alt="" width={900} height={1005} />
         <span className="eyebrow">Welcome gift</span>
         <strong id="gift-pop-title" className="gift-pop-amount">{amount}</strong>
-        <p>Invite <b>{needed} people from other schools</b> to get it.</p>
+        <p>Invite <b>{needed} people from other schools</b> (1 max per school) to get it.</p>
         <div className="gift-steps" aria-label={`${count} of ${needed}`}>
           {Array.from({ length: needed }, (_, i) => <span key={i} className={i < count ? 'on' : ''} />)}
         </div>

@@ -31,7 +31,7 @@ export default function GiftCard({ gift, inviteUrl, code, preview }: { gift: Gif
       </div>
       {/* Toujours là (29/11) : la progression, les filleuls et le lien d'invitation, avant comme après le cadeau. */}
       <p className="help">
-        {gift.claimedAt ? <>{amount} added to your balance.</> : <>Invite <b>{GIFT_NEEDED} people from other schools</b> to get {amount}.</>}
+        {gift.claimedAt ? <>{amount} added to your balance.</> : <>Invite <b>{GIFT_NEEDED} people from other schools</b> (1 max per school) to get {amount}.</>}
       </p>
       <div className="gift-progress">
         <div className="gift-steps" aria-hidden="true">
