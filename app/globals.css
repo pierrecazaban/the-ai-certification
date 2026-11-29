@@ -3138,7 +3138,15 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 @media (max-width: 640px) { .cv-head .cx-pills label { padding: 5px 11px; font-size: 12.5px; } }
 
 
-/* Contacts donnés en deux blocs, À contacter puis Contactés (admin › Prospection, 29/11). */
-.pr-sub { display: flex; align-items: center; font-size: 16px; letter-spacing: -.2px; margin: 22px 0 6px; }
-.cx-card > h2 + .pr-sub { margin-top: 4px; }
+/* Contacts donnés (admin › Prospection, 29/11) : pastilles À contacter / Contactés, bascule instantanée comme la
+   conversion par école (boutons radio cachés, une seule vue visible). */
+.pr-view-radio { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.pr-head .cx-pills { margin-top: 0; }
+.pr-head .cx-pills label { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font-size: 13px; font-weight: 600; color: var(--navy); cursor: pointer; user-select: none; }
+.pr-head .cx-dot { min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; font-size: 11px; }
 .cx-dot.pr-dot-done { background: #E7EBF2; color: var(--muted); }
+#pr-show-afaire:checked ~ .pr-view-faits, #pr-show-faits:checked ~ .pr-view-afaire { display: none; }
+#pr-show-afaire:checked ~ .pr-head label[for="pr-show-afaire"], #pr-show-faits:checked ~ .pr-head label[for="pr-show-faits"] { background: var(--navy); border-color: var(--navy); color: #fff; }
+#pr-show-faits:checked ~ .pr-head label[for="pr-show-faits"] .pr-dot-done { background: rgba(255,255,255,.2); color: #fff; }
+#pr-show-afaire:focus-visible ~ .pr-head label[for="pr-show-afaire"], #pr-show-faits:focus-visible ~ .pr-head label[for="pr-show-faits"] { outline: 3px solid var(--gold-mid); outline-offset: 2px; }
+@media (max-width: 640px) { .pr-head .cx-pills label { padding: 5px 11px; font-size: 12.5px; } }

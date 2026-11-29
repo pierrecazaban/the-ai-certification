@@ -3,6 +3,7 @@ import { accountsOverview, contactList, schoolBaseSummary } from '@/lib/prospect
 import { contactLink, NETWORK_LABEL, type ContactNetwork } from '@/lib/contactNormalize';
 import { getConfig } from '@/lib/outreach';
 import { logoKey, NetworkLogo } from '@/components/private/NetworkLogo';
+import ContactsView from '@/components/private/ContactsView';
 import { sql } from '@/lib/db';
 
 // /admin › Prospection (26/11) : les comptes qui prospectent (Pierre et les ambassadeurs), les contacts donnés, la base
@@ -22,6 +23,7 @@ export default async function ProspectionPanel({ params }: { params: Record<stri
   const picked = typeof params.compte === 'string' ? accounts.find((a) => a.id === params.compte) : undefined;
   const todo = contacts.filter((c) => c.status === 'new' || c.status === 'verify');
   // Contactés : le dernier écrit en haut, les invalides après.
+  const showDone = params.contacts === 'faits';
   const done = contacts.filter((c) => c.status === 'contacted' || c.status === 'invalid')
     .sort((a, b) => Number(a.status === 'invalid') - Number(b.status === 'invalid') || +new Date(String(b.updated_at)) - +new Date(String(a.updated_at)));
 
@@ -80,18 +82,28 @@ export default async function ProspectionPanel({ params }: { params: Record<stri
       </section>
 
 
-      {/* Contacts donnés en deux blocs (29/11, à sa demande) : à contacter (nouveaux et à vérifier), puis contactés
-          (écrits, et les invalides, grisés, qui n’attendent plus rien). */}
-      <section className="cx-card" id="contacts">
-        <h2>Contacts donnés</h2>
-        {contacts.length ? (
-          <>
-            <h3 className="pr-sub">À contacter {todo.length > 0 && <span className="cx-dot">{todo.length}</span>}</h3>
-            {todo.length ? <ContactsTable rows={todo} /> : <p className="help">Personne à contacter pour l’instant.</p>}
-            <h3 className="pr-sub" id="contactes">Contactés <span className="cx-dot pr-dot-done">{done.length}</span></h3>
-            {done.length ? <ContactsTable rows={done} done /> : <p className="help">Personne n’a encore été contacté.</p>}
-          </>
-        ) : <p className="help">Aucun contact relevé par l’agent pour l’instant. Les contacts d’avant le 26/11 sont dans la liste plus bas.</p>}
+      {/* Contacts donnés (29/11, à sa demande) : deux pastilles, « À contacter » (nouveaux et à vérifier, par défaut) et
+          « Contactés » (écrits, puis les invalides grisés), qui basculent tout le widget sans rechargement, comme la
+          conversion par école : deux boutons radio cachés, les pastilles en sont les étiquettes. ?contacts=faits rouvre
+          la seconde vue. */}
+      <section className="cx-card pr-contacts" id="contacts">
+        <ContactsView />
+        <input type="radio" name="pr-view" value="afaire" id="pr-show-afaire" className="pr-view-radio" defaultChecked={!showDone} autoComplete="off" />
+        <input type="radio" name="pr-view" value="faits" id="pr-show-faits" className="pr-view-radio" defaultChecked={showDone} autoComplete="off" />
+        <div className="cx-toolbar pr-head">
+          <h2>Contacts donnés</h2>
+          <nav className="cx-pills" aria-label="Contacts donnés">
+            <label htmlFor="pr-show-afaire">À contacter{todo.length > 0 && <span className="cx-dot">{todo.length}</span>}</label>
+            <label htmlFor="pr-show-faits">Contactés<span className="cx-dot pr-dot-done">{done.length}</span></label>
+          </nav>
+        </div>
+        <div className="pr-view pr-view-afaire">
+          {todo.length ? <ContactsTable rows={todo} />
+            : <p className="help">{contacts.length ? 'Personne à contacter pour l’instant.' : 'Aucun contact relevé par l’agent pour l’instant. Les contacts d’avant le 26/11 sont dans la liste plus bas.'}</p>}
+        </div>
+        <div className="pr-view pr-view-faits">
+          {done.length ? <ContactsTable rows={done} done /> : <p className="help">Personne n’a encore été contacté.</p>}
+        </div>
       </section>
 
       <section className="cx-card" id="ecoles">
