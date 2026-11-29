@@ -26,7 +26,8 @@ const shiftMonth = (month: string, by: number) => {
   return new Date(Date.UTC(y, m - 1 + by, 15)).toISOString().slice(0, 7);
 };
 // Onglet « Envois & conversion » (29/11) : `keep` garde la période et le tri de la conversion, affichée sur la même page.
-const href = (month: string, day?: string, keep = '') => `/admin?tab=envois&mois=${month}${day ? `&jour=${day}` : ''}${keep}${day ? '#jour' : '#calendrier'}`;
+// Dans le Dashboard depuis le 29/11 (plus d'onglet « Envois ») : les liens restent sur /admin.
+const href = (month: string, day?: string, keep = '') => `/admin?mois=${month}${day ? `&jour=${day}` : ''}${keep}${day ? '#jour' : '#calendrier'}`;
 const total = (d: CalendarDay) => d.smartmail;
 const WEEK = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
 
@@ -39,11 +40,12 @@ export default async function SendCalendar({ params, between, around }: { params
   const askedDay = String(params.jour ?? '');
   // Jour choisi : seulement quand on clique un jour (29/11) ; les envois du jour sont déjà dans « Prochains envois ».
   const day = /^\d{4}-\d{2}-\d{2}$/.test(askedDay) && askedDay.startsWith(month) && !Number.isNaN(Date.parse(askedDay)) ? askedDay : '';
-  const keep = ''; // (la conversion n'est plus sur cette page depuis le 29/11 : rien d'autre à garder dans les liens)
+  // Même page que la conversion (Dashboard) : ses liens gardent la vue choisie (podium=taux).
+  const keep = params.podium === 'taux' ? '&podium=taux' : '';
   const go = (month: string, day?: string) => href(month, day, keep);
   // Carte d'un jour (29/11) : ouverte par-dessus la page, sans faire défiler ; fermée en revenant au mois.
-  const dayHref = (d: string) => `/admin?tab=envois&mois=${month}&jour=${d}${keep}`;
-  const closeHref = `/admin?tab=envois&mois=${month}${keep}`;
+  const dayHref = (d: string) => `/admin?mois=${month}&jour=${d}${keep}`;
+  const closeHref = `/admin?mois=${month}${keep}`;
 
   const [days, fresh, plan, detail] = await Promise.all([
     calendarMonth(month), feedFreshness(),

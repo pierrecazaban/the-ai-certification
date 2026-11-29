@@ -57,7 +57,7 @@ function Badge({ status }: { status: string }) {
 // Older addresses of sections now merged: students on the dashboard, contact requests, ambassadors and reviews in Tickets.
 const MERGED: Record<string, string> = {
   demandes: 'tickets', ambassadeurs: 'tickets', avis: 'tickets', inscriptions: 'etudiants', 'attente-paiement': 'etudiants', progression: 'etudiants', 'liste-attente': 'etudiants',
-  calendrier: 'envois', conversion: 'apercu', commissions: 'tickets',
+  calendrier: 'apercu', envois: 'apercu', conversion: 'apercu', commissions: 'tickets',
 };
 
 export default async function AdminConsole({ admin, params }: { admin: User; params: Params }) {
@@ -106,10 +106,6 @@ export default async function AdminConsole({ admin, params }: { admin: User; par
           )
         ) : tab === 'prospection' ? (
           <Outreach params={params} />
-        ) : tab === 'envois' ? (
-          // Envois (29/11) : le calendrier des e-mails (cartes des jours, « À débloquer ») ; la conversion par école est
-          // passée dans le Dashboard, à la place de « Buyers by school ».
-          <SendCalendar params={params} />
         ) : tab === 'reglages' ? (
           <Settings params={params} />
         ) : (
@@ -181,6 +177,9 @@ async function Overview({ name, msg, params }: { name: string; msg: string; para
 
       {/* Conversion par école (29/11) : à la place de « Buyers by school », podium et tableau par ventes ou par taux. */}
       <Conversion params={params} />
+
+      {/* Calendrier des e-mails (29/11) : passé dans le Dashboard sous la conversion ; l'onglet « Envois » n'existe plus. */}
+      <SendCalendar params={params} />
 
       <section className="cx-card" id="invite">
         <h2>Invite link · free access</h2>
@@ -361,7 +360,7 @@ async function Students({ q, status, lines }: { q: string; status: string; lines
           {total - rows.length > STUDENTS_PAGE && <>{' · '}<Link href={`${listHref({ lignes: 'tout' })}#etudiant-${rows.length}`}>Show all {fmt(total)}</Link></>}
         </p>
       )}
-      <p className="help" style={{ marginTop: 10 }}><Link href="/admin?tab=emails">All emails sent</Link> (ambassadors and tickets included) · <Link href="/admin?tab=envois">Calendrier des e-mails Dear Students</Link> (Smart Mail, jour par jour)</p>
+      <p className="help" style={{ marginTop: 10 }}><Link href="/admin?tab=emails">All emails sent</Link> (ambassadors and tickets included) · <Link href="/admin#calendrier">Calendrier des e-mails Dear Students</Link> (Smart Mail, jour par jour)</p>
     </section>
   );
 }
