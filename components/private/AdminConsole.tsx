@@ -17,6 +17,7 @@ import { ADMIN_TABS, AdminHeader } from '@/components/private/ConsoleHeaders';
 import { programBySlug } from '@/lib/catalog';
 import { decideSchoolRequestAction, resetGuestLinkAction } from '@/lib/privateActions';
 import { setting } from '@/lib/settings';
+import { fullNameOf } from '@/lib/names';
 import RevenueChart from '@/components/private/RevenueChart';
 import { payReminderStatus } from '@/lib/payReminder';
 import MailFrame from '@/components/private/MailFrame';
@@ -369,7 +370,7 @@ async function Students({ q, status, lines }: { q: string; status: string; lines
                 <tr key={r.id} id={i && i % STUDENTS_PAGE === 0 ? `etudiant-${i}` : undefined}>
                   <td>{dt(r.created_at)}</td>
                   <td>
-                    <strong>{r.first_name} {r.last_name}</strong>
+                    <strong>{fullNameOf(r.first_name, r.last_name)}</strong>
                     <small>{r.email}{r.email_domain_mismatch && <span className="cx-flag" title="The email does not match the school’s domain"> ⚑ domain</span>}</small>
                     <small>{r.reference}{r.phone ? ` · ${r.phone}` : ''} · /{lang(r.locale)}</small>
                   </td>
@@ -514,7 +515,7 @@ async function SchoolRequests({ msg }: { msg: string }) {
               <tbody>
                 {requests.map((r) => (
                   <tr key={r.id}>
-                    <td><strong>{r.first_name} {r.last_name}</strong><small>{String(r.email).endsWith('@no-email.invalid') ? 'Biz Dev · no email' : r.email}</small></td>
+                    <td><strong>{fullNameOf(r.first_name, r.last_name)}</strong><small>{String(r.email).endsWith('@no-email.invalid') ? 'Biz Dev · no email' : r.email}</small></td>
                     <td>{r.holds ?? '—'}</td>
                     <td>{r.school ? <>{r.school}{r.state && <small>{r.state}</small>}</> : <>{r.new_name} <small>New school{r.new_city ? ` · ${r.new_city}` : ''}</small></>}</td>
                     <td>

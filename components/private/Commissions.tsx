@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { randomUUID } from 'node:crypto';
 import { sql } from '@/lib/db';
 import { PRIVATE_SLUGS } from '@/lib/private';
+import { fullNameOf } from '@/lib/names';
 import { ambassadorBalances, CURRENCIES } from '@/lib/team';
 import { addCommissionAction, cancelAutoCommissionsAction, cancelCommissionAction } from '@/lib/privateActions';
 
@@ -22,7 +23,8 @@ const money = (cents: number, currency: string) => {
     return `${(cents / 100).toFixed(2)} ${currency}`;
   }
 };
-const fullName = (r: Row) => `${r.first_name ?? ''} ${r.last_name ?? ''}`.trim() || String(r.email ?? 'Ambassadeur');
+// Prénom et nom avec leur majuscule (29/11, lib/names.ts), sinon l'adresse.
+const fullName = (r: Row) => fullNameOf(r.first_name, r.last_name) || String(r.email ?? 'Ambassadeur');
 // Les comptes sans adresse (nom + mot de passe) ont une adresse technique : on ne l'affiche pas.
 const shownEmail = (email: unknown) => (String(email ?? '').endsWith('@no-email.invalid') ? '' : String(email ?? ''));
 
@@ -228,7 +230,7 @@ async function Detail({ id, msg }: { id: string; msg: string }) {
                   <td>
                     {l.registration_id ? (
                       <>
-                        <strong>{`${l.first_name ?? ''} ${l.last_name ?? ''}`.trim() || 'Vente'}</strong>
+                        <strong>{fullNameOf(l.first_name, l.last_name) || 'Vente'}</strong>
                         <small>
                           {dt(l.created_at)} · automatique · {l.school ?? 'école inconnue'} · {Number(l.rate_bp) / 100} %
                           {test(l) && <span className="cx-flag"> ⚑ paiement de test</span>}

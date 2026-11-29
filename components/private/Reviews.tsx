@@ -1,6 +1,7 @@
 import { sql } from '@/lib/db';
 import { programBySlug } from '@/lib/catalog';
 import { PRIVATE_SLUGS } from '@/lib/private';
+import { nameCase } from '@/lib/names';
 import ReviewsToggle from '@/components/private/ReviewsToggle';
 import { SITE_DOMAIN } from '@/lib/site';
 
@@ -31,7 +32,7 @@ function Item({ r }: { r: Row }) {
         <small>{r.rated_at ? dt(r.rated_at) : ''}</small>
       </div>
       {r.rating_comment ? <p>{r.rating_comment}</p> : <p className="rv-none">Pas de commentaire.</p>}
-      <small className="rv-who">{r.holder_name} · {r.email}{r.school ? ` · ${r.school}` : ''}{programBySlug(r.program)?.title ? ` · ${programBySlug(r.program)!.title}` : ''}{Number(r.rating) === 5 ? ` · Trustpilot : ${r.tp_clicked_at ? `a cliqué${Number(r.tp_clicks) > 1 ? ` (${r.tp_clicks} fois)` : ''}` : r.tp_shown_at ? 'écran vu, pas de clic' : 'écran pas encore vu'}` : ''}</small>
+      <small className="rv-who">{nameCase(r.holder_name)} · {r.email}{r.school ? ` · ${r.school}` : ''}{programBySlug(r.program)?.title ? ` · ${programBySlug(r.program)!.title}` : ''}{Number(r.rating) === 5 ? ` · Trustpilot : ${r.tp_clicked_at ? `a cliqué${Number(r.tp_clicks) > 1 ? ` (${r.tp_clicks} fois)` : ''}` : r.tp_shown_at ? 'écran vu, pas de clic' : 'écran pas encore vu'}` : ''}</small>
     </li>
   );
 }

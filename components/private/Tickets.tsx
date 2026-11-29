@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { sql } from '@/lib/db';
 import { PRIVATE_SLUGS } from '@/lib/private';
+import { nameCase } from '@/lib/names';
 import { markPayoutPaidAction, refusePayoutAction, replyTicketAction } from '@/lib/privateActions';
 import TicketStatusSelect from '@/components/private/TicketStatusSelect';
 
@@ -48,11 +49,11 @@ export default async function Tickets({ id, status, stars = '' }: { id: string; 
             <TicketStatusSelect id={String(t.id)} status={t.status} back={`id=${t.id}`} />
           </div>
           <p className="help">
-            {t.name} · {t.email} · {CATEGORY[t.category] ?? t.category}{t.registration_ref ? ` · ${t.registration_ref}` : ''} · /{t.locale} · {dt(t.created_at)}
+            {nameCase(t.name)} · {t.email} · {CATEGORY[t.category] ?? t.category}{t.registration_ref ? ` · ${t.registration_ref}` : ''} · /{t.locale} · {dt(t.created_at)}
           </p>
           {thread.map((m) => (
             <div key={m.id} className={`cx-ticket-msg is-${m.author}`}>
-              <small>{m.author === 'admin' ? 'The AI Certification' : t.name} · {dt(m.created_at)}</small>
+              <small>{m.author === 'admin' ? 'The AI Certification' : nameCase(t.name)} · {dt(m.created_at)}</small>
               <p>{m.body}</p>
             </div>
           ))}
@@ -137,7 +138,7 @@ export default async function Tickets({ id, status, stars = '' }: { id: string; 
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>{dt(r.created_at)}</td>
-                <td><Link href={href(`&id=${r.id}${keep}`)}><strong>{r.reference}</strong></Link><small>{r.name} · {r.email}</small></td>
+                <td><Link href={href(`&id=${r.id}${keep}`)}><strong>{r.reference}</strong></Link><small>{nameCase(r.name)} · {r.email}</small></td>
                 <td>{CATEGORY[r.category] ?? r.category}</td>
                 <td style={{ maxWidth: 420 }}><small>{String(r.first ?? '').slice(0, 160)}</small></td>
                 <td><TicketStatusSelect id={String(r.id)} status={r.status} back={status ? `status=${status}` : ''} /></td>
