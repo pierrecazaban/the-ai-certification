@@ -3357,9 +3357,6 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 .gift-invite-link code { font-size: 14px; color: var(--navy); overflow-wrap: anywhere; }
 .gift-invite-link small { color: var(--muted); }
 .gift-invite-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.gift-done { display: flex; align-items: center; gap: 14px; }
-.gift-done > div { display: grid; gap: 2px; }
-.gift-done small { color: var(--muted); }
 .gift-kpi small { color: var(--muted); }
 .gift-pop { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px; background: rgba(11, 21, 44, .45); backdrop-filter: blur(4px); animation: gift-fade .18s ease-out; }
 .gift-pop-card { position: relative; width: min(400px, 100%); background: var(--paper); border-radius: 18px; padding: 28px 24px 22px; display: grid; justify-items: center; gap: 10px; text-align: center; box-shadow: 0 24px 60px -24px rgba(11, 21, 44, .6); animation: gift-in .2s ease-out; }

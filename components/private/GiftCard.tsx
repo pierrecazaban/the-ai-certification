@@ -17,14 +17,6 @@ const REASON: Record<GiftReason, string> = {
 
 export default function GiftCard({ gift, inviteUrl, code, preview }: { gift: GiftStatus; inviteUrl: string; code: string; preview: boolean }) {
   const amount = giftAmount();
-  if (gift.claimedAt) {
-    return (
-      <section id="gift" className="cx-card gift gift-done">
-        <span className="gift-icon" aria-hidden="true" />
-        <div><strong>Welcome gift unlocked: {amount}</strong><small>It is in your balance. You can withdraw it whenever you want.</small></div>
-      </section>
-    );
-  }
   const count = Math.min(gift.count, GIFT_NEEDED);
   return (
     <section id="gift" className="cx-card gift">
@@ -34,12 +26,19 @@ export default function GiftCard({ gift, inviteUrl, code, preview }: { gift: Gif
           <span className="eyebrow">Welcome gift</span>
           <strong className="gift-amount">{amount}</strong>
         </div>
-        <span className={`cx-badge ${gift.ready ? 'tone-ok' : 'gift-lock'}`}>{gift.ready ? 'Ready' : 'Locked'}</span>
+        <span className={`cx-badge ${gift.claimedAt || gift.ready ? 'tone-ok' : 'gift-lock'}`}>{gift.claimedAt ? 'Unlocked' : gift.ready ? 'Ready' : 'Locked'}</span>
       </div>
+      {/* Toujours là (29/11) : la progression, les filleuls et le lien d'invitation, avant comme après le cadeau. */}
       <p className="help">
-        {amount} is waiting for you. It goes into your balance once <b>{GIFT_NEEDED} people from other schools</b> become
-        ambassadors with your invitation: they connect their school mailbox, program their e-mails and open their Dashboard.
-        Only schools where The AI Certification has not sent any e-mail yet count.
+        {gift.claimedAt ? (
+          <>Unlocked: {amount} is in your balance, you can withdraw it whenever you want. Keep inviting people from other schools with your link.</>
+        ) : (
+          <>
+            {amount} is waiting for you. It goes into your balance once <b>{GIFT_NEEDED} people from other schools</b> become
+            ambassadors with your invitation: they connect their school mailbox, program their e-mails and open their Dashboard.
+            Only schools where The AI Certification has not sent any e-mail yet count.
+          </>
+        )}
       </p>
       <div className="gift-progress">
         <div className="gift-steps" aria-hidden="true">
@@ -60,13 +59,12 @@ export default function GiftCard({ gift, inviteUrl, code, preview }: { gift: Gif
           )}
         </ul>
       )}
-      {gift.ready ? (
+      {gift.ready && !gift.claimedAt && (
         <form action={claimGiftAction}>
           <button className="btn btn-green" type="submit" disabled={preview}>Add {amount} to my balance</button>
         </form>
-      ) : (
-        <GiftInvite inviteUrl={inviteUrl} code={code} />
       )}
+      <GiftInvite inviteUrl={inviteUrl} code={code} />
     </section>
   );
 }

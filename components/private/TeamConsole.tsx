@@ -242,12 +242,11 @@ async function Earnings({ userId, amb, inviteUrl, preview }: { userId: string; a
         <div className="cx-kpi"><span>Available</span><strong>{sum('available')}</strong></div>
         <div className="cx-kpi"><span>Payout requested</span><strong>{sum('requested')}</strong></div>
         <div className="cx-kpi"><span>Paid to you</span><strong>{sum('paid')}</strong></div>
-        {!gift.claimedAt && (
-          <a className="cx-kpi gift-kpi" href="#gift">
-            <span>Welcome gift</span><strong>{giftAmount()}</strong>
-            <small>{gift.ready ? 'Ready to add to your balance' : `Locked · ${Math.min(gift.count, GIFT_NEEDED)} of ${GIFT_NEEDED} ambassadors`}</small>
-          </a>
-        )}
+        {/* Toujours là (29/11), aussi une fois le cadeau récupéré. */}
+        <a className="cx-kpi gift-kpi" href="#gift">
+          <span>Welcome gift</span><strong>{giftAmount()}</strong>
+          <small>{gift.claimedAt ? 'Unlocked · in your balance' : gift.ready ? 'Ready to add to your balance' : `Locked · ${Math.min(gift.count, GIFT_NEEDED)} of ${GIFT_NEEDED} ambassadors`}</small>
+        </a>
       </div>
       {!gift.claimedAt && !preview && <GiftPopup amount={giftAmount()} count={Math.min(gift.count, GIFT_NEEDED)} needed={GIFT_NEEDED} />}
       <GiftCard gift={gift} inviteUrl={inviteUrl} code={code} preview={preview} />
