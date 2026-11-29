@@ -43,7 +43,7 @@ export async function ProspectingAccounts({ params }: { params: Record<string, s
                         ? <img className="pa-avatar" src="/equipe/pierre.jpg" alt="" width={36} height={36} loading="lazy" decoding="async" />
                         : <span className="pa-avatar pa-initial" aria-hidden="true">{(String(a.name || 'A').trim()[0] ?? 'A').toUpperCase()}</span>}
                       <div>
-                        <a href={`?tab=prospection&compte=${encodeURIComponent(String(a.id))}#comptes`}><strong>{a.id === 'pierre' ? 'Pierre' : String(a.name || 'Ambassadeur')}</strong></a>
+                        <a href={`?tab=prospection&compte=${encodeURIComponent(String(a.id))}#comptes`}><strong>{a.id === 'pierre' ? 'Pierre Cazaban' : String(a.name || 'Ambassadeur')}</strong></a>
                         <small className="pa-sub">{a.id === 'pierre' ? 'ton compte' : String(a.email ?? '')}</small>
                       </div>
                     </div>
@@ -81,7 +81,7 @@ export async function ProspectingAccounts({ params }: { params: Record<string, s
                 : <span className="pa-avatar pa-initial" aria-hidden="true">{(String(a.name || 'A').trim()[0] ?? 'A').toUpperCase()}</span>}
               <div className="pa-list-main">
                 <div className="pa-list-top">
-                  <a href={`?tab=prospection&compte=${encodeURIComponent(String(a.id))}#comptes`}><strong>{a.id === 'pierre' ? 'Pierre' : String(a.name || 'Ambassadeur')}</strong></a>
+                  <a href={`?tab=prospection&compte=${encodeURIComponent(String(a.id))}#comptes`}><strong>{a.id === 'pierre' ? 'Pierre Cazaban' : String(a.name || 'Ambassadeur')}</strong></a>
                   <span className={`cx-badge tone-${st.tone}`}>{st.label}</span>
                 </div>
                 <small>{Number(a.invites_today)} invit. aujourd’hui · {Number(a.accepted)}/{Number(a.invited)} acceptées · {Number(a.contacts)} contact{Number(a.contacts) > 1 ? 's' : ''} · {when(a.last_pass_at)}</small>
@@ -90,7 +90,7 @@ export async function ProspectingAccounts({ params }: { params: Record<string, s
           );
         })}
       </ul>
-      {picked && <AccountDetail id={String(picked.id)} name={picked.id === 'pierre' ? 'Pierre' : String(picked.name || 'Ambassadeur')} />}
+      {picked && <AccountDetail id={String(picked.id)} name={picked.id === 'pierre' ? 'Pierre Cazaban' : String(picked.name || 'Ambassadeur')} />}
     </section>
   );
 }

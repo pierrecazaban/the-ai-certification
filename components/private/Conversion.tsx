@@ -163,7 +163,7 @@ export default async function Conversion({ params, afterTop }: { params: Params;
                 </tbody>
                 <tfoot>
                   <tr>
-                    <td><div className="cv-school"><span className="cv-logo cv-logo-blank" aria-hidden="true" /><div><strong>Total</strong></div></div></td>
+                    <td><div className="cv-school"><span className="cv-logo cv-logo-total" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M3 12h18" /><path d="M12 3a14 14 0 0 1 0 18" /><path d="M12 3a14 14 0 0 0 0 18" /></svg></span><div><strong>Total</strong></div></div></td>
                     {sales ? (
                       <><td className="num"><strong>{n(c.sales)}</strong></td><Auj v={allToday} strong /><td className="num"><strong>{eur(c.cents)}</strong></td></>
                     ) : (
@@ -187,7 +187,7 @@ export default async function Conversion({ params, afterTop }: { params: Params;
                 ))}
                 {more && <li className="cv-more-row">{moreLabel}</li>}
                 <li className="cv-list-total">
-                  <span className="cv-logo cv-logo-blank" aria-hidden="true" />
+                  <span className="cv-logo cv-logo-total" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M3 12h18" /><path d="M12 3a14 14 0 0 1 0 18" /><path d="M12 3a14 14 0 0 0 0 18" /></svg></span>
                   <div className="cv-list-main"><div className="cv-list-name">Total</div><small>{sales ? plural(c.sales, 'vente') : `${plural(c.mails, 'e-mail')} · ${plural(c.sales, 'vente')}`}{todayText(sales, allToday)}</small></div>
                   <strong>{sales ? eur(c.cents) : pct(c.rate)}</strong>
                 </li>

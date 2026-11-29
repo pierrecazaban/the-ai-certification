@@ -3392,3 +3392,6 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 .ov-fold > summary { cursor: pointer; font-size: 14px; font-weight: 700; color: var(--navy); }
 .ov-fold[open] > summary { margin-bottom: 10px; }
 .ov-fold .ov-schools > figcaption { display: none; }
+
+/* Conversion par école (29/11) : une planète pour la ligne Total, à la place du logo d'école. */
+.cv-logo-total { display: inline-grid; place-items: center; background: var(--navy); color: #fff; border-color: var(--navy); }
