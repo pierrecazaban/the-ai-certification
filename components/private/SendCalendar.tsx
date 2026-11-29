@@ -16,7 +16,8 @@ const kindLabel = (k: string) => KIND[k] ?? (k.startsWith('pay_reminder') ? 'Rap
 const SERVER: Record<string, string> = { 'smartmail-ovh': 'OVH', 'smartmail-paris': 'Paris' };
 const server = (s: string) => SERVER[s] ?? s.replace(/^smartmail-/, '');
 
-const n = (v: number) => new Intl.NumberFormat('fr-FR').format(v);
+// Espace insécable ordinaire entre les milliers (l'espace fine de fr-FR disparaît dans certains textes, 28/11).
+const n = (v: number) => new Intl.NumberFormat('fr-FR').format(v).replace(/\u202f/g, '\u00a0');
 const compact = (v: number) => (v < 10_000 ? n(v) : new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 1 }).format(v));
 const plural = (v: number, one: string, many = `${one}s`) => `${n(v)} ${v > 1 ? many : one}`;
 const parisDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
@@ -84,9 +85,15 @@ export default async function SendCalendar({ params }: { params: Params }) {
 
   return (
     <>
-      <section className="cx-card sc">
-        <div className="cx-toolbar">
-          <h2>E-mails envoyés <small>· {monthLabel(month)}</small></h2>
+      {/* Replié par défaut (28/11) : le titre et le résumé du mois. Ouvert dès qu'on navigue (mois ou jour dans l'adresse). */}
+      <details className="cx-card sc cx-fold" open={Boolean(params.mois || params.jour)}>
+        <summary>
+          <div className="sc-fold-head">
+            <h2>E-mails envoyés <small>· {monthLabel(month)}</small></h2>
+            <small>{n(sum(total))} envoyés{plannedMonth ? ` · ≈ ${n(plannedMonth)} prévus d’ici la fin du mois` : ''}</small>
+          </div>
+        </summary>
+        <div className="cx-toolbar sc-fold-bar">
           <nav className="sc-nav" aria-label="Mois">
             <Link className="btn btn-sm btn-ghost" href={href(shiftMonth(month, -1))} aria-label="Mois précédent">‹ {monthLabel(shiftMonth(month, -1)).split(' ')[0]}</Link>
             {!today.startsWith(month) && <Link className="btn btn-sm btn-ghost" href={href(today.slice(0, 7), today)}>Aujourd’hui</Link>}
@@ -153,7 +160,7 @@ export default async function SendCalendar({ params }: { params: Params }) {
             .{' '}Jours en heure de Paris. Smart Mail : mails arrivés chez les élèves, depuis les boîtes des ambassadeurs. Site : mails envoyés par le site lui-même.{' '}<Link href="/admin?tab=conversion">Taux de conversion par école ›</Link>
           </p>
         </div>
-      </section>
+      </details>
 
       <Planned plan={plan} />
 

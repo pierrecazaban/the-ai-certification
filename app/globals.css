@@ -2953,3 +2953,10 @@ a.sc-day.planned:hover { border-color: var(--navy); }
   .sc-plan { display: none; }
   .cv-list .cx-badge { margin-left: 4px; vertical-align: 1px; }
 }
+/* Calendrier replié (28/11) : titre + résumé du mois, le reste se déplie. */
+.sc-fold-head { display: grid; gap: 2px; min-width: 0; }
+.sc-fold-head small { color: var(--muted); font-size: 14px; font-weight: 600; }
+.sc.cx-fold[open] > summary { margin-bottom: 8px; }
+.sc-fold-bar { justify-content: flex-end; }
+@media (max-width: 640px) { .sc-fold-head small { font-size: 13px; } }
+
