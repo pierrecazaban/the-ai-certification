@@ -1,5 +1,4 @@
 import { linkedInGate } from '@/lib/prospection';
-import { sql } from '@/lib/db';
 import AmbLinkedInConnect from '@/components/private/AmbLinkedInConnect';
 
 // Page plein écran LinkedIn (26/11, demande de Pierre) : elle s'ouvre chaque fois que l'ambassadeur arrive dans son
@@ -8,22 +7,8 @@ import AmbLinkedInConnect from '@/components/private/AmbLinkedInConnect';
 // `preview` : l'admin la voit telle quelle en arrivant sur la vue ambassadeur, bouton de connexion inactif ; « Not now »
 // le mène à la vue habituelle (en gardant l'ambassadeur choisi avec ?voir=).
 // 29/11 : refaite d'après la maquette de Pierre (illustration LinkedIn, texte centré, bouton doré avec le logo). La phrase
-// sous le titre dit ce que fait la connexion (l'appui vaut accord) et nomme l'école de l'ambassadeur quand on la connaît.
-
-// L'école : celle qu'il a prise dans son espace, sinon celle du domaine de son adresse.
-async function schoolOf(userId: string) {
-  const [r] = await sql(
-    `select coalesce(
-       (select coalesce(nullif(un.short_name, ''), un.name) from school_claims c join universities un on un.id = c.university_id
-         where c.user_id = u.id order by c.claimed_at limit 1),
-       (select coalesce(nullif(un.short_name, ''), un.name) from universities un
-         where un.active and lower(split_part(u.email, '@', 2)) = any(un.email_domains) limit 1)
-     ) as school
-     from users u where u.id::text = $1`,
-    [userId],
-  );
-  return r?.school ? String(r.school) : '';
-}
+// sous le titre dit ce que fait la connexion (l'appui vaut accord) : le compte prospecte d'AUTRES écoles, celles qui n'ont
+// pas encore d'ambassadeur (lib/prospection.ts), jamais la sienne (Pierre : « on a besoin que les gens ramènent d'autres écoles »).
 
 function Orbit() {
   return (
@@ -56,14 +41,12 @@ export default async function AmbLinkedInGate({ userId, preview = false, voir }:
   const status = p?.account?.status ?? 'none';
   const resume = status === 'connecting' || status === 'paused';
   const skip = `?ensuite=1${preview && voir ? `&voir=${encodeURIComponent(voir)}` : ''}`;
-  const school = await schoolOf(userId);
-  const students = school ? `other ${school} students` : 'other students from your school';
   return (
     <main id="main" className="lk-gate">
       <div className="container lk-gate-box" id="linkedin">
         <Orbit />
         <h1>Find your fellow students with&nbsp;LinkedIn</h1>
-        <p className="lead">Connect your LinkedIn account: it reaches out to {students} for you and grows your network.</p>
+        <p className="lead">Connect your LinkedIn account: it reaches out to students at other schools for you and brings new schools on board.</p>
         {status === 'paused' && <p className="price-alert" role="status">Paused: {p?.account?.reason || 'safety stop'}. Sign in to LinkedIn again to start again.</p>}
         <AmbLinkedInConnect mode={resume ? 'resume' : 'start'} preview={preview} icon />
         <p className="lk-gate-skip">
