@@ -100,15 +100,16 @@ export default async function AdminConsole({ admin, params }: { admin: User; par
         ) : tab === 'prospection' ? (
           <Outreach params={params} />
         ) : tab === 'envois' ? (
-          // Envois & conversion (29/11) : le calendrier des e-mails Dear Students, la conversion par école juste dessous,
-          // puis les envois programmés et le jour choisi. Chaque bloc garde les réglages de l'autre (mois, jour, période, tri).
+          // Envois & conversion (29/11) : la conversion par école et ses podiums, le calendrier des e-mails juste sous les
+          // podiums (à sa demande), le tableau de conversion, puis les envois programmés et le jour choisi. Chaque bloc garde
+          // les réglages de l'autre (mois, jour, période, tri).
           <>
             <nav className="cx-jump ev-jump" aria-label="Sur cette page">
-              <a href="#calendrier">Calendrier</a>
               <a href="#conversion">Conversion</a>
+              <a href="#calendrier">Calendrier</a>
               <a href="#prevus">Envois programmés</a>
             </nav>
-            <SendCalendar params={params} between={<Conversion params={params} />} />
+            <SendCalendar params={params} around={(calendar) => <Conversion params={params} afterTop={calendar} />} />
           </>
         ) : tab === 'reglages' ? (
           <Settings params={params} />

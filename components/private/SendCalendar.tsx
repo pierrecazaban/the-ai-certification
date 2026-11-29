@@ -73,8 +73,9 @@ function Hours({ hours, w = 120, h = 26, axis = false }: { hours: number[]; w?: 
   );
 }
 
-/** `between` : ce qui s'affiche entre le calendrier et les envois programmés (la conversion par école, 29/11). */
-export default async function SendCalendar({ params, between }: { params: Params; between?: ReactNode }) {
+/** `between` : ce qui s'affiche entre le calendrier et les envois programmés (la conversion par école, 29/11).
+ *  `around` (29/11) : place la carte du calendrier ailleurs (sous les podiums de la conversion) ; remplace `between`. */
+export default async function SendCalendar({ params, between, around }: { params: Params; between?: ReactNode; around?: (calendar: ReactNode) => ReactNode }) {
   const today = parisDay();
   const askedMonth = String(params.mois ?? '');
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(askedMonth) ? askedMonth : today.slice(0, 7);
@@ -99,90 +100,92 @@ export default async function SendCalendar({ params, between }: { params: Params
   const offset = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7; // lundi en premier
   const stale = fresh.filter((f) => Date.now() - f.at.getTime() > 30 * 60_000);
 
-  return (
-    <>
-      <section className="cx-card sc" id="calendrier">
-        <div className="cx-toolbar">
-          <h2>E-mails Dear Students <small>· {monthLabel(month)}</small></h2>
-          <nav className="sc-nav" aria-label="Mois">
-            <Link className="btn btn-sm btn-ghost" href={go(shiftMonth(month, -1))} aria-label="Mois précédent">‹ {monthLabel(shiftMonth(month, -1)).split(' ')[0]}</Link>
-            {!today.startsWith(month) && <Link className="btn btn-sm btn-ghost" href={go(today.slice(0, 7), today)}>Aujourd’hui</Link>}
-            {shiftMonth(month, 1) <= shiftMonth(today.slice(0, 7), 1) && ( /* le mois prochain : ses envois programmés */
-              <Link className="btn btn-sm btn-ghost" href={go(shiftMonth(month, 1))} aria-label="Mois suivant">{monthLabel(shiftMonth(month, 1)).split(' ')[0]} ›</Link>
-            )}
-          </nav>
-        </div>
+  const calendar = (
+    <section className="cx-card sc" id="calendrier">
+      <div className="cx-toolbar">
+        <h2>E-mails <small>· {monthLabel(month)}</small></h2>
+        <nav className="sc-nav" aria-label="Mois">
+          <Link className="btn btn-sm btn-ghost" href={go(shiftMonth(month, -1))} aria-label="Mois précédent">‹ {monthLabel(shiftMonth(month, -1)).split(' ')[0]}</Link>
+          {!today.startsWith(month) && <Link className="btn btn-sm btn-ghost" href={go(today.slice(0, 7), today)}>Aujourd’hui</Link>}
+          {shiftMonth(month, 1) <= shiftMonth(today.slice(0, 7), 1) && ( /* le mois prochain : ses envois programmés */
+            <Link className="btn btn-sm btn-ghost" href={go(shiftMonth(month, 1))} aria-label="Mois suivant">{monthLabel(shiftMonth(month, 1)).split(' ')[0]} ›</Link>
+          )}
+        </nav>
+      </div>
 
-        {/* Les chiffres du mois, repliés (29/11) : une ligne de résumé, les tuiles au dépliage. */}
-        <details className="sc-sumfold">
-          <summary>
-            {/* Pastilles aux couleurs de la grille (29/11) : envoyés en bleu (cases), ventes en or, prévus en pointillé. */}
-            <span className="sc-sumline">
-              <b>Chiffres du mois</b>
-              <span className="sc-pill sent"><b>{n(sum(total))}</b> envoyés</span>
-              <span className="sc-pill sales"><b>{n(sum((d) => d.sales))}</b> vente{sum((d) => d.sales) > 1 ? 's' : ''}</span>
-              {month >= today.slice(0, 7) && plannedMonth > 0 && <span className="sc-pill plan"><b>≈ {n(plannedMonth)}</b> prévus</span>}
-            </span>
-          </summary>
-          <div className="sc-sum">
-            <div><span>Envoyés ce mois</span><strong>{n(sum(total))}</strong><small>e-mails Dear Students reçus par les élèves</small></div>
-            <div><span>Ventes du mois</span><strong>{n(sum((d) => d.sales))}</strong><small>payées, hors invités et tests</small></div>
-            <div><span>Meilleur jour</span><strong>{best ? n(total(best)) : '—'}</strong><small>{best ? longDay(best.day, { weekday: 'long', day: 'numeric', month: 'long' }) : 'aucun envoi ce mois-ci'}</small></div>
-            {month >= today.slice(0, 7) && (
-              <div><span>Prévus</span><strong>{plannedMonth ? `≈ ${n(plannedMonth)}` : '0'}</strong><small><a href="#prevus">d’ici le {longDay(days[days.length - 1].day, { day: 'numeric', month: 'long' })}, programmés</a></small></div>
-            )}
-          </div>
-        </details>
-
-        <div className="sc-grid">
-          {WEEK.map((w) => <div key={w} className="sc-dow" aria-hidden="true">{w}</div>)}
-          {Array.from({ length: offset }, (_, i) => <div key={`v${i}`} className="sc-blank" aria-hidden="true" />)}
-          {days.map((d) => {
-            const t = total(d);
-            const future = d.day > today;
-            const p = plannedOf(d.day);
-            const label = future
-              ? `${longDay(d.day)} : ≈ ${plural(p, 'e-mail')} prévu${p > 1 ? 's' : ''}`
-              : `${longDay(d.day)} : ${plural(t, 'e-mail')} Dear Students, ${plural(d.sales, 'vente')}${p ? `, ≈ ${n(p)} encore prévus` : ''}`;
-            const body = (
-              <>
-                <span className="sc-date">{Number(d.day.slice(8))}</span>
-                {future && p > 0 && (
-                  <>
-                    <strong className="sc-total"><span className="sc-full">≈ {n(p)}</span><span className="sc-short">≈{compact(p)}</span></strong>
-                    <small className="sc-line">prévus</small>
-                  </>
-                )}
-                {!future && !t && !d.sales && !p && d.day !== today && <small className="sc-none">aucun envoi</small>}
-                {!future && (t > 0 || d.sales > 0 || d.day === today) && (
-                  <>
-                    <strong className="sc-total"><span className="sc-full">{n(t)}</span><span className="sc-short">{compact(t)}</span></strong>
-                    <small className="sc-line">envoyés</small>
-                    <small className={`sc-sales${d.sales ? ' on' : ''}`}>{d.sales ? plural(d.sales, 'vente') : '0 vente'}</small>
-                    {t > 0 && <SketchBar t={t} max={max} seed={Number(d.day.slice(8))} />}
-                  </>
-                )}
-                {!future && p > 0 && <small className="sc-plan">+ ≈ {n(p)} prévus</small>}
-              </>
-            );
-            const cls = `sc-day${!future && t > 0 ? ' has-bar' : ''}${d.day === today ? ' today' : ''}${d.day === day ? ' sel' : ''}${future ? (p ? ' planned' : ' future') : ''}`;
-            return future && !p
-              ? <div key={d.day} className={cls} aria-hidden="true">{body}</div>
-              : <Link key={d.day} className={cls} href={go(month, d.day)} aria-label={label} aria-current={d.day === day ? 'date' : undefined}>{body}</Link>;
-          })}
-        </div>
-
-        <div className="sc-foot">
-          {/* Texte d'explication retiré (29/11, à sa demande) : seule une alerte reste, quand Smart Mail ne donne plus ses chiffres. */}
-          {(!fresh.length || stale.length > 0) && (
-            <p className="help"><strong className="cx-flag">{fresh.length
-              ? `⚑ ${stale.map((f) => server(f.source)).join(' et ')} ne donne plus ses chiffres depuis plus de 30 min : le calendrier n’est pas à jour.`
-              : '⚑ Aucun chiffre Smart Mail reçu pour l’instant.'}</strong></p>
+      {/* Les chiffres du mois, repliés (29/11) : une ligne de résumé, les tuiles au dépliage. */}
+      <details className="sc-sumfold">
+        <summary>
+          {/* Pastilles aux couleurs de la grille (29/11) : envoyés en bleu (cases), ventes en or, prévus en pointillé. */}
+          <span className="sc-sumline">
+            <b>Chiffres du mois</b>
+            <span className="sc-pill sent"><b>{n(sum(total))}</b> envoyés</span>
+            <span className="sc-pill sales"><b>{n(sum((d) => d.sales))}</b> vente{sum((d) => d.sales) > 1 ? 's' : ''}</span>
+            {month >= today.slice(0, 7) && plannedMonth > 0 && <span className="sc-pill plan"><b>≈ {n(plannedMonth)}</b> prévus</span>}
+          </span>
+        </summary>
+        <div className="sc-sum">
+          <div><span>Envoyés ce mois</span><strong>{n(sum(total))}</strong><small>reçus par les élèves</small></div>
+          <div><span>Ventes du mois</span><strong>{n(sum((d) => d.sales))}</strong><small>payées, hors invités et tests</small></div>
+          <div><span>Meilleur jour</span><strong>{best ? n(total(best)) : '—'}</strong><small>{best ? longDay(best.day, { weekday: 'long', day: 'numeric', month: 'long' }) : 'aucun envoi ce mois-ci'}</small></div>
+          {month >= today.slice(0, 7) && (
+            <div><span>Prévus</span><strong>{plannedMonth ? `≈ ${n(plannedMonth)}` : '0'}</strong><small><a href="#prevus">d’ici le {longDay(days[days.length - 1].day, { day: 'numeric', month: 'long' })}, programmés</a></small></div>
           )}
         </div>
-      </section>
+      </details>
 
-      {between}
+      <div className="sc-grid">
+        {WEEK.map((w) => <div key={w} className="sc-dow" aria-hidden="true">{w}</div>)}
+        {Array.from({ length: offset }, (_, i) => <div key={`v${i}`} className="sc-blank" aria-hidden="true" />)}
+        {days.map((d) => {
+          const t = total(d);
+          const future = d.day > today;
+          const p = plannedOf(d.day);
+          const label = future
+            ? `${longDay(d.day)} : ≈ ${plural(p, 'e-mail')} prévu${p > 1 ? 's' : ''}`
+            : `${longDay(d.day)} : ${plural(t, 'e-mail')}, ${plural(d.sales, 'vente')}${p ? `, ≈ ${n(p)} encore prévus` : ''}`;
+          const body = (
+            <>
+              <span className="sc-date">{Number(d.day.slice(8))}</span>
+              {future && p > 0 && (
+                <>
+                  <strong className="sc-total"><span className="sc-full">≈ {n(p)}</span><span className="sc-short">≈{compact(p)}</span></strong>
+                  <small className="sc-line">prévus</small>
+                </>
+              )}
+              {!future && !t && !d.sales && !p && d.day !== today && <small className="sc-none">aucun envoi</small>}
+              {!future && (t > 0 || d.sales > 0 || d.day === today) && (
+                <>
+                  <strong className="sc-total"><span className="sc-full">{n(t)}</span><span className="sc-short">{compact(t)}</span></strong>
+                  <small className="sc-line">envoyés</small>
+                  <small className={`sc-sales${d.sales ? ' on' : ''}`}>{d.sales ? plural(d.sales, 'vente') : '0 vente'}</small>
+                  {t > 0 && <SketchBar t={t} max={max} seed={Number(d.day.slice(8))} />}
+                </>
+              )}
+              {!future && p > 0 && <small className="sc-plan">+ ≈ {n(p)} prévus</small>}
+            </>
+          );
+          const cls = `sc-day${!future && t > 0 ? ' has-bar' : ''}${d.day === today ? ' today' : ''}${d.day === day ? ' sel' : ''}${future ? (p ? ' planned' : ' future') : ''}`;
+          return future && !p
+            ? <div key={d.day} className={cls} aria-hidden="true">{body}</div>
+            : <Link key={d.day} className={cls} href={go(month, d.day)} aria-label={label} aria-current={d.day === day ? 'date' : undefined}>{body}</Link>;
+        })}
+      </div>
+
+      <div className="sc-foot">
+        {/* Texte d'explication retiré (29/11, à sa demande) : seule une alerte reste, quand Smart Mail ne donne plus ses chiffres. */}
+        {(!fresh.length || stale.length > 0) && (
+          <p className="help"><strong className="cx-flag">{fresh.length
+            ? `⚑ ${stale.map((f) => server(f.source)).join(' et ')} ne donne plus ses chiffres depuis plus de 30 min : le calendrier n’est pas à jour.`
+            : '⚑ Aucun chiffre Smart Mail reçu pour l’instant.'}</strong></p>
+        )}
+      </div>
+    </section>
+  );
+
+  return (
+    <>
+      {around ? around(calendar) : <>{calendar}{between}</>}
 
       <Planned plan={plan} />
 
@@ -209,7 +212,7 @@ async function DayDetail({ day, today, plan }: { day: string; today: string; pla
 
   return (
     <section className="cx-card sc-detail" id="jour">
-      <h2>{longDay(day)} <small>· {plural(smTotal, 'e-mail')} Dear Students</small></h2>
+      <h2>{longDay(day)} <small>· {plural(smTotal, 'e-mail')}</small></h2>
       <div className="sc-sum">
         <div><span>Envoyés</span><strong>{n(smTotal)}</strong><small>{d.accounts.length ? `${plural(d.accounts.length, 'compte')}${first >= 0 ? `, de ${first} h à ${last + 1} h` : ''}` : 'aucun envoi'}</small></div>
         <div><span>Ventes du jour</span><strong>{n(d.sales)}</strong><small>payées, hors invités et tests</small></div>
@@ -244,7 +247,7 @@ async function DayDetail({ day, today, plan }: { day: string; today: string; pla
             </table>
           </div>
         </>
-      ) : <p className="help">Aucun e-mail Dear Students ce jour-là{d.feeds.length ? '' : ' (les chiffres Smart Mail ne sont pas encore arrivés)'}.</p>}
+      ) : <p className="help">Aucun e-mail ce jour-là{d.feeds.length ? '' : ' (les chiffres Smart Mail ne sont pas encore arrivés)'}.</p>}
 
     </section>
   );

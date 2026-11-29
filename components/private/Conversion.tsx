@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { GRADES, MIN_SAMPLE, PERIODS, conversionBySchool, isPeriod, type Grade, type SchoolConversion } from '@/lib/conversion';
 import { feedFreshness } from '@/lib/sendCalendar';
 
@@ -88,7 +89,8 @@ export function GradeLetter({ grade, size = 'md', indicative = false }: { grade:
   return <span className={`cv-grade g-${grade.toLowerCase()} ${size}${indicative ? ' faint' : ''}`} title={title} role="img" aria-label={title}>{grade}</span>;
 }
 
-export default async function Conversion({ params }: { params: Params }) {
+/** `afterTop` (29/11) : ce qui s'affiche sous les podiums, avant le tableau (le calendrier des e-mails). */
+export default async function Conversion({ params, afterTop }: { params: Params; afterTop?: ReactNode }) {
   const asked = String(params.periode ?? '');
   const period = isPeriod(asked) ? asked : 'tout';
   const tri: Sort = params.tri === 'ventes' || params.tri === 'taux' ? params.tri : 'mails';
@@ -131,6 +133,8 @@ export default async function Conversion({ params }: { params: Params }) {
         <Podium title="Ventes" total={`${plural(c.sales, 'vente')} au total`}
           entries={bySales.map((s) => ({ s, value: n(s.sales), sub: `${s.sales > 1 ? 'ventes' : 'vente'}${s.mails ? ` · ${pct(s.rate)}` : ' · sans e-mail'}` }))} />
       </div>
+
+      {afterTop}
 
       <section className="cx-card cv">
         {contacted.length ? (
