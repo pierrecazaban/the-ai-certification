@@ -3137,3 +3137,8 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 #cv-show-ventes:focus-visible ~ .cv-head label[for="cv-show-ventes"], #cv-show-taux:focus-visible ~ .cv-head label[for="cv-show-taux"] { outline: 3px solid var(--gold-mid); outline-offset: 2px; }
 @media (max-width: 640px) { .cv-head .cx-pills label { padding: 5px 11px; font-size: 12.5px; } }
 
+
+/* Contacts donnés en deux blocs, À contacter puis Contactés (admin › Prospection, 29/11). */
+.pr-sub { display: flex; align-items: center; font-size: 16px; letter-spacing: -.2px; margin: 22px 0 6px; }
+.cx-card > h2 + .pr-sub { margin-top: 4px; }
+.cx-dot.pr-dot-done { background: #E7EBF2; color: var(--muted); }

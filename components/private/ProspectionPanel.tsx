@@ -21,6 +21,9 @@ export default async function ProspectionPanel({ params }: { params: Record<stri
   const [accounts, contacts, base, config] = await Promise.all([accountsOverview(), contactList(undefined, 300), schoolBaseSummary(), getConfig()]);
   const picked = typeof params.compte === 'string' ? accounts.find((a) => a.id === params.compte) : undefined;
   const todo = contacts.filter((c) => c.status === 'new' || c.status === 'verify');
+  // Contactés : le dernier écrit en haut, les invalides après.
+  const done = contacts.filter((c) => c.status === 'contacted' || c.status === 'invalid')
+    .sort((a, b) => Number(a.status === 'invalid') - Number(b.status === 'invalid') || +new Date(String(b.updated_at)) - +new Date(String(a.updated_at)));
 
   return (
     <>
@@ -77,45 +80,17 @@ export default async function ProspectionPanel({ params }: { params: Record<stri
       </section>
 
 
+      {/* Contacts donnés en deux blocs (29/11, à sa demande) : à contacter (nouveaux et à vérifier), puis contactés
+          (écrits, et les invalides, grisés, qui n’attendent plus rien). */}
       <section className="cx-card" id="contacts">
-        <h2>Contacts donnés {todo.length > 0 && <span className="cx-dot">{todo.length}</span>}</h2>
+        <h2>Contacts donnés</h2>
         {contacts.length ? (
-          <div style={{ overflowX: 'auto' }}>
-            <table className="cx-table">
-              <thead><tr><th>Étudiant</th><th>Contact</th><th>Sa phrase</th><th>Compte</th><th>État</th><th /></tr></thead>
-              <tbody>
-                {contacts.map((c) => {
-                  const link = contactLink(String(c.network), String(c.normalized));
-                  const st = CONTACT_STATUS[String(c.status)] ?? { label: String(c.status), tone: 'muted' };
-                  const done = c.status === 'contacted' || c.status === 'invalid';
-                  return (
-                    <tr key={String(c.id)} style={done ? { opacity: 0.55 } : undefined}>
-                      <td><a href={String(c.linkedin)} target="_blank" rel="noopener noreferrer">{String(c.name || 'Profil')}</a><small>{String(c.school ?? '')}</small></td>
-                      <td>
-                        <span className="nw">
-                          <NetworkLogo network={String(c.network)} value={String(c.value)} />
-                          <span>
-                            {!logoKey(String(c.network), String(c.value)) && <>{NETWORK_LABEL[c.network as ContactNetwork] ?? String(c.network)} :{' '}</>}
-                            {link ? <a href={link} target="_blank" rel="noopener noreferrer"><strong>{String(c.value)}</strong></a> : <strong>{String(c.value)}</strong>}
-                            {c.source === 'image' ? <small>lu sur une image</small> : null}
-                          </span>
-                        </span>
-                      </td>
-                      <td style={{ maxWidth: 320 }}><small>« {String(c.quote).slice(0, 220)} »</small></td>
-                      <td>{c.account === 'pierre' ? 'Pierre' : String(c.account_name || 'Ambassadeur')}</td>
-                      <td style={{ whiteSpace: 'nowrap' }}><span className={`cx-badge tone-${st.tone}`}>{st.label}</span><small>{when(c.created_at)}</small></td>
-                      <td style={{ whiteSpace: 'nowrap' }}>
-                        {!done && <ContactButton id={String(c.id)} status="contacted" label="C’est fait" green />}
-                        {c.status === 'verify' && <ContactButton id={String(c.id)} status="new" label="C’est bon" />}
-                        {!done && <ContactButton id={String(c.id)} status="invalid" label="Invalide" />}
-                        {done && <ContactButton id={String(c.id)} status="new" label="Annuler" />}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <>
+            <h3 className="pr-sub">À contacter {todo.length > 0 && <span className="cx-dot">{todo.length}</span>}</h3>
+            {todo.length ? <ContactsTable rows={todo} /> : <p className="help">Personne à contacter pour l’instant.</p>}
+            <h3 className="pr-sub" id="contactes">Contactés <span className="cx-dot pr-dot-done">{done.length}</span></h3>
+            {done.length ? <ContactsTable rows={done} done /> : <p className="help">Personne n’a encore été contacté.</p>}
+          </>
         ) : <p className="help">Aucun contact relevé par l’agent pour l’instant. Les contacts d’avant le 26/11 sont dans la liste plus bas.</p>}
       </section>
 
@@ -170,6 +145,53 @@ export default async function ProspectionPanel({ params }: { params: Record<stri
         </form>
       </section>
     </>
+  );
+}
+
+type ContactRow = Awaited<ReturnType<typeof contactList>>[number];
+
+/** One block of « Contacts donnés »: to contact (actions) or contacted (date written, Annuler). */
+function ContactsTable({ rows, done = false }: { rows: ContactRow[]; done?: boolean }) {
+  return (
+    <div style={{ overflowX: 'auto' }}>
+      <table className="cx-table">
+        <thead><tr><th>Étudiant</th><th>Contact</th><th>Sa phrase</th><th>Compte</th><th>{done ? 'Contacté le' : 'État'}</th><th /></tr></thead>
+        <tbody>
+          {rows.map((c) => {
+            const link = contactLink(String(c.network), String(c.normalized));
+            const st = CONTACT_STATUS[String(c.status)] ?? { label: String(c.status), tone: 'muted' };
+            return (
+              <tr key={String(c.id)} style={c.status === 'invalid' ? { opacity: 0.55 } : undefined}>
+                <td><a href={String(c.linkedin)} target="_blank" rel="noopener noreferrer">{String(c.name || 'Profil')}</a><small>{String(c.school ?? '')}</small></td>
+                <td>
+                  <span className="nw">
+                    <NetworkLogo network={String(c.network)} value={String(c.value)} />
+                    <span>
+                      {!logoKey(String(c.network), String(c.value)) && <>{NETWORK_LABEL[c.network as ContactNetwork] ?? String(c.network)} :{' '}</>}
+                      {link ? <a href={link} target="_blank" rel="noopener noreferrer"><strong>{String(c.value)}</strong></a> : <strong>{String(c.value)}</strong>}
+                      {c.source === 'image' ? <small>lu sur une image</small> : null}
+                    </span>
+                  </span>
+                </td>
+                <td style={{ maxWidth: 320 }}><small>« {String(c.quote).slice(0, 220)} »</small></td>
+                <td>{c.account === 'pierre' ? 'Pierre' : String(c.account_name || 'Ambassadeur')}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>
+                  {done && c.status === 'contacted'
+                    ? <>{when(c.updated_at)}<small>donné le {when(c.created_at)}</small></>
+                    : <><span className={`cx-badge tone-${st.tone}`}>{st.label}</span><small>{when(c.created_at)}</small></>}
+                </td>
+                <td style={{ whiteSpace: 'nowrap' }}>
+                  {!done && <ContactButton id={String(c.id)} status="contacted" label="C’est fait" green />}
+                  {c.status === 'verify' && <ContactButton id={String(c.id)} status="new" label="C’est bon" />}
+                  {!done && <ContactButton id={String(c.id)} status="invalid" label="Invalide" />}
+                  {done && <ContactButton id={String(c.id)} status="new" label="Annuler" />}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
