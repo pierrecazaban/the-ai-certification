@@ -3172,4 +3172,32 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 #ce-tab-conv:focus-visible ~ .ce-tabs label[for="ce-tab-conv"], #ce-tab-mails:focus-visible ~ .ce-tabs label[for="ce-tab-mails"] { outline: 3px solid var(--gold-mid); outline-offset: 2px; }
 .ce-panel > .cv-block > .cx-card, .ce-panel > .cx-card { position: relative; }
 @media (max-width: 640px) { .ce-tabs { padding-left: 8px; } .ce-tabs label { padding: 9px 16px 8px; font-size: 13.5px; } }
+/* En-tête du calendrier (29/11) : « ‹ novembre 2026 › » à gauche, chiffres du mois en texte à droite, une seule ligne. */
+.sc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; flex-wrap: wrap; margin: 0 0 14px; }
+.sc-month { display: flex; align-items: center; gap: 4px; }
+.sc-month h2 { margin: 0 4px; font-size: 20px; letter-spacing: -.3px; text-transform: capitalize; min-width: 150px; text-align: center; }
+.sc-arrow { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; color: var(--navy); text-decoration: none; transition: background .15s; }
+.sc-arrow:hover { background: var(--cream); }
+.sc-arrow.off { color: #C9D0DD; }
+.sc-today-link { margin-left: 8px; font-size: 13px; font-weight: 600; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.sc-stats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin: 0; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sc-stats b { font-size: 17px; font-weight: 800; color: var(--navy); letter-spacing: -.2px; margin-right: 3px; }
+.sc-stats .sales b { color: var(--violet); }
+.sc-stats .plan b { color: #5E6E90; }
+@media (max-width: 640px) {
+  .sc-head { gap: 6px; }
+  .sc-month h2 { font-size: 17px; min-width: 0; }
+  .sc-stats { gap: 2px 14px; font-size: 13px; }
+  .sc-stats b { font-size: 15px; }
+}
+/* « Cliquez sur un jour » mis en avant (29/11) : bandeau bleu clair, icône dans un rond bleu marine, l'action en gras. */
+.sc-hint { gap: 10px; margin: 0 0 12px; padding: 9px 14px 9px 9px; border-radius: 12px; background: #EEF3FC; border: 1px solid #D5E0F3;
+  font-size: 13.5px; color: #3E4F73; }
+.sc-hint b { color: var(--navy); font-weight: 800; }
+.sc-hint-ic { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; background: var(--navy); color: #fff;
+  animation: sc-hint-pulse 2.4s ease-in-out infinite; }
+.sc-hint-ic svg { color: #fff; }
+@keyframes sc-hint-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(23, 39, 76, .28); } 50% { box-shadow: 0 0 0 6px rgba(23, 39, 76, 0); } }
+@media (prefers-reduced-motion: reduce) { .sc-hint-ic { animation: none; } }
+@media (max-width: 640px) { .sc-hint { font-size: 13px; padding: 8px 12px 8px 8px; } .sc-hint-ic { width: 26px; height: 26px; } }
 

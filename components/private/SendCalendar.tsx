@@ -58,49 +58,36 @@ export default async function SendCalendar({ params, between, around }: { params
   const plannedOf = (d: string) => (d >= today ? planned.get(d) ?? 0 : 0);
   const plannedMonth = days.reduce((s, d) => s + plannedOf(d.day), 0);
   const sum = (f: (d: CalendarDay) => number) => days.reduce((s, d) => s + f(d), 0);
-  const best = days.reduce<CalendarDay | null>((a, d) => (total(d) > (a ? total(a) : 0) ? d : a), null);
   const [y, m] = month.split('-').map(Number);
   const offset = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7; // lundi en premier
   const stale = fresh.filter((f) => Date.now() - f.at.getTime() > 30 * 60_000);
 
   const calendar = (
     <section className="cx-card sc" id="calendrier">
-      <div className="cx-toolbar">
-        <h2>E-mails <small>· {monthLabel(month)}</small></h2>
-        <nav className="sc-nav" aria-label="Mois">
-          <Link className="btn btn-sm btn-ghost" href={go(shiftMonth(month, -1))} aria-label="Mois précédent">‹ {monthLabel(shiftMonth(month, -1)).split(' ')[0]}</Link>
-          {!today.startsWith(month) && <Link className="btn btn-sm btn-ghost" href={go(today.slice(0, 7), today)}>Aujourd’hui</Link>}
-          {shiftMonth(month, 1) <= shiftMonth(today.slice(0, 7), 1) && ( /* le mois prochain : ses envois programmés */
-            <Link className="btn btn-sm btn-ghost" href={go(shiftMonth(month, 1))} aria-label="Mois suivant">{monthLabel(shiftMonth(month, 1)).split(' ')[0]} ›</Link>
-          )}
+      {/* En-tête du calendrier (29/11, « fusionne avec le calendrier ») : le mois entre deux flèches, les chiffres du mois en
+          texte à droite ; plus de gros boutons, de pastilles ni de tuiles. Le titre « E-mails » est porté par l'onglet. */}
+      <div className="sc-head">
+        <nav className="sc-month" aria-label="Mois">
+          <Link className="sc-arrow" href={go(shiftMonth(month, -1))} aria-label={`Mois précédent : ${monthLabel(shiftMonth(month, -1))}`}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg></Link>
+          <h2>{monthLabel(month)}</h2>
+          {shiftMonth(month, 1) <= shiftMonth(today.slice(0, 7), 1) ? ( /* le mois prochain : ses envois programmés */
+            <Link className="sc-arrow" href={go(shiftMonth(month, 1))} aria-label={`Mois suivant : ${monthLabel(shiftMonth(month, 1))}`}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg></Link>
+          ) : <span className="sc-arrow off" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg></span>}
+          {!today.startsWith(month) && <Link className="sc-today-link" href={go(today.slice(0, 7))}>Aujourd’hui</Link>}
         </nav>
+        <p className="sc-stats">
+          <span><b>{n(sum(total))}</b> envoyés</span>
+          <span className="sales"><b>{n(sum((d) => d.sales))}</b> vente{sum((d) => d.sales) > 1 ? 's' : ''}</span>
+          {month >= today.slice(0, 7) && plannedMonth > 0 && <span className="plan"><b>≈ {n(plannedMonth)}</b> prévus</span>}
+        </p>
       </div>
-
-      {/* Les chiffres du mois, repliés (29/11) : une ligne de résumé, les tuiles au dépliage. */}
-      <details className="sc-sumfold">
-        <summary>
-          {/* Pastilles aux couleurs de la grille (29/11) : envoyés en bleu (cases), ventes en or, prévus en pointillé. */}
-          <span className="sc-sumline">
-            <b>Chiffres du mois</b>
-            <span className="sc-pill sent"><b>{n(sum(total))}</b> envoyés</span>
-            <span className="sc-pill sales"><b>{n(sum((d) => d.sales))}</b> vente{sum((d) => d.sales) > 1 ? 's' : ''}</span>
-            {month >= today.slice(0, 7) && plannedMonth > 0 && <span className="sc-pill plan"><b>≈ {n(plannedMonth)}</b> prévus</span>}
-          </span>
-        </summary>
-        <div className="sc-sum">
-          <div><span>Envoyés ce mois</span><strong>{n(sum(total))}</strong><small>reçus par les élèves</small></div>
-          <div><span>Ventes du mois</span><strong>{n(sum((d) => d.sales))}</strong><small>payées, hors invités et tests</small></div>
-          <div><span>Meilleur jour</span><strong>{best ? n(total(best)) : '—'}</strong><small>{best ? longDay(best.day, { weekday: 'long', day: 'numeric', month: 'long' }) : 'aucun envoi ce mois-ci'}</small></div>
-          {month >= today.slice(0, 7) && (
-            <div><span>Prévus</span><strong>{plannedMonth ? `≈ ${n(plannedMonth)}` : '0'}</strong><small><a href="#prevus">d’ici le {longDay(days[days.length - 1].day, { day: 'numeric', month: 'long' })}, programmés</a></small></div>
-          )}
-        </div>
-      </details>
 
       {/* Les jours s'ouvrent au clic (29/11) : dit en clair, et une flèche sur chaque jour cliquable. */}
       <p className="sc-hint">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 9l5 12 1.8-5.2L21 14 9 9z" /><path d="M7.2 2.2L8 5.1" /><path d="M5.1 8L2.2 7.2" /><path d="M14 4.1L12 6" /><path d="M6 12l-1.9 2" /></svg>
-        <span><span className="sc-hint-d">Cliquez</span><span className="sc-hint-m">Touchez</span> un jour pour voir son détail : écoles, e-mails, ventes, envois prévus.</span>
+        <span className="sc-hint-ic" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 9l5 12 1.8-5.2L21 14 9 9z" /><path d="M7.2 2.2L8 5.1" /><path d="M5.1 8L2.2 7.2" /><path d="M14 4.1L12 6" /><path d="M6 12l-1.9 2" /></svg>
+        </span>
+        <span><b><span className="sc-hint-d">Cliquez</span><span className="sc-hint-m">Touchez</span> sur un jour</b> pour voir son détail : écoles, e-mails, ventes, envois prévus.</span>
       </p>
 
       <div className="sc-grid">
