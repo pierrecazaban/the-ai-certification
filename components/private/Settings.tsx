@@ -5,6 +5,7 @@ import { emailConfigured } from '@/lib/email';
 import { siteUrl } from '@/lib/site';
 import LoginArrivals from '@/components/private/LoginArrivals';
 import FreeAccess from '@/components/private/FreeAccess';
+import ServerCalls from '@/components/private/ServerCalls';
 import Reconciliation from '@/components/private/Reconciliation';
 
 // Admin settings, read-only (15/11): which keys are set in Vercel, and a test for each. No key can be changed here.
@@ -68,6 +69,7 @@ export default async function Settings({ params }: { params: Record<string, stri
       ))}
       <Reconciliation />
       <FreeAccess />
+      <ServerCalls />
       <LoginArrivals />
     </>
   );

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import { relancesKeyOk, unfinishedRegistrations } from '@/lib/relances';
 import { watchRelanceClock } from '@/lib/payReminder';
+import { noteServerCall } from '@/lib/serverCalls';
 
 // Called by the Smart Mail servers only (their IP, plus the shared key when set), every 10 minutes between 18:00 and
 // 21:00 Paris time: who started registering but has not paid.
@@ -13,7 +14,11 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   const ip = req.headers.get('x-real-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
-  if (!(await relancesKeyOk(req.headers.get('x-relances-key'), ip))) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  if (!(await relancesKeyOk(req.headers.get('x-relances-key'), ip))) {
+    // 29/11 : un serveur inconnu qui réclame la liste (copie de Smart Mail installée ailleurs) est noté.
+    after(() => noteServerCall('/api/relances', req, 'refusé'));
+    return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  }
   if ((process.env.RELANCES_CANAL ?? 'kai') === 'smartmail') {
     return NextResponse.json({ registrations: await unfinishedRegistrations() }, { headers: { 'Cache-Control': 'no-store' } });
   }

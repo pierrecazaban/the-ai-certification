@@ -665,7 +665,18 @@ alter table login_arrivals add column if not exists sess_user uuid;
 alter table login_arrivals add column if not exists sess_at timestamptz;
 alter table login_arrivals add column if not exists sess_how text not null default '';
 alter table login_arrivals add column if not exists sess_device text not null default '';
-alter table login_arrivals add column if not exists nav text not null default ''
+alter table login_arrivals add column if not exists nav text not null default '';
+-- Serveurs inconnus qui appellent le site (29/11, lib/serverCalls.ts) : adresse IP, signature, heure. Ni cookie ni cle.
+create table if not exists server_calls (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  route text not null,
+  ip text not null,
+  ua text not null default '',
+  note text not null default '',
+  country text not null default ''
+);
+create index if not exists server_calls_at on server_calls (at)
 `;
 
 /** Moves everything attached to school `from` onto school `into`, then deletes `from`. No-op once done. */
