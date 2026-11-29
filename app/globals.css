@@ -3403,3 +3403,20 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 #prc-afaire:checked ~ .pr-head label[for="prc-afaire"], #prc-faits:checked ~ .pr-head label[for="prc-faits"] { background: var(--navy); border-color: var(--navy); color: #fff; }
 #prc-faits:checked ~ .pr-head label[for="prc-faits"] .pr-dot-done { background: rgba(255,255,255,.2); color: #fff; }
 .prc-q { margin: 0 0 10px; }
+
+/* Conversion par école sur téléphone (29/11, « je veux voir les 3 variables comme sur ordi ») : le tableau à trois colonnes
+   au lieu de la liste, resserré pour tenir dans l'écran. */
+@media (max-width: 760px) {
+  .cx-card.cv .cv-table { display: table; width: 100%; table-layout: auto; }
+  .cx-card.cv .cv-list { display: none; }
+  .cv-table th, .cv-table td { padding: 8px 4px; font-size: 13px; }
+  .cv-table th { font-size: 10px; letter-spacing: .3px; white-space: nowrap; }
+  .cv-table th:first-child, .cv-table td:first-child { padding-left: 0; }
+  .cv-table th:last-child, .cv-table td:last-child { padding-right: 0; }
+  .cv-table .cv-school { gap: 7px; }
+  .cv-table .cv-school .cv-logo { width: 24px; height: 24px; border-radius: 6px; }
+  .cv-table .cv-school small { display: none; }
+  .cv-table .cv-school > div { font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; }
+  .cv-table .cv-logo-total svg { width: 20px; height: 20px; }
+  .cv-table tr.cv-more-row td { padding: 10px 0; }
+}
