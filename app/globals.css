@@ -3073,19 +3073,18 @@ a.sc-day.planned:hover { border-color: var(--navy); }
 .cx-card.cv > .cv-podium ol { max-width: 640px; margin: 0 auto; }
 .cx-card.cv > .cv-podium h3 { text-align: center; margin-bottom: 18px; }
 /* Carte d'un jour du calendrier (29/11) : par-dessus la page, fond transparent flouté ; logos des écoles. Toutes les cartes
-   sont dans la page, cachées ; .open (DayCards) en ouvre une tout de suite : elle monte du bas de l'écran, sur ordinateur
-   comme sur téléphone, et y redescend à la fermeture. */
-.md { position: fixed; inset: 0; z-index: 60; display: grid; place-items: end center; padding: 0 16px; visibility: hidden; pointer-events: none;
-  transition: visibility 0s linear .24s; }
+   sont dans la page, cachées ; .open (DayCards) en ouvre une tout de suite. Ordinateur : une fenêtre au centre de l'écran
+   qui apparaît en fondu. Téléphone (plus bas) : une carte qui monte du bas de l'écran et y redescend. */
+.md { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; visibility: hidden; pointer-events: none;
+  transition: visibility 0s linear .2s; }
 .md.open { visibility: visible; pointer-events: auto; transition: none; }
 .md-backdrop { position: absolute; inset: 0; background: rgba(15, 23, 42, .28); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
   opacity: 0; transition: opacity .2s ease; }
 .md.open .md-backdrop { opacity: 1; }
-.md-card { position: relative; width: min(560px, 100%); max-height: min(85vh, 760px); overflow: auto; overscroll-behavior: contain; background: #fff;
-  border-radius: 20px 20px 0 0; padding: 18px 22px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -18px 60px -24px rgba(15, 23, 42, .45);
-  transform: translateY(105%); transition: transform .24s cubic-bezier(.4, 0, 1, 1); }
-.md.open .md-card { transform: none; transition: transform .34s cubic-bezier(.16, 1, .3, 1); }
-.md-card::before { content: ""; display: block; width: 40px; height: 4px; margin: -6px auto 12px; border-radius: 999px; background: #D5DBE6; }
+.md-card { position: relative; width: min(560px, 100%); max-height: min(82vh, 760px); overflow: auto; overscroll-behavior: contain; background: #fff;
+  border-radius: 20px; padding: 20px 24px 18px; box-shadow: 0 30px 80px -24px rgba(15, 23, 42, .5);
+  opacity: 0; transform: translateY(8px) scale(.98); transition: opacity .15s ease, transform .15s ease; }
+.md.open .md-card { opacity: 1; transform: none; transition: opacity .18s ease, transform .22s cubic-bezier(.16, 1, .3, 1); }
 /* Page bloquée derrière la carte : seulement à la souris. Sur iPhone (29/11), overflow: hidden sur la page la faisait
    remonter tout en haut derrière le flou : là, rien ne touche la page ; un glissé sur le fond flouté ne fait rien
    (touch-action) et la carte défile seule, sans entraîner la page (overscroll-behavior). */
@@ -3113,8 +3112,11 @@ a.sc-day.planned:hover { border-color: var(--navy); }
 .md-num small.md-sales { color: var(--violet); font-weight: 700; }
 .sc-unblock { margin-top: 16px; padding-top: 2px; border-top: 1px solid var(--line); }
 @media (max-width: 640px) {
-  .md { padding: 0; }
-  .md-card { width: 100%; max-height: 85vh; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); }
+  .md { place-items: end center; padding: 0; transition: visibility 0s linear .24s; }
+  .md-card { width: 100%; max-height: 85vh; border-radius: 20px 20px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom));
+    box-shadow: 0 -18px 60px -24px rgba(15, 23, 42, .45); opacity: 1; transform: translateY(105%); transition: transform .24s cubic-bezier(.4, 0, 1, 1); }
+  .md.open .md-card { transform: none; transition: transform .34s cubic-bezier(.16, 1, .3, 1); }
+  .md-card::before { content: ""; display: block; width: 40px; height: 4px; margin: -6px auto 12px; border-radius: 999px; background: #D5DBE6; }
 }
 /* Jours cliquables, dit et montré (29/11) : une phrase au-dessus de la grille, une flèche « › » sur chaque jour cliquable,
    la case qui se soulève au survol. */
