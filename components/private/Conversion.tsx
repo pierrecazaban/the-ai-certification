@@ -84,6 +84,16 @@ export default async function Conversion({ params, afterTop }: { params: Params;
   // « Sans ambassadeurs » (29/11) : les ventes des écoles qu'aucun ambassadeur n'a écrites, une ligne comptée dans le Total.
   const noAmbSales = others.reduce((t, s) => t + s.sales, 0);
   const noAmbCents = others.reduce((t, s) => t + s.cents, 0);
+  // Ventes d'aujourd'hui (29/11) : la dernière case de la série jour par jour (la période va jusqu'à aujourd'hui, Paris).
+  const todayIdx = c.buckets.lastIndexOf(c.to);
+  const todayOf = (s: SchoolConversion) => (todayIdx >= 0 ? s.series.sales[todayIdx] ?? 0 : 0);
+  const noAmbToday = others.reduce((t, s) => t + todayOf(s), 0);
+  const allToday = c.schools.reduce((t, s) => t + todayOf(s), 0);
+  /** Colonne « Auj. » de l'onglet Ventes (29/11) : les ventes du jour, en or ; un tiret s'il n'y en a pas. */
+  const Auj = ({ v, strong = false }: { v: number; strong?: boolean }) => (
+    <td className={`num cv-auj${v > 0 ? ' on' : ''}`} title={v > 0 ? `${plural(v, 'vente')} aujourd’hui` : undefined}>{v > 0 ? (strong ? <strong>+{n(v)}</strong> : `+${n(v)}`) : '—'}</td>
+  );
+  const todayText = (v: number) => (sales && v > 0 ? ` · +${n(v)} aujourd’hui` : '');
   const noAmbNames = others.slice(0, 6).map((s) => s.name).join(', ') + (others.length > 6 ? ` et ${others.length - 6} autres` : '');
   // Taux : les notes indicatives (trop peu d'e-mails) passent après les autres. Ventes : puis chiffre d'affaires.
   const byRate = (a: SchoolConversion, b: SchoolConversion) => Number(a.indicative) - Number(b.indicative) || (b.rate ?? 0) - (a.rate ?? 0) || b.mails - a.mails;
@@ -95,7 +105,7 @@ export default async function Conversion({ params, afterTop }: { params: Params;
   const rateTop = [...ranked.filter((s) => s.mails >= BEST_SAMPLE), ...ranked.filter((s) => s.mails < BEST_SAMPLE)].slice(0, 3);
   const salesTop = c.schools.filter((s) => s.sales > 0).sort(bySales).slice(0, 3);
   const span = c.from === c.to ? longDay(c.from) : `du ${shortDay(c.from)} au ${shortDay(c.to)}`;
-  const cols = sales ? 3 : 4;
+  const cols = 4;
   const more = rows.length > SHOWN;
   const moreLabel = (
     <label htmlFor="cv-more" className="cv-more">
@@ -134,7 +144,7 @@ export default async function Conversion({ params, afterTop }: { params: Params;
                 <tr>
                   <th>École</th>
                   {sales ? (
-                    <><th className="num">Ventes ↓</th><th className="num">CA</th></>
+                    <><th className="num">Ventes ↓</th><th className="num" title="Ventes d’aujourd’hui">Auj.</th><th className="num">CA</th></>
                   ) : (
                     <><th className="num">E-mails</th><th className="num">Ventes</th><th className="num">Taux ↓</th></>
                   )}
@@ -153,7 +163,7 @@ export default async function Conversion({ params, afterTop }: { params: Params;
                       </div>
                     </td>
                     {sales ? (
-                      <><td className="num"><strong>{n(s.sales)}</strong></td><td className="num">{eur(s.cents)}</td></>
+                      <><td className="num"><strong>{n(s.sales)}</strong></td><Auj v={todayOf(s)} /><td className="num">{eur(s.cents)}</td></>
                     ) : (
                       <><td className="num">{n(s.mails)}</td><td className="num">{n(s.sales)}</td><td className="num"><strong>{pct(s.rate)}</strong></td></>
                     )}
@@ -170,7 +180,7 @@ export default async function Conversion({ params, afterTop }: { params: Params;
                       </div>
                     </td>
                     {sales ? (
-                      <><td className="num"><strong>{n(noAmbSales)}</strong></td><td className="num">{eur(noAmbCents)}</td></>
+                      <><td className="num"><strong>{n(noAmbSales)}</strong></td><Auj v={noAmbToday} /><td className="num">{eur(noAmbCents)}</td></>
                     ) : (
                       <><td className="num">0</td><td className="num">{n(noAmbSales)}</td><td className="num">—</td></>
                     )}
@@ -181,7 +191,7 @@ export default async function Conversion({ params, afterTop }: { params: Params;
                 <tr>
                   <td><div className="cv-school"><span className="cv-logo cv-logo-blank" aria-hidden="true" /><div><strong>Total</strong></div></div></td>
                   {sales ? (
-                    <><td className="num"><strong>{n(c.sales)}</strong></td><td className="num"><strong>{eur(c.cents)}</strong></td></>
+                    <><td className="num"><strong>{n(c.sales)}</strong></td><Auj v={allToday} strong /><td className="num"><strong>{eur(c.cents)}</strong></td></>
                   ) : (
                     <><td className="num"><strong>{n(c.mails)}</strong></td><td className="num"><strong>{n(c.sales)}</strong></td><td className="num"><strong>{pct(c.rate)}</strong></td></>
                   )}
@@ -196,7 +206,7 @@ export default async function Conversion({ params, afterTop }: { params: Params;
                   <SchoolLogo s={s} />
                   <div className="cv-list-main">
                     <div className="cv-list-name">{s.name}{!s.known && <span className="cx-flag"> ⚑</span>}</div>
-                    <small>{sales ? plural(s.sales, 'vente') : `${plural(s.mails, 'e-mail')} · ${plural(s.sales, 'vente')}`}</small>
+                    <small>{sales ? plural(s.sales, 'vente') : `${plural(s.mails, 'e-mail')} · ${plural(s.sales, 'vente')}`}{todayText(todayOf(s))}</small>
                   </div>
                   <strong>{sales ? eur(s.cents) : pct(s.rate)}</strong>
                 </li>
@@ -205,13 +215,13 @@ export default async function Conversion({ params, afterTop }: { params: Params;
               {others.length > 0 && (
                 <li className="cv-noamb">
                   <span className="cv-logo cv-logo-none" aria-hidden="true">–</span>
-                  <div className="cv-list-main"><div className="cv-list-name">Sans ambassadeurs</div><small>{plural(noAmbSales, 'vente')} · {noAmbNames}</small></div>
+                  <div className="cv-list-main"><div className="cv-list-name">Sans ambassadeurs</div><small>{plural(noAmbSales, 'vente')}{todayText(noAmbToday)} · {noAmbNames}</small></div>
                   <strong>{sales ? eur(noAmbCents) : '—'}</strong>
                 </li>
               )}
               <li className="cv-list-total">
                 <span className="cv-logo cv-logo-blank" aria-hidden="true" />
-                <div className="cv-list-main"><div className="cv-list-name">Total</div><small>{sales ? plural(c.sales, 'vente') : `${plural(c.mails, 'e-mail')} · ${plural(c.sales, 'vente')}`}</small></div>
+                <div className="cv-list-main"><div className="cv-list-name">Total</div><small>{sales ? plural(c.sales, 'vente') : `${plural(c.mails, 'e-mail')} · ${plural(c.sales, 'vente')}`}{todayText(allToday)}</small></div>
                 <strong>{sales ? eur(c.cents) : pct(c.rate)}</strong>
               </li>
             </ul>

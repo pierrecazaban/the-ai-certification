@@ -3129,4 +3129,7 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 .sc-day { transition: border-color .15s, box-shadow .15s, transform .15s; }
 @media (hover: none) { .sc-hint-d { display: none; } .sc-hint-m { display: inline; } }
 @media (max-width: 760px) { a.sc-day::after { top: 3px; right: 4px; font-size: 13px; } }
+/* Onglet Ventes (29/11) : colonne « Auj. », les ventes du jour en or (tiret gris sinon). */
+.cv-auj { color: #A0A8BC; }
+.cv-auj.on { color: var(--violet); font-weight: 700; }
 
