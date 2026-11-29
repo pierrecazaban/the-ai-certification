@@ -3128,3 +3128,12 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 /* Logos des réseaux à côté des contacts donnés (admin › Prospection, 29/11) : components/private/NetworkLogo.tsx. */
 .nw { display: inline-flex; align-items: flex-start; gap: 8px; }
 .nw-logo { flex: none; width: 20px; height: 20px; object-fit: contain; margin-top: 1px; }
+/* Conversion par école, bascule instantanée (29/11) : deux boutons radio cachés, les pastilles en sont les étiquettes ;
+   une seule vue visible. */
+.cv-view-radio { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+#cv-show-ventes:checked ~ .cv-view-taux, #cv-show-taux:checked ~ .cv-view-ventes { display: none; }
+.cv-head .cx-pills label { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font-size: 13px; font-weight: 600; color: var(--navy); cursor: pointer; user-select: none; }
+#cv-show-ventes:checked ~ .cv-head label[for="cv-show-ventes"], #cv-show-taux:checked ~ .cv-head label[for="cv-show-taux"] { background: var(--navy); border-color: var(--navy); color: #fff; }
+#cv-show-ventes:focus-visible ~ .cv-head label[for="cv-show-ventes"], #cv-show-taux:focus-visible ~ .cv-head label[for="cv-show-taux"] { outline: 3px solid var(--gold-mid); outline-offset: 2px; }
+@media (max-width: 640px) { .cv-head .cx-pills label { padding: 5px 11px; font-size: 12.5px; } }
+
