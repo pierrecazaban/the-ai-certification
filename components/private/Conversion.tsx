@@ -212,18 +212,6 @@ export default async function Conversion({ params, afterTop }: { params: Params;
             <ul className="cv-plain">{others.map((s) => <li key={s.key}><span>{s.name}</span><span>{plural(s.sales, 'vente')}</span></li>)}</ul>
           </details>
         )}
-
-        <details className="cv-details">
-          <summary>Barème des notes</summary>
-          <ul className="cv-plain">
-            {GRADES.map((g) => <li key={g.grade}><span><GradeLetter grade={g.grade} /> {GRADE_TEXT[g.grade]}</span><span>{gradeRule(g.grade)}</span></li>)}
-            <li><span><GradeLetter grade="C" indicative /> Contour pointillé</span><span>moins de {n(MIN_SAMPLE)} e-mails : note indicative</span></li>
-          </ul>
-        </details>
-
-        <p className="help cv-help">
-          Taux = ventes de l’école ÷ e-mails Smart Mail reçus par ses élèves, sur la même période. Une vente suit souvent l’e-mail d’un jour : les périodes longues sont plus justes.
-        </p>
       </section>
     </div>
   );
