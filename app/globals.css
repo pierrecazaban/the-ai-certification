@@ -3136,6 +3136,19 @@ a.sc-day.planned:hover { border-color: var(--navy); }
 /* Horloge devant les e-mails programmés (30/11, à la place de « ≈ »), à la taille et la couleur du chiffre. */
 .sc-clock { display: inline-block; width: .82em; height: .82em; margin-right: .22em; vertical-align: -.06em; flex: none; }
 .sc-short .sc-clock { width: .62em; height: .62em; margin-right: .08em; vertical-align: .02em; }
+/* Heures des ventes du jour (30/11) : un bouton dans la carte d'un jour ; la liste (heure, logo, école) se déplie sur place. */
+.md-times { margin: 2px 0 10px; }
+.md-times > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 6px 12px; border-radius: 999px;
+  border: 1px solid #DCE3EF; background: #fff; font-size: 13.5px; font-weight: 700; color: var(--navy); user-select: none; }
+.md-times > summary::-webkit-details-marker { display: none; }
+.md-times > summary:hover { background: #F3F6FB; }
+.md-times[open] > summary { background: var(--navy); border-color: var(--navy); color: #fff; }
+.md-times-n { font-size: 12px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: #F8F0DD; color: #6E5112; }
+.md-times-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0 16px; }
+.md-times-list li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; min-width: 0; }
+.md-times-list li b { min-width: 54px; color: var(--navy); font-variant-numeric: tabular-nums; }
+.md-times-list li .cv-logo { border-radius: 6px; }
+.md-times-list li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 /* « À débloquer » replié (29/11) : le titre se clique, + / − à droite. */
 .sc-unblock > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sc-unblock > summary::-webkit-details-marker { display: none; }

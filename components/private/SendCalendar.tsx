@@ -254,6 +254,25 @@ function DayModal({ day, today, plan, detail, open, close }: { day: string; toda
           {planned > 0 && <span className="sc-pill plan"><b><Clock />{n(planned)}</b> {past ? 'encore prévus' : 'prévus'}</span>}
         </div>
 
+        {/* Heures des ventes du jour (30/11, à sa demande) : un bouton qui déplie la liste, sans recharger (déjà dans la page). */}
+        {past && d && d.saleTimes.length > 0 && (
+          <details className="md-times">
+            <summary><Clock />Heures des ventes <span className="md-times-n">{n(d.saleTimes.length)}</span></summary>
+            <ul className="md-times-list">
+              {d.saleTimes.map((v, i) => {
+                const name = rows.get(v.id)?.name || v.name; // même nom que la liste des écoles (MBS, pas « Mbs Education »)
+                return (
+                  <li key={i}>
+                    <b>{v.t.replace(':', ' h ')}</b>
+                    <SchoolLogo s={{ key: v.id, name: name || '?' }} size={22} />
+                    <span title={name}>{name || 'École inconnue'}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </details>
+        )}
+
         {past && (list.length ? (
           <>
             {coming.length > 0 && <h4>Envoyés</h4>}

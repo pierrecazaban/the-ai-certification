@@ -87,6 +87,8 @@ export type DayDetail = {
   accounts: { source: string; account: number; total: number; domain: string; firstName: string; school: string; schoolId: string }[];
   sales: number;
   salesBySchool: { id: string; name: string; n: number }[];
+  /** Chaque vente du jour (30/11) : heure de Paris (HH:MI) et école, dans l'ordre ; ni nom ni adresse d'élève. */
+  saleTimes: { t: string; id: string; name: string }[];
 };
 export async function calendarMonthDetail(month: string): Promise<Map<string, DayDetail>> {
   const [y, m] = month.split('-').map(Number);
@@ -96,11 +98,14 @@ export async function calendarMonthDetail(month: string): Promise<Map<string, Da
     sql(`select (hour at time zone 'Europe/Paris')::date::text as d, source, account, sum(sent)::int as n from smartmail_sends
          where hour >= ${parisStart(1)} and hour < ${parisStart(2)} group by 1, 2, 3`, [first, next]),
     sql(`select source, accounts from smartmail_send_feed order by source`),
-    sql(`select (coalesce(r.paid_at, r.created_at) at time zone 'Europe/Paris')::date::text as d, r.university_id::text as u,
-           coalesce(nullif(u.short_name, ''), u.name) as name, count(*)::int as n
+    // Une ligne par vente (30/11) : son heure pour la carte du jour ; les totaux par école sont refaits plus bas.
+    sql(`select (coalesce(r.paid_at, r.created_at) at time zone 'Europe/Paris')::date::text as d,
+           to_char(coalesce(r.paid_at, r.created_at) at time zone 'Europe/Paris', 'HH24:MI') as t, r.university_id::text as u,
+           coalesce(nullif(u.short_name, ''), u.name) as name
          from registrations r left join universities u on u.id = r.university_id
          where r.status = 'paid' and r.payment_id is distinct from '${GUEST_PAYMENT}' and ${NOT_TEST.replaceAll('payment_id', 'r.payment_id')}
-           and coalesce(r.paid_at, r.created_at) >= ${parisStart(1)} and coalesce(r.paid_at, r.created_at) < ${parisStart(2)} group by 1, 2, 3`, [first, next]),
+           and coalesce(r.paid_at, r.created_at) >= ${parisStart(1)} and coalesce(r.paid_at, r.created_at) < ${parisStart(2)}
+         order by coalesce(r.paid_at, r.created_at)`, [first, next]),
   ]);
   const names = new Map<string, FeedAccount>();
   for (const f of feeds) for (const a of (f.accounts as FeedAccount[]) ?? []) names.set(`${f.source}:${a.id}`, a);
@@ -108,7 +113,7 @@ export async function calendarMonthDetail(month: string): Promise<Map<string, Da
   const out = new Map<string, DayDetail>();
   const dayOf = (d: string) => {
     let x = out.get(d);
-    if (!x) out.set(d, (x = { accounts: [], sales: 0, salesBySchool: [] }));
+    if (!x) out.set(d, (x = { accounts: [], sales: 0, salesBySchool: [], saleTimes: [] }));
     return x;
   };
   for (const r of sends) {
@@ -120,8 +125,11 @@ export async function calendarMonthDetail(month: string): Promise<Map<string, Da
   }
   for (const r of salesRows) {
     const x = dayOf(String(r.d));
-    x.sales += Number(r.n);
-    x.salesBySchool.push({ id: canonicalSchool(String(r.u ?? '')), name: String(r.name ?? ''), n: Number(r.n) });
+    const id = canonicalSchool(String(r.u ?? '')), name = String(r.name ?? '');
+    x.sales += 1;
+    const by = x.salesBySchool.find((v) => v.id === id && v.name === name);
+    if (by) by.n += 1; else x.salesBySchool.push({ id, name, n: 1 });
+    x.saleTimes.push({ t: String(r.t), id, name });
   }
   for (const x of out.values()) x.accounts.sort((a, b) => b.total - a.total);
   return out;
