@@ -185,7 +185,7 @@ export type PlanTask = {
   collecting: number | null; // liste d'élèves en cours de collecte (contacts relevés jusqu'ici), sinon null
 };
 export type PlanEvent = { at: number; n: number };
-export type PlanState = 'programme' | 'reconnexion' | 'retard' | 'pause' | 'erreur' | 'arrete';
+export type PlanState = 'programme' | 'reconnexion' | 'retard' | 'pause' | 'erreur' | 'arrete' | 'secours';
 export type PlannedAccount = PlanTask & {
   source: string; key: string; domain: string; firstName: string; school: string; schoolId: string; active: boolean;
   state: PlanState; events: PlanEvent[]; perDay: number; endsAt: number | null;
@@ -262,7 +262,7 @@ function project(t: PlanTask, now: number): PlanEvent[] {
   return out;
 }
 
-const STATE_ORDER: Record<PlanState, number> = { programme: 0, reconnexion: 1, retard: 2, erreur: 3, pause: 4, arrete: 5 };
+const STATE_ORDER: Record<PlanState, number> = { programme: 0, reconnexion: 1, retard: 2, erreur: 3, pause: 4, secours: 5, arrete: 6 };
 const LATE = 60 * 60_000; // prochain envoi dépassé de plus d'une heure : le compte n'enverra pas tout seul
 
 /** La programmation de tous les comptes Smart Mail, avec leurs envois à venir. */
@@ -277,7 +277,9 @@ export async function sendPlan(): Promise<PlannedAccount[]> {
       // « attente » veut dire programmé seulement si l'heure du prochain envoi n'est pas dépassée (BSB, 28/11 : prochain
       // envoi le 26/11 mais en attente de la reconnexion de l'ambassadeur).
       const due = t.next !== null && t.next * 1000 >= now - LATE;
-      const state: PlanState = t.status === 'attente' ? (due ? 'programme' : /reconnex/i.test(t.message) ? 'reconnexion' : 'retard')
+      // Session de secours (30/11) : une autre messagerie de l'école envoie ; celle-ci attend, rien n'est prévu pour elle.
+      const state: PlanState = t.status === 'attente' && /^Session de secours/i.test(t.message) ? 'secours'
+        : t.status === 'attente' ? (due ? 'programme' : /reconnex/i.test(t.message) ? 'reconnexion' : 'retard')
         : t.status === 'pause' ? 'pause' : t.status === 'erreur' ? 'erreur' : 'arrete';
       const events = state === 'programme' ? project(t, now) : [];
       const start = Math.min(t.startHour, 23), end = Math.max(t.endHour, start + 1);

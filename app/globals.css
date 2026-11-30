@@ -3425,3 +3425,6 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 .gift-pop-card { overflow: hidden; padding-top: 0; }
 .gift-pop-hero { display: block; width: calc(100% + 48px); max-width: none; margin: 0 -24px 8px; height: 230px; object-fit: cover; object-position: 50% 30%; background: #16171A; }
 .gift-pop-close { z-index: 1; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, .6); }
+/* Sessions de secours (30/11) : une ligne discrète au-dessus de « À débloquer ». */
+.sc-secours { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.sc-secours strong { color: var(--navy); }

@@ -167,6 +167,7 @@ export default async function SendCalendar({ params, between, around }: { params
 const STATE: Record<PlanState, { label: string; tone: string }> = {
   programme: { label: 'Programmé', tone: 'ok' }, reconnexion: { label: 'Reconnexion', tone: 'warn' }, retard: { label: 'En retard', tone: 'warn' },
   erreur: { label: 'Erreur', tone: 'bad' }, pause: { label: 'En pause', tone: 'muted' }, arrete: { label: 'Arrêté', tone: 'muted' },
+  secours: { label: 'En secours', tone: 'muted' },
 };
 const who = (a: PlannedAccount) => a.school || a.domain || '—';
 /** Le statut en deux ou trois mots, d'après le message de Smart Mail. */
@@ -289,10 +290,26 @@ function DayModal({ day, today, plan, detail, open, close }: { day: string; toda
  *  survol. Gardé visible sous le calendrier à sa demande (Ynov, ECE, ICN surtout). */
 function Unblock({ plan }: { plan: PlannedAccount[] }) {
   const stuck = stuckOf(plan);
-  if (!stuck.length) return null;
+  // Sessions de secours (30/11) : une école, sa messagerie principale et celles qui attendent pour prendre le relais.
+  const backups = plan.filter((a) => a.state === 'secours');
+  const sameSchool = (a: PlannedAccount, b: PlannedAccount) => (a.schoolId ? a.schoolId === b.schoolId : a.domain === b.domain);
+  const secours = backups.length > 0 && (
+    <p className="sc-secours" title="Une seule messagerie envoie par école. Les sessions de secours prennent le relais si elle est en panne depuis la veille.">
+      {[...new Set(backups.map(who))].map((school, i) => {
+        const list = backups.filter((a) => who(a) === school);
+        const main = plan.find((a) => a.state !== 'secours' && sameSchool(a, list[0]));
+        return (
+          <span key={school}>{i > 0 && ' · '}<strong>{school}</strong> : {main ? `${accountName(main)} envoie, ` : ''}{list.map(accountName).join(', ')} en secours</span>
+        );
+      })}
+    </p>
+  );
+  if (!stuck.length) return secours || null;
   const waiting = stuck.reduce((t, a) => t + a.remaining, 0);
   return (
     // Replié par défaut (29/11, à sa demande) : le titre et le compte, la liste au clic.
+    <>
+    {secours}
     <details className="sc-unblock">
       <summary><h3 className="sc-h3">À débloquer · {plural(stuck.length, 'compte')}, {n(waiting)} élèves en attente</h3></summary>
       <ul className="sp-stuck">
@@ -303,6 +320,7 @@ function Unblock({ plan }: { plan: PlannedAccount[] }) {
         ))}
       </ul>
     </details>
+    </>
   );
 }
 
