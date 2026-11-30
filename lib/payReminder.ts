@@ -30,7 +30,7 @@ const CONTROL_UNTIL = process.env.PAY_REMINDERS_CONTROL_UNTIL ?? '2026-12-07T23:
 const CONTROL_ONE_IN = 5;
 /** Start of the automatic reminders: the figures compare the reminded and the control group from here on (the reminders
  *  of the afternoon of 23/11 were sent by hand, days after the registration for most, and have no control group). */
-export const MEASURE_SINCE = '2026-11-23T15:00:00Z';
+const MEASURE_SINCE = '2026-11-23T15:00:00Z';
 
 /** Stable draw from the address itself: the same person is always in the same group. */
 export function inControlGroup(email: string) {
@@ -248,36 +248,4 @@ export async function payReminderStatus() {
     open, clock, reminded: Number(s?.reminded ?? 0), remindedPaid: Number(s?.reminded_paid ?? 0), control: Number(s?.control ?? 0),
     controlPaid: Number(s?.control_paid ?? 0), week: Number(s?.week ?? 0), stuck: Number(s?.stuck ?? 0),
   };
-}
-
-export type PayReminderRow = {
-  email: string; name: string; school: string; registeredAt: string | null; at: string; group: 'rappele' | 'temoin' | 'echec';
-  paidAfter: boolean; mailId: string | null; mailError: string;
-};
-
-/**
- * Admin › Rappels de paiement (30/11) : chaque personne prise par les rappels automatiques, avec son groupe (rappelée,
- * témoin, échec), son nom, son école et si elle a payé ensuite. Mêmes lignes que les chiffres du Dashboard (depuis le 23/11 15 h).
- */
-export async function payReminderRows(): Promise<PayReminderRow[]> {
-  const rows = await sql(
-    `select k.email, k.sent_at, k.ok, k.control, r.first_name, r.last_name, r.created_at as registered_at,
-            coalesce(nullif(u.short_name, ''), u.name) as school,
-            exists (select 1 from registrations p where lower(p.email) = k.email and p.status = 'paid' and p.paid_at > k.sent_at) as paid_after,
-            m.id::text as mail_id, m.error as mail_error
-       from kai_reminders k
-       left join registrations r on r.id::text = k.registration_id
-       left join universities u on u.id = r.university_id
-       left join lateral (select id, error from emails e where lower(e.to_email) = k.email and e.kind = 'pay_reminder_' || k.step
-                           order by e.created_at desc limit 1) m on true
-      where k.sent_at > $1
-      order by k.sent_at desc`,
-    [MEASURE_SINCE],
-  );
-  return rows.map((r) => ({
-    email: String(r.email), name: `${r.first_name ?? ''} ${r.last_name ?? ''}`.trim(), school: String(r.school ?? ''),
-    registeredAt: r.registered_at ? String(r.registered_at) : null, at: String(r.sent_at),
-    group: r.control ? 'temoin' : r.ok ? 'rappele' : 'echec', paidAfter: Boolean(r.paid_after),
-    mailId: r.mail_id ? String(r.mail_id) : null, mailError: String(r.mail_error ?? ''),
-  }));
 }

@@ -21,7 +21,6 @@ import { fullNameOf } from '@/lib/names';
 import RevenueChart from '@/components/private/RevenueChart';
 import { payReminderStatus } from '@/lib/payReminder';
 import MailFrame from '@/components/private/MailFrame';
-import PayReminders from '@/components/private/PayReminders';
 import ConversionEmails from '@/components/private/ConversionEmails';
 import AdminTabs from '@/components/private/AdminTabs';
 
@@ -88,7 +87,7 @@ export default async function AdminConsole({ admin, params }: { admin: User; par
         {asked === 'emails' ? (
           <>
             <p><Link href="/admin#etudiants">← Back to the dashboard</Link></p>
-            <Emails id={id} q={q} type={String(params.type ?? '')} groupe={String(params.groupe ?? '')} />
+            <Emails id={id} q={q} />
           </>
         ) : instant ? (
           <AdminTabs
@@ -324,9 +323,8 @@ async function Students({ q, status, lines }: { q: string; status: string; lines
           ? <strong className="cx-flag">⚑ la tâche ne tourne plus{rem.clock.last ? ` depuis le ${hm(rem.clock.last)}` : ''}</strong>
           : <>dernier passage {hm(rem.clock.last!)}</>}
         {!rem.open.ok && !rem.clock.late ? ` · en pause (${rem.open.why})` : ''}
-        {' · '}<Link href="/admin?tab=emails&type=rappels">{rem.reminded} rappelé{rem.reminded > 1 ? 's' : ''}</Link>, {rem.remindedPaid} {rem.remindedPaid > 1 ? 'ont' : 'a'} payé ensuite{pct(rem.remindedPaid, rem.reminded)}
-        {' · '}<Link href="/admin?tab=emails&type=rappels&groupe=temoin">témoin : {rem.control} non rappelé{rem.control > 1 ? 's' : ''}</Link>, {rem.controlPaid} {rem.controlPaid > 1 ? 'ont' : 'a'} payé{pct(rem.controlPaid, rem.control)}
-        {' · '}<Link href="/admin?tab=emails&type=rappels">voir la liste</Link>
+        {' · '}{rem.reminded} rappelé{rem.reminded > 1 ? 's' : ''}, {rem.remindedPaid} {rem.remindedPaid > 1 ? 'ont' : 'a'} payé ensuite{pct(rem.remindedPaid, rem.reminded)}
+        {' · '}témoin : {rem.control} non rappelé{rem.control > 1 ? 's' : ''}, {rem.controlPaid} {rem.controlPaid > 1 ? 'ont' : 'a'} payé{pct(rem.controlPaid, rem.control)}
         {rem.stuck > 0 ? ` · ${rem.stuck} envoi${rem.stuck > 1 ? 's' : ''} interrompu${rem.stuck > 1 ? 's' : ''}, non rejoué${rem.stuck > 1 ? 's' : ''}` : ''}
       </p>
       <nav className="cx-pills" aria-label="Status" style={{ marginBottom: 12 }}>
@@ -396,22 +394,17 @@ async function Students({ q, status, lines }: { q: string; status: string; lines
   );
 }
 
-// Libellés des types de mail (détail d'un mail et liste de tous les mails).
-const KIND_LABEL: Record<string, string> = {
-  login: 'Connexion', confirmation: 'Confirmation d’achat', finish_nudge: 'Relance formation', pay_reminder_1: 'Rappel de paiement',
-  ticket_received: 'Ticket reçu', ticket_reply: 'Réponse à un ticket', ambassador_welcome: 'Bienvenue ambassadeur', call_booked: 'Appel réservé',
-  outreach_alert: 'Alerte prospection', relance_alert: 'Alerte rappels', test: 'Test',
-};
-
-async function Emails({ id, q, type, groupe }: { id: string; q: string; type: string; groupe: string }) {
-  // Rappels de paiement (30/11) : leur propre liste, avec les noms, le groupe témoin et ceux qui restent.
-  if (type === 'rappels' && !id) return <PayReminders groupe={groupe} />;
+async function Emails({ id, q }: { id: string; q: string }) {
   if (id) {
     const [email] = await sql('select * from emails where id::text = $1', [id]);
     if (email) {
       // Every mail sent to this person (23/11), latest first, one under the other: the page scrolls through them.
       const all = await sql('select * from emails where lower(to_email) = lower($1) order by created_at desc limit 60', [email.to_email]);
-      const kindLabel = KIND_LABEL;
+      const kindLabel: Record<string, string> = {
+        login: 'Connexion', confirmation: 'Confirmation d’achat', finish_nudge: 'Relance formation', pay_reminder_1: 'Rappel de paiement',
+        ticket_received: 'Ticket reçu', ticket_reply: 'Réponse à un ticket', ambassador_welcome: 'Bienvenue ambassadeur', call_booked: 'Appel réservé',
+        outreach_alert: 'Alerte prospection', relance_alert: 'Alerte rappels', test: 'Test',
+      };
       const badge = (m: Record<string, any>) => (
         <span className={`cx-badge tone-${m.status === 'sent' ? 'ok' : m.status === 'failed' ? 'bad' : 'muted'}`}>{m.status === 'sent' ? 'Envoyé' : m.status === 'failed' ? 'Refusé' : 'Non envoyé'}</span>
       );
@@ -450,7 +443,6 @@ async function Emails({ id, q, type, groupe }: { id: string; q: string; type: st
     <section className="cx-card">
       <div className="cx-toolbar">
         <h2>Emails <small>({rows.length})</small></h2>
-        <Link className="btn btn-sm" href="/admin?tab=emails&type=rappels">Rappels de paiement</Link>
         <form className="cx-search" action="/admin">
           <input type="hidden" name="tab" value="emails" />
           <input name="q" defaultValue={q} placeholder="Recipient or subject…" aria-label="Search" />
@@ -469,7 +461,7 @@ async function Emails({ id, q, type, groupe }: { id: string; q: string; type: st
                 <td>{dt(r.created_at)}</td>
                 <td>{r.to_email}</td>
                 <td><Link href={`/admin?tab=emails&id=${r.id}#mail-${r.id}`}>{r.subject}</Link></td>
-                <td>{KIND_LABEL[r.kind] ?? r.kind}</td>
+                <td>{r.kind === 'login' ? 'Sign-in' : r.kind === 'confirmation' ? 'Confirmation' : r.kind}</td>
                 <td><span className={`cx-badge tone-${r.status === 'sent' ? 'ok' : r.status === 'failed' ? 'bad' : 'muted'}`}>{r.status === 'sent' ? 'Sent' : r.status === 'failed' ? 'Failed' : 'Stored'}</span></td>
               </tr>
             ))}

@@ -3431,11 +3431,3 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 /* Sessions de secours (30/11) : une ligne discrète au-dessus de « À débloquer ». */
 .sc-secours { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
 .sc-secours strong { color: var(--navy); }
-/* Rappels de paiement (30/11) : sur téléphone, une fiche par personne au lieu d'un tableau qui défile. */
-@media (max-width: 640px) {
-  .pr-table thead { display: none; }
-  .pr-table, .pr-table tbody, .pr-table tr, .pr-table td { display: block; width: 100%; }
-  .pr-table tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
-  .pr-table td { border: 0; padding: 2px 0; }
-  .pr-table td strong + small, .pr-table td small { display: block; }
-}
