@@ -3133,6 +3133,9 @@ a.sc-day.planned:hover { border-color: var(--navy); }
 .md-num small { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .md-num small.md-sales { color: var(--violet); font-weight: 700; }
 .sc-unblock { margin-top: 16px; padding-top: 2px; border-top: 1px solid var(--line); }
+/* Horloge devant les e-mails programmés (30/11, à la place de « ≈ »), à la taille et la couleur du chiffre. */
+.sc-clock { display: inline-block; width: .82em; height: .82em; margin-right: .22em; vertical-align: -.06em; flex: none; }
+.sc-short .sc-clock { width: .62em; height: .62em; margin-right: .08em; vertical-align: .02em; }
 /* « À débloquer » replié (29/11) : le titre se clique, + / − à droite. */
 .sc-unblock > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sc-unblock > summary::-webkit-details-marker { display: none; }

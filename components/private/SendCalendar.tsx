@@ -34,6 +34,16 @@ const WEEK = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
 
 /** `between` : ce qui s'affiche entre le calendrier et les envois programmés (la conversion par école, 29/11).
  *  `around` (29/11) : place la carte du calendrier ailleurs (sous les podiums de la conversion) ; remplace `between`. */
+/** Horloge (30/11, à sa demande, à la place de « ≈ ») : devant un nombre d'e-mails programmés, pas encore partis. */
+function Clock() {
+  return (
+    <svg className="sc-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3.2 2" />
+    </svg>
+  );
+}
+
 export default async function SendCalendar({ params, between, around }: { params: Params; between?: ReactNode; around?: (calendar: ReactNode) => ReactNode }) {
   const today = parisDay();
   const askedMonth = String(params.mois ?? '');
@@ -79,7 +89,7 @@ export default async function SendCalendar({ params, between, around }: { params
         <p className="sc-stats">
           <span><b>{n(sum(total))}</b> envoyés</span>
           <span className="sales"><b>{n(sum((d) => d.sales))}</b> vente{sum((d) => d.sales) > 1 ? 's' : ''}</span>
-          {month >= today.slice(0, 7) && plannedMonth > 0 && <span className="plan"><b>≈ {n(plannedMonth)}</b> prévus</span>}
+          {month >= today.slice(0, 7) && plannedMonth > 0 && <span className="plan"><b><Clock />{n(plannedMonth)}</b> prévus</span>}
         </p>
       </div>
 
@@ -99,14 +109,14 @@ export default async function SendCalendar({ params, between, around }: { params
           const future = d.day > today;
           const p = plannedOf(d.day);
           const label = future
-            ? `${longDay(d.day)} : ≈ ${plural(p, 'e-mail')} prévu${p > 1 ? 's' : ''}`
-            : `${longDay(d.day)} : ${plural(t, 'e-mail')}, ${plural(d.sales, 'vente')}${p ? `, ≈ ${n(p)} encore prévus` : ''}`;
+            ? `${longDay(d.day)} : environ ${plural(p, 'e-mail')} prévu${p > 1 ? 's' : ''}`
+            : `${longDay(d.day)} : ${plural(t, 'e-mail')}, ${plural(d.sales, 'vente')}${p ? `, environ ${n(p)} encore prévus` : ''}`;
           const body = (
             <>
               <span className="sc-date">{Number(d.day.slice(8))}</span>
               {future && p > 0 && (
                 <>
-                  <strong className="sc-total"><span className="sc-full">≈ {n(p)}</span><span className="sc-short"><span className="sc-approx">≈</span>{compact(p)}</span></strong>
+                  <strong className="sc-total"><span className="sc-full"><Clock />{n(p)}</span><span className="sc-short"><span className="sc-approx"><Clock /></span>{compact(p)}</span></strong>
                   <small className="sc-line">prévus</small>
                 </>
               )}
@@ -121,7 +131,7 @@ export default async function SendCalendar({ params, between, around }: { params
               {/* Aujourd'hui (29/11) : le prévu de la journée bien visible sous l'envoyé, en or comme les jours à venir (aussi sur
                   téléphone, en court). */}
               {!future && p > 0 && (
-                <span className="sc-plan-today"><b><span className="sc-full">≈ {n(p)}</span><span className="sc-short"><span className="sc-approx">≈</span>{compact(p)}</span></b><span className="sc-plan-word"> prévus</span></span>
+                <span className="sc-plan-today"><b><span className="sc-full"><Clock />{n(p)}</span><span className="sc-short"><span className="sc-approx"><Clock /></span>{compact(p)}</span></b><span className="sc-plan-word"> prévus</span></span>
               )}
             </>
           );
@@ -241,7 +251,7 @@ function DayModal({ day, today, plan, detail, open, close }: { day: string; toda
         <div className="md-pills">
           {past && <span className="sc-pill sent"><b>{n(sent)}</b> envoyés</span>}
           {past && <span className="sc-pill sales"><b>{n(d?.sales ?? 0)}</b> vente{(d?.sales ?? 0) > 1 ? 's' : ''}</span>}
-          {planned > 0 && <span className="sc-pill plan"><b>≈ {n(planned)}</b> {past ? 'encore prévus' : 'prévus'}</span>}
+          {planned > 0 && <span className="sc-pill plan"><b><Clock />{n(planned)}</b> {past ? 'encore prévus' : 'prévus'}</span>}
         </div>
 
         {past && (list.length ? (
@@ -273,7 +283,7 @@ function DayModal({ day, today, plan, detail, open, close }: { day: string; toda
                 <li key={`${e.a.key}:${e.at}`}>
                   <SchoolLogo s={{ key: e.a.schoolId, name: who(e.a) }} />
                   <div className="md-main"><b>{who(e.a)}</b><small>{accountName(e.a)} · {server(e.a.source)}</small></div>
-                  <div className="md-num"><b>{hmFr(e.at)}</b><small>≈ {n(e.n)} e-mails</small></div>
+                  <div className="md-num"><b>{hmFr(e.at)}</b><small><Clock />{plural(e.n, 'e-mail')}</small></div>
                 </li>
               ))}
             </ul>
