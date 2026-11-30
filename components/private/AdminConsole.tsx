@@ -7,6 +7,7 @@ import { getCourse, lessonIdsOf } from '@/lib/learning';
 import { LOCALES, isLocale } from '@/lib/locales';
 import Tickets from '@/components/private/Tickets';
 import Commissions from '@/components/private/Commissions';
+import KaiQuestions from '@/components/private/KaiQuestions';
 import Reviews from '@/components/private/Reviews';
 import Settings from '@/components/private/Settings';
 import Outreach from '@/components/private/Outreach';
@@ -129,11 +130,14 @@ function TabBody({ tab, admin, params }: { tab: string; admin: User; params: Par
         <nav className="cx-jump ev-jump" aria-label="Sur cette page">
           <a href="#avis">Avis</a>
           <a href="#commissions">Commissions</a>
+          <a href="#kai">Kai</a>
           <a href="#tickets">Tickets</a>
         </nav>
         <div id="avis" className="cx-anchor"><Reviews stars={String(params.stars ?? '')} status={statusFilter} /></div>
         {/* Commissions juste sous les avis (29/11, à sa demande), les tickets ensuite. */}
         <div id="commissions" className="cx-anchor"><Commissions id="" msg={commissionsAsked ? msg : ''} /></div>
+        {/* Questions à Kai, comptées par module (30/11) : jamais leur texte. */}
+        <div id="kai" className="cx-anchor"><KaiQuestions /></div>
         <div id="tickets" className="cx-anchor">
           {/* Ambassadors asking for one more school: decided here, next to the other requests. */}
           <SchoolRequests msg={commissionsAsked ? '' : msg} />

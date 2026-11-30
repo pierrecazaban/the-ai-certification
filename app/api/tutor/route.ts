@@ -1,9 +1,10 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { currentUser } from '@/lib/auth';
 import { STUDENT_PROGRAM } from '@/lib/catalog';
 import { hasCourse } from '@/lib/learning';
 import { getProgress, hasPaidAccess } from '@/lib/learning/progress';
+import { countKaiQuestion } from '@/lib/kaiCounts';
 import { setting } from '@/lib/settings';
 import { tutorInstructions, tutorSituation } from '@/lib/tutor';
 
@@ -56,6 +57,10 @@ export async function POST(req: NextRequest) {
   // The conversation must start with the learner and end with their new message.
   while (messages.length && messages[0].role !== 'user') messages.shift();
   if (!messages.length || messages[messages.length - 1].role !== 'user') return NextResponse.json({ error: 'empty' }, { status: 400 });
+
+  // Comptée, jamais enregistrée (30/11) : une question de plus pour ce module, sans son texte ni son auteur. Les
+  // questions de l'équipe (admin, ambassadeurs) ne comptent pas.
+  if (!free) after(() => countKaiQuestion('cours', program, course.modules[moduleIndex]?.id ?? ''));
 
   // Only letters in the first name: it goes into the prompt.
   const firstName = user.first_name.replace(/[^\p{L}\p{M}' -]/gu, '').trim().slice(0, 40);

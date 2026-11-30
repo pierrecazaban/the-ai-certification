@@ -1,7 +1,9 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { chatInstructions, chatToday } from '@/lib/chat';
+import { countKaiQuestion, kaiPlaceOfPage } from '@/lib/kaiCounts';
 import { setting } from '@/lib/settings';
+import { STAFF_COOKIE } from '@/lib/staffDevice';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +19,15 @@ function rateLimited(ip: string, limit = 30, windowMs = 60 * 60 * 1000) {
   recent.push(now);
   hits.set(ip, recent);
   return recent.length > limit;
+}
+
+/** The request comes from a page of this site, in a browser: its Origin header names our own host. */
+function fromOurPages(req: NextRequest) {
+  try {
+    return new URL(req.headers.get('origin') ?? '').host === (req.headers.get('host') ?? req.nextUrl.host);
+  } catch {
+    return false;
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -35,6 +46,11 @@ export async function POST(req: NextRequest) {
   // The conversation must start with the visitor and end with their new message.
   while (messages.length && messages[0].role !== 'user') messages.shift();
   if (!messages.length || messages[messages.length - 1].role !== 'user') return NextResponse.json({ error: 'empty' }, { status: 400 });
+
+  // Comptée, jamais enregistrée (30/11) : une question de plus pour cette page, sans son texte. Seules comptent les
+  // questions posées depuis la bulle du site (le navigateur y joint l'en-tête Origin) : ni les robots, ni les essais
+  // de surveillance, ni les appareils de l'équipe.
+  if (fromOurPages(req) && !req.cookies.get(STAFF_COOKIE)) after(() => countKaiQuestion('site', '', kaiPlaceOfPage(page)));
 
   const client = new Anthropic({ apiKey });
   const stream = client.beta.messages.stream({

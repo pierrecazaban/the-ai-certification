@@ -460,6 +460,17 @@ alter table kai_reminders add column if not exists control boolean not null defa
 create table if not exists relance_stops (email text primary key, at timestamptz not null default now());
 -- Dernier passage de chaque horloge (serveur OVH, serveur de Paris) qui déclenche les rappels automatiques.
 create table if not exists relance_heartbeat (source text primary key, at timestamptz not null default now());
+-- Questions posées à Kai, COMPTÉES seulement (30/11) : une ligne par jour (date de Paris), par source (cours = assistant
+-- des modules, site = bulle publique) et par module ou page. Ni texte, ni compte, ni adresse : la politique de
+-- confidentialité promet que les questions ne sont pas enregistrées (lib/kaiCounts.ts).
+create table if not exists kai_question_counts (
+  day date not null,
+  source text not null,
+  program text not null default '',
+  place text not null default '',
+  n integer not null default 0,
+  primary key (day, source, program, place)
+);
 -- Journal des passages où quelque chose est parti ou a été retenu, et des alertes envoyées à l'admin (source « alerte:… »).
 create table if not exists relance_runs (
   id uuid primary key,
