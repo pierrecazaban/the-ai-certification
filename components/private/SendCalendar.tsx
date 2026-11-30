@@ -240,6 +240,21 @@ function DayModal({ day, today, plan, detail, open, close }: { day: string; toda
   const maxMails = Math.max(1, ...list.map((r) => r.mails));
   const sent = list.reduce((t, r) => t + r.mails, 0);
   const planned = coming.reduce((t, e) => t + e.n, 0);
+  // Ventes du jour par heure (30/11) : heure, nombre, écoles (même nom que la liste ci-dessous : MBS, pas « Mbs Education »).
+  const hours = new Map<string, { hour: string; n: number; times: string[]; schools: { id: string; name: string; n: number }[] }>();
+  for (const v of d?.saleTimes ?? []) {
+    const hour = v.t.slice(0, 2);
+    const h = hours.get(hour) ?? { hour, n: 0, times: [], schools: [] };
+    const name = rows.get(v.id)?.name || v.name || '—';
+    const sc = h.schools.find((x) => x.id === v.id && x.name === name);
+    if (sc) sc.n += 1; else h.schools.push({ id: v.id, name, n: 1 });
+    h.n += 1;
+    h.times.push(v.t);
+    hours.set(hour, h);
+  }
+  const saleHours = [...hours.values()].sort((x, y) => x.hour.localeCompare(y.hour));
+  for (const h of saleHours) h.schools.sort((x, y) => y.n - x.n);
+  const maxHour = Math.max(1, ...saleHours.map((h) => h.n));
   return (
     <div className={`md${open ? ' open' : ''}`} id={`md-${day}`} data-day-card={day} role="dialog" aria-modal="true" aria-labelledby={`md-title-${day}`} aria-hidden={open ? undefined : true}>
       <a href={close} className="md-backdrop" data-close-day data-no-progress aria-label="Fermer" tabIndex={-1} />
@@ -254,22 +269,27 @@ function DayModal({ day, today, plan, detail, open, close }: { day: string; toda
           {planned > 0 && <span className="sc-pill plan"><b><Clock />{n(planned)}</b> {past ? 'encore prévus' : 'prévus'}</span>}
         </div>
 
-        {/* Heures des ventes du jour (30/11, à sa demande) : un bouton qui déplie la liste, sans recharger (déjà dans la page). */}
-        {past && d && d.saleTimes.length > 0 && (
+        {/* Heures des ventes du jour (30/11, à sa demande ; v2 sobre) : un bouton discret qui déplie les ventes regroupées par
+            heure (barre, nombre, écoles), sans recharger ; l'heure exacte de chaque vente au survol de la ligne. */}
+        {past && saleHours.length > 0 && (
           <details className="md-times">
-            <summary><Clock />Heures des ventes <span className="md-times-n">{n(d.saleTimes.length)}</span></summary>
-            <ul className="md-times-list">
-              {d.saleTimes.map((v, i) => {
-                const name = rows.get(v.id)?.name || v.name; // même nom que la liste des écoles (MBS, pas « Mbs Education »)
-                return (
-                  <li key={i}>
-                    <b>{v.t.replace(':', ' h ')}</b>
-                    <SchoolLogo s={{ key: v.id, name: name || '?' }} size={22} />
-                    <span title={name}>{name || 'École inconnue'}</span>
-                  </li>
-                );
-              })}
-            </ul>
+            <summary><span className="md-times-show">Voir les heures des ventes</span><span className="md-times-hide">Masquer les heures des ventes</span></summary>
+            <ol className="md-hours">
+              {saleHours.map((h) => (
+                <li key={h.hour} title={h.times.map((t) => t.replace(':', ' h ')).join(' · ')}>
+                  <span className="md-hour">{h.hour} h</span>
+                  <i className="md-hour-bar" aria-hidden="true"><i style={{ width: `${Math.max(6, (h.n / maxHour) * 100)}%` }} /></i>
+                  <b className="md-hour-n">{h.n}</b>
+                  <span className="md-hour-schools">
+                    {h.schools.map((v) => (
+                      <span key={v.id || v.name} className="md-hour-school" title={`${v.name} : ${plural(v.n, 'vente')}`}>
+                        <SchoolLogo s={{ key: v.id, name: v.name || '?' }} size={18} />{h.schools.length > 1 && v.n > 1 && <small>×{v.n}</small>}
+                      </span>
+                    ))}
+                  </span>
+                </li>
+              ))}
+            </ol>
           </details>
         )}
 
