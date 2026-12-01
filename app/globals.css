@@ -3558,7 +3558,7 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 }
 
 /* Cartes de module de l'espace élève (1/12, d'après la maquette fournie) : un rail numéroté à gauche, une carte par module
-   (pastilles, titre, résumé, barre dorée, illustration 3D animée à droite), puis l'examen final en carte marine avec l'arche. */
+   (pastilles, titre, résumé, barre dorée, illustration 3D animée à droite), le dernier module en marine, l'examen en or pâle. */
 .mx { list-style: none; margin: 0; padding: 0 0 0 68px; display: grid; gap: 20px; }
 .mx-row { position: relative; margin: 0; }
 .mx-row:not(:last-child)::before { content: ""; position: absolute; left: -45px; top: 66px; width: 2px; height: calc(100% + 20px); background: #D5D8E2; border-radius: 2px; }
@@ -3598,9 +3598,8 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 .mx-art-arche img { animation: none; }
 @keyframes mx-float { 0%, 100% { transform: translate3d(0, -1.6%, 0); } 50% { transform: translate3d(0, 1.6%, 0); } }
 .mx-row.is-now .mx-art { width: 340px; margin: -34px -10px 22px -4px; }
-.mx-art-ruban { width: 300px; margin: -10px 4px -10px -10px; }      /* le ruban en 8 : large et entier, il s'arrête avant la flèche */
-.mx-row.is-now .mx-art-ruban { width: 320px; margin: -26px -4px 30px -4px; }
-.mx-art-arche, .mx-row.is-now .mx-art-arche { width: 262px; margin: -30px 0 -30px; align-self: end; }      /* l'arche garde sa taille, que l'examen soit l'étape du moment ou non */
+.mx-art-ruban { width: 340px; margin: -24px -30px -24px -18px; }
+.mx-art-arche { width: 262px; margin: -30px 0 -30px; align-self: end; }
 .mx-arrow { flex: none; transition: transform .18s; }
 .mx-go { grid-area: go; align-self: center; justify-self: end; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #17274C;
   border: 1px solid #EEF0F5; box-shadow: 0 10px 22px -10px rgba(23, 39, 76, .4); }
@@ -3608,8 +3607,8 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 .mx-cta { position: absolute; right: 30px; bottom: 26px; z-index: 1; display: inline-flex; align-items: center; gap: 16px; height: 54px; padding: 0 24px 0 30px; border-radius: 999px;
   background: #17274C; color: #fff; font-size: 17px; font-weight: 700; white-space: nowrap; box-shadow: 0 16px 28px -14px rgba(23, 39, 76, .7); }
 
-/* La carte marine, au bout du parcours : celle de l'examen final (pastille, flèche et bouton dorés). */
-.mx-card.is-dark, .mx-row.is-now .mx-card.is-dark { background: linear-gradient(120deg, #20355C 0%, #182A47 48%, #14233D 100%); color: #fff; border-color: #14233D; box-shadow: 0 26px 46px -30px rgba(15, 26, 51, .9); }
+/* Le dernier module (le projet) : carte marine, pastille et bouton dorés */
+.mx-card.is-dark { background: linear-gradient(120deg, #20355C 0%, #182A47 48%, #14233D 100%); color: #fff; border-color: #14233D; box-shadow: 0 26px 46px -30px rgba(15, 26, 51, .9); }
 .mx-card.is-dark .mx-pill { background: linear-gradient(160deg, #DDB265, #C4933C); color: #fff; }
 .mx-card.is-dark .mx-live, .mx-card.is-dark .mx-ok { background: rgba(255, 255, 255, .14); color: #fff; }
 .mx-card.is-dark .mx-title, .mx-card.is-dark .mx-count { color: #fff; }
@@ -3617,21 +3616,25 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 .mx-card.is-dark .mx-bar { background: #D3D8E4; }
 .mx-card.is-dark .mx-go, .mx-card.is-dark .mx-cta { background: linear-gradient(160deg, #DDB265, #C4933C); color: #fff; border-color: transparent; box-shadow: 0 14px 26px -12px rgba(0, 0, 0, .65); }
 
-/* L'examen final : la carte marine avec l'arche lumineuse (la porte au bout du parcours). Pas de barre de progression :
-   quand c'est l'étape du moment, ou une fois le certificat obtenu, le bouton doré prend sa place sous le texte. */
-.mx-row.is-now .mx-card.is-exam, .mx-row.is-done .mx-card.is-exam { grid-template-columns: minmax(0, 1fr) 290px; grid-template-areas: "pills art" "title art" "sum art" "prog art"; }
-.mx-card.is-exam .mx-cta { position: static; grid-area: prog; align-self: end; justify-self: start; max-width: 100%; height: auto; min-height: 54px; margin-top: 22px; padding-top: 10px; padding-bottom: 10px;
-  white-space: normal; line-height: 1.25; }
+/* L'examen final, sous les modules : même carte, en or pâle, sans illustration */
+.mx-card.is-exam { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "pills go" "title go" "sum go"; grid-template-rows: auto auto auto; min-height: 0; padding-top: 26px; padding-bottom: 28px;
+  background: linear-gradient(120deg, #FFFEFA 0%, #FCF6E8 55%, #F6E9C9 100%); border-color: #EEDDB4; }
+/* Quand l'examen est l'étape du moment, il garde sa carte or pâle et son bouton à droite (pas la grille à illustration du module en cours). */
+.mx-row.is-now .mx-card.is-exam { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "pills go" "title go" "sum go"; background: linear-gradient(120deg, #FFFEFA 0%, #FCF6E8 55%, #F6E9C9 100%); }
+.mx-card.is-exam .mx-pill { background: #F3E3BA; color: #6B5013; }
+.mx-card.is-exam .mx-ok { background: #17274C; color: #fff; }
+.mx-card.is-exam .mx-title { font-size: 24px; }
+.mx-card.is-exam .mx-go { background: linear-gradient(160deg, #DDB265, #C4933C); color: #fff; border-color: transparent; }
+.mx-card.is-exam .mx-cta { position: static; grid-area: go; align-self: center; max-width: 300px; height: auto; min-height: 54px; padding-top: 10px; padding-bottom: 10px; white-space: normal; line-height: 1.25;
+  box-shadow: 0 14px 26px -14px rgba(23, 39, 76, .6); }
 
 @media (max-width: 860px) {
   .mx-card { grid-template-columns: minmax(0, 1fr) 210px 50px; padding: 26px 24px 26px 28px; }
   .mx-row.is-now .mx-card { grid-template-columns: minmax(0, 1fr) 230px; }
-  .mx-row.is-now .mx-card.is-exam, .mx-row.is-done .mx-card.is-exam { grid-template-columns: minmax(0, 1fr) 210px; }
   .mx-art { width: 228px; }
   .mx-row.is-now .mx-art { width: 250px; }
-  .mx-art-ruban { width: 220px; margin: -10px 2px -10px -12px; }
-  .mx-row.is-now .mx-art-ruban { width: 236px; margin: -20px -4px 26px -4px; }
-  .mx-art-arche, .mx-row.is-now .mx-art-arche { width: 200px; }
+  .mx-art-ruban { width: 250px; }
+  .mx-art-arche { width: 200px; }
   .mx-title { font-size: 24px; }
   .mx-bar { width: 170px; }
 }
@@ -3661,20 +3664,23 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
   /* L'illustration : à droite du texte, à l'échelle de la maquette, jusqu'au bord de la carte. Elle dépasse un peu de sa colonne
      vers le texte : les orbites de la sphère et la traîne du ruban s'y fondent avant d'atteindre les mots. */
   .mx-art, .mx-row.is-now .mx-art { align-self: center; justify-self: end; width: 116px; margin: 0 -12px 0 0; }
-  .mx-art-sphere, .mx-row.is-now .mx-art-sphere { width: 128px; }
-  .mx-art-ruban, .mx-row.is-now .mx-art-ruban { width: 122px; margin-right: -14px; }      /* le ruban en 8 : entier, il ne doit pas toucher le texte */
+  .mx-art-sphere, .mx-row.is-now .mx-art-sphere { width: 134px; }
+  .mx-art-ruban, .mx-row.is-now .mx-art-ruban { width: 136px; }
   .mx-art-arche, .mx-row.is-now .mx-art-arche { width: 108px; margin-right: -8px; }
-  .mx-art-sphere { -webkit-mask-image: linear-gradient(90deg, transparent 4%, #000 17%); mask-image: linear-gradient(90deg, transparent 4%, #000 17%); }      /* la bille commence à 18 % de l'image */
-  /* L'examen : la même carte que les modules. Sans barre, sa ligne du bas ne porte que la flèche, ou le bouton sur toute la largeur. */
-  .mx-row.is-now .mx-card.is-exam, .mx-row.is-done .mx-card.is-exam { grid-template-columns: minmax(0, 1fr) 92px; grid-template-areas: "pills art" "title art" "sum art" "prog prog"; }
-  .mx-card.is-exam .mx-foot { justify-content: flex-end; margin-top: 12px; }
-  .mx-card.is-exam .mx-cta { flex: 1 1 auto; justify-content: center; min-height: 40px; margin-top: 0; padding-top: 6px; padding-bottom: 6px; text-align: center; }
+  .mx-art-sphere { -webkit-mask-image: linear-gradient(90deg, transparent 7%, #000 21%); mask-image: linear-gradient(90deg, transparent 7%, #000 21%); }
+  .mx-art-ruban { -webkit-mask-image: linear-gradient(90deg, transparent 5%, #000 30%); mask-image: linear-gradient(90deg, transparent 5%, #000 30%); }
+  /* L'examen : une carte basse, la flèche à droite ; le bouton passe sous le texte quand c'est l'étape du moment. */
+  .mx-card.is-exam { grid-template-columns: minmax(0, 1fr) 36px; grid-template-areas: "pills go" "title go" "sum go"; grid-template-rows: auto; padding: 14px 12px 16px 16px; }
+  .mx-card.is-exam .mx-title { font-size: 17px; }
+  .mx-card.is-exam .mx-go { position: static; grid-area: go; align-self: center; }
+  .mx-row.is-exam.is-now .mx-card, .mx-row.is-exam.is-done .mx-card { grid-template-columns: minmax(0, 1fr); grid-template-areas: "pills" "title" "sum" "go"; }
+  .mx-card.is-exam .mx-cta { justify-self: stretch; justify-content: center; max-width: none; min-height: 40px; margin-top: 12px; text-align: center; }
 }
 @media (max-width: 350px) {
   .mx { padding-left: 32px; }
   .mx-row:not(:last-child)::before { left: -21px; }
   .mx-dot { left: -33px; width: 26px; height: 26px; }
-  .mx-card, .mx-row.is-now .mx-card, .mx-row.is-now .mx-card.is-exam, .mx-row.is-done .mx-card.is-exam { grid-template-columns: minmax(0, 1fr) 84px; }
+  .mx-card, .mx-row.is-now .mx-card { grid-template-columns: minmax(0, 1fr) 84px; }
   .mx-title { font-size: 16.5px; }
   .mx-art, .mx-row.is-now .mx-art { width: 102px; }
   .mx-art-sphere, .mx-row.is-now .mx-art-sphere { width: 120px; }
@@ -3685,7 +3691,3 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
   .mx-card, .mx-arrow { transition: none; }
   .mx-art img { animation: none; }
 }
-
-/* Écran de chargement de l'espace élève (ArtGate) : il s'efface en fondu une fois tout chargé. */
-.art-gate { transition: opacity .3s ease; }
-.art-gate.is-done { opacity: 0; pointer-events: none; }
