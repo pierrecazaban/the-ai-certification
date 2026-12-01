@@ -3660,9 +3660,11 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
   /* L'illustration : à droite du texte, à l'échelle de la maquette, jusqu'au bord de la carte. Elle dépasse un peu de sa colonne
      vers le texte : les orbites de la sphère et la traîne du ruban s'y fondent avant d'atteindre les mots. */
   .mx-art, .mx-row.is-now .mx-art { align-self: center; justify-self: end; width: 106px; margin: 0 -4px 0 0; }
-  .mx-art-sphere, .mx-row.is-now .mx-art-sphere { width: 114px; }
-  .mx-art-ruban, .mx-row.is-now .mx-art-ruban { width: 112px; }      /* entier, sans fondu : un peu plus petit pour ne pas toucher le texte */
+  .mx-art-sphere, .mx-row.is-now .mx-art-sphere { width: 122px; }
+  .mx-art-ruban, .mx-row.is-now .mx-art-ruban { width: 130px; }
+  .mx-art-ruban { -webkit-mask-image: linear-gradient(90deg, transparent 5%, #000 30%); mask-image: linear-gradient(90deg, transparent 5%, #000 30%); }
   .mx-art-arche, .mx-row.is-now .mx-art-arche { width: 104px; margin-right: -2px; }
+  .mx-art-sphere { -webkit-mask-image: linear-gradient(90deg, transparent 4%, #000 17%); mask-image: linear-gradient(90deg, transparent 4%, #000 17%); }      /* la bille commence à 18 % de l'image */
   /* L'examen : la même carte que les modules. Sans barre, sa ligne du bas ne porte que la flèche, ou le bouton sur toute la largeur. */
   .mx-row.is-now .mx-card.is-exam, .mx-row.is-done .mx-card.is-exam { grid-template-columns: minmax(0, 1fr) 92px; grid-template-areas: "pills art" "title art" "sum art" "prog prog"; }
   .mx-card.is-exam .mx-foot { justify-content: flex-end; margin-top: 12px; }
