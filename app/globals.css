@@ -3637,12 +3637,12 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 /* Téléphone : la même composition que la maquette, en plus serré (rail à gauche, texte et illustration côte à côte).
    Colonnes strictes : le texte ne passe jamais sous l'illustration. Même barre et même ligne du bas sur toutes les cartes. */
 @media (max-width: 640px) {
-  .mx { padding-left: 36px; margin-right: -8px; gap: 12px; }
+  .mx { padding-left: 36px; margin-right: 0; gap: 12px; }      /* 1/12 : plus de débord à droite sur iPhone */
   .mx-row:not(:last-child)::before { left: -24px; top: 36px; height: calc(100% + 12px); }
   .mx-dot { left: -37px; top: 22px; width: 28px; height: 28px; border-width: 2px; font-size: 13px; }
   .mx-row.is-done .mx-dot, .mx-row.is-exam .mx-dot { font-size: 12px; }
   .mx-card, .mx-row.is-now .mx-card { grid-template-columns: minmax(0, 1fr) 92px; grid-template-areas: "pills art" "title art" "sum art" "prog prog"; grid-template-rows: auto auto 1fr auto;
-    column-gap: 8px; min-height: 0; padding: 16px 12px 14px 16px; border-radius: 22px; }
+    column-gap: 8px; min-height: 0; padding: 16px 16px 14px 16px; border-radius: 22px; }
   .mx-pills { gap: 6px; }
   .mx-pill { height: 24px; padding: 0 10px; gap: 6px; font-size: 10.5px; letter-spacing: .5px; }
   .mx-live { font-size: 12px; }
@@ -3659,11 +3659,11 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
   .mx-cta { position: static; flex: none; gap: 8px; height: 38px; padding: 0 12px 0 16px; font-size: 13.5px; box-shadow: 0 12px 20px -12px rgba(23, 39, 76, .7); }
   /* L'illustration : à droite du texte, à l'échelle de la maquette, jusqu'au bord de la carte. Elle dépasse un peu de sa colonne
      vers le texte : les orbites de la sphère et la traîne du ruban s'y fondent avant d'atteindre les mots. */
-  .mx-art, .mx-row.is-now .mx-art { align-self: center; justify-self: end; width: 116px; margin: 0 -12px 0 0; }
-  .mx-art-sphere, .mx-row.is-now .mx-art-sphere { width: 128px; }
-  .mx-art-ruban, .mx-row.is-now .mx-art-ruban { width: 136px; }
+  .mx-art, .mx-row.is-now .mx-art { align-self: center; justify-self: end; width: 106px; margin: 0 -4px 0 0; }
+  .mx-art-sphere, .mx-row.is-now .mx-art-sphere { width: 122px; }
+  .mx-art-ruban, .mx-row.is-now .mx-art-ruban { width: 130px; }
   .mx-art-ruban { -webkit-mask-image: linear-gradient(90deg, transparent 5%, #000 30%); mask-image: linear-gradient(90deg, transparent 5%, #000 30%); }
-  .mx-art-arche, .mx-row.is-now .mx-art-arche { width: 118px; margin-right: -8px; }
+  .mx-art-arche, .mx-row.is-now .mx-art-arche { width: 104px; margin-right: -2px; }
   .mx-art-sphere { -webkit-mask-image: linear-gradient(90deg, transparent 4%, #000 17%); mask-image: linear-gradient(90deg, transparent 4%, #000 17%); }      /* la bille commence à 18 % de l'image */
   /* L'examen : la même carte que les modules. Sans barre, sa ligne du bas ne porte que la flèche, ou le bouton sur toute la largeur. */
   .mx-row.is-now .mx-card.is-exam, .mx-row.is-done .mx-card.is-exam { grid-template-columns: minmax(0, 1fr) 92px; grid-template-areas: "pills art" "title art" "sum art" "prog prog"; }
