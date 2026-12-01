@@ -193,7 +193,7 @@ function Arrow() {
 // Une illustration par module, dans l'ordre ; l'arche lumineuse est celle de l'examen final.
 const ART = ['sphere', 'cubes', 'ruban', 'reseau'] as const;
 // Taille réelle de chaque boucle (largeur, hauteur) : la place est réservée avant le chargement, rien ne saute.
-const ART_SIZE: Record<string, [number, number]> = { sphere: [520, 384], cubes: [516, 430], ruban: [520, 325], arche: [520, 520] };
+const ART_SIZE: Record<string, [number, number]> = { sphere: [520, 384], cubes: [516, 430], ruban: [520, 325], arche: [520, 520], reseau: [520, 390] };
 
 // La boucle existe en WebP animé (lu partout) et en AVIF animé, trois fois plus léger et plus net. L'AVIF n'est proposé
 // qu'aux navigateurs de la famille Chrome : Safari le lit mal selon les versions (saccades, fond noir à la place de la
