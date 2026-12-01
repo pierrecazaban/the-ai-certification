@@ -3221,16 +3221,68 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
    (boutons radio cachés). L'onglet actif est blanc et se fond dans la carte, l'autre reste en retrait. */
 .ce { min-width: 0; }
 .ce-radio { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
-#ce-tab-conv:checked ~ .ce-panel-mails, #ce-tab-mails:checked ~ .ce-panel-conv { display: none; }
+#ce-tab-conv:checked ~ .ce-panel-mails, #ce-tab-conv:checked ~ .ce-panel-prog,
+#ce-tab-mails:checked ~ .ce-panel-conv, #ce-tab-mails:checked ~ .ce-panel-prog,
+#ce-tab-prog:checked ~ .ce-panel-conv, #ce-tab-prog:checked ~ .ce-panel-mails { display: none; }
 .ce-tabs { position: relative; z-index: 1; display: flex; gap: 4px; padding-left: 14px; margin-bottom: -1px; }
 .ce-tabs label { padding: 10px 20px 9px; border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--cream);
   font-size: 14px; font-weight: 700; color: var(--muted); cursor: pointer; user-select: none; transition: color .15s, background .15s; }
 .ce-tabs label:hover { color: var(--navy); }
-#ce-tab-conv:checked ~ .ce-tabs label[for="ce-tab-conv"], #ce-tab-mails:checked ~ .ce-tabs label[for="ce-tab-mails"] {
+#ce-tab-conv:checked ~ .ce-tabs label[for="ce-tab-conv"], #ce-tab-mails:checked ~ .ce-tabs label[for="ce-tab-mails"], #ce-tab-prog:checked ~ .ce-tabs label[for="ce-tab-prog"] {
   background: var(--paper); color: var(--navy); box-shadow: inset 0 3px 0 var(--navy); padding-bottom: 10px; margin-bottom: -1px; }
-#ce-tab-conv:focus-visible ~ .ce-tabs label[for="ce-tab-conv"], #ce-tab-mails:focus-visible ~ .ce-tabs label[for="ce-tab-mails"] { outline: 3px solid var(--gold-mid); outline-offset: 2px; }
+#ce-tab-conv:focus-visible ~ .ce-tabs label[for="ce-tab-conv"], #ce-tab-mails:focus-visible ~ .ce-tabs label[for="ce-tab-mails"], #ce-tab-prog:focus-visible ~ .ce-tabs label[for="ce-tab-prog"] { outline: 3px solid var(--gold-mid); outline-offset: 2px; }
 .ce-panel > .cv-block > .cx-card, .ce-panel > .cx-card { position: relative; }
 @media (max-width: 640px) { .ce-tabs { padding-left: 8px; } .ce-tabs label { padding: 9px 16px 8px; font-size: 13.5px; } }
+/* Dashboard › Avancement (01/12, d'après son image) : une ligne par école, jauge rouge → orange → jaune → vert dans une
+   piste blanche en relief, curseur rond (anneau de la couleur de l'endroit, pourcentage au centre). La partie pas encore
+   atteinte est voilée. Le curseur glisse depuis 0 à chaque ouverture de l'onglet. */
+.av-title { margin: 0; font-size: 20px; letter-spacing: -.3px; }
+.av-list { list-style: none; margin: 6px 0 0; padding: 0; }
+.av-row { display: grid; grid-template-columns: minmax(170px, 230px) minmax(0, 1fr) 176px; align-items: center; gap: 10px 22px;
+  padding: 14px 0; border-bottom: 1px solid var(--line); }
+.av-row:last-child { border-bottom: 0; }
+.av-row.first-stopped { margin-top: 10px; border-top: 1px solid var(--line); }
+.av-school { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.av-name { min-width: 0; display: flex; flex-direction: column; }
+.av-name > span { font-weight: 700; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.av-name small { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.av-gauge { --knob: 50px; position: relative; height: var(--knob); min-width: 0; }
+.av-track { position: absolute; left: 0; right: 0; top: 50%; height: 26px; transform: translateY(-50%); padding: 5px; border-radius: 999px;
+  background: #fff; box-shadow: 0 6px 16px rgba(23, 39, 76, .10), 0 1px 2px rgba(23, 39, 76, .08), inset 0 0 0 1px #EDF0F5; }
+.av-fill { position: absolute; inset: 5px; border-radius: 999px;
+  background: linear-gradient(90deg, #E5483D 0%, #EF8038 30%, #F7CD46 58%, #B6D658 80%, #43AA4E 100%); }
+/* Voile sur ce qui reste à faire : de la position du curseur jusqu'au bout. */
+.av-rest { position: absolute; top: 5px; bottom: 5px; right: 5px; left: calc(var(--knob) / 2 + (100% - var(--knob)) * var(--f));
+  border-radius: 0 999px 999px 0; background: rgba(255, 255, 255, .72); animation: av-unveil 1.1s cubic-bezier(.2, .8, .2, 1) both; }
+.av-knob { position: absolute; top: 0; left: calc((100% - var(--knob)) * var(--f)); width: var(--knob); height: var(--knob); display: grid; place-items: center;
+  border-radius: 50%; background: #fff; box-shadow: 0 6px 14px rgba(23, 39, 76, .18), 0 1px 3px rgba(23, 39, 76, .12);
+  animation: av-slide 1.1s cubic-bezier(.2, .8, .2, 1) both; }
+.av-knob > span { display: grid; place-items: center; width: calc(var(--knob) - 10px); height: calc(var(--knob) - 10px); border-radius: 50%;
+  border: 6px solid var(--c); background: #fff; color: var(--navy); font-size: 11.5px; font-weight: 800; letter-spacing: -.3px;
+  font-variant-numeric: tabular-nums; white-space: nowrap; box-sizing: border-box; }
+@keyframes av-slide { from { left: 0; } }
+@keyframes av-unveil { from { left: calc(var(--knob) / 2); } }
+.av-gauge.muted .av-fill { filter: grayscale(1); opacity: .45; }
+.av-side { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; text-align: right; min-width: 0; }
+.av-today { font-size: 13px; color: #A0A8BC; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.av-today.on { color: #2E8A3A; font-weight: 700; }
+.av-eta { display: flex; flex-direction: column; align-items: flex-end; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+.av-eta > span { white-space: nowrap; }
+.av-eta b { color: var(--navy); }
+.av-eta small { font-size: 12px; }
+.av-row.stopped .av-name > span { color: var(--muted); }
+.av-today-sum b { color: #2E8A3A; }
+.av-note { margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { .av-knob, .av-rest { animation: none; } }
+@media (max-width: 760px) {
+  .av-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 12px 0; }
+  .av-gauge { grid-column: 1 / -1; grid-row: 2; --knob: 44px; }
+  .av-track { height: 22px; padding: 4px; }
+  .av-fill { inset: 4px; }
+  .av-rest { top: 4px; bottom: 4px; right: 4px; }
+  .av-knob > span { border-width: 5px; font-size: 10.5px; }
+  .av-side { grid-row: 1; grid-column: 2; }
+}
 /* En-tête du calendrier (29/11) : « ‹ novembre 2026 › » à gauche, chiffres du mois en texte à droite, une seule ligne. */
 .sc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; flex-wrap: wrap; margin: 0 0 14px; }
 .sc-month { display: flex; align-items: center; gap: 4px; }

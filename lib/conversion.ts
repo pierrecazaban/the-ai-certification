@@ -94,7 +94,7 @@ const SAME_SCHOOL: Record<string, string> = {
 };
 // Écoles retirées de la conversion (29/11, à sa demande) : Université de Montpellier = un compte d'essai, 1 e-mail.
 // Ni leur ligne, ni leurs e-mails, ni leurs ventes ne comptent ici.
-const HIDDEN_SCHOOLS = new Set(['5429f7be-1ca5-58b3-8e77-79840bdb9b14', 'domaine:etu.umontpellier.fr', 'domaine:umontpellier.fr']);
+export const HIDDEN_SCHOOLS = new Set(['5429f7be-1ca5-58b3-8e77-79840bdb9b14', 'domaine:etu.umontpellier.fr', 'domaine:umontpellier.fr']);
 /** L'école sous laquelle une entrée est comptée dans la conversion. */
 export const canonicalSchool = (id: string) => SAME_SCHOOL[id] ?? id;
 export const GENERIC = /^(gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|icloud|me|mac|aol|proton|protonmail|pm|gmx|laposte|orange|free|sfr|wanadoo)\.[a-z.]+$/;
