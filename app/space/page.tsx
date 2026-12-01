@@ -1,6 +1,7 @@
 import { shownId } from '@/lib/auth';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { LearnerHeader } from '@/components/private/ConsoleHeaders';
 import AccountMenu from '@/components/private/AccountMenu';
@@ -26,6 +27,10 @@ export const metadata: Metadata = { title: 'The AI Certification', robots: { ind
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 type Owned = { program: string; reference: string; paid_at: string; progress: Progress };
 
+// Nouvelles cartes de module (1/12, maquette à illustrations 3D animées) : montrées d'abord à l'équipe, dans la vue élève de
+// l'admin ; les élèves gardent l'ancienne liste tant que ce n'est pas validé. Passer à true pour l'ouvrir à tout le monde.
+const NEW_CARDS_FOR_ALL = false;
+
 // The learner's space: every course they bought (modules, exam, certificate), open as soon as the payment is confirmed.
 // Admins see every written course here, to follow it like a learner.
 export default async function SpacePage({ searchParams }: Props) {
@@ -38,6 +43,8 @@ export default async function SpacePage({ searchParams }: Props) {
     redirect(`/login?lang=${queryLocale}`);
   }
   const preview = user.role === 'admin';
+  const newCards = NEW_CARDS_FOR_ALL || preview;
+  const avif = newCards && animatedAvifOk((await headers()).get('user-agent') ?? '');
   const ambassador = user.role === 'ambassador';
   const locale: Locale = isLocale(user.locale) ? user.locale : queryLocale;
   const t = member(locale).space;
@@ -117,7 +124,9 @@ export default async function SpacePage({ searchParams }: Props) {
           )}
 
           {owned.map((o) => (
-            <CourseRows key={o.program} owned={o} locale={locale} showTitle={owned.length > 1} />
+            newCards
+              ? <CourseRows key={o.program} owned={o} locale={locale} showTitle={owned.length > 1} avif={avif} />
+              : <CourseRowsClassic key={o.program} owned={o} locale={locale} showTitle={owned.length > 1} />
           ))}
 
 
@@ -170,12 +179,114 @@ function stepOf({ program, progress }: Owned, l: ReturnType<typeof learn>) {
   return { href: `${base}/exam`, label: l.examStart };
 }
 
-// Flèche des cartes de module (22/11, nouveau style de l'espace élève).
+// Cartes de module (1/12, d'après la maquette fournie) : un rail numéroté à gauche, une carte par module avec ses pastilles,
+// sa barre de progression dorée et son illustration 3D animée ; le dernier module (le projet) en marine, puis l'examen.
+function Arrow() {
+  return <svg className="mx-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" /></svg>;
+}
+
+// Les illustrations 3D (public/assets/course/art) : une boucle animée transparente en deux tailles (ordinateur, téléphone)
+// et une image fixe, servie à ceux qui ont demandé moins d'animations à leur appareil.
+const ART = ['sphere', 'cubes', 'ruban'] as const;
+// Taille réelle de chaque boucle (largeur, hauteur) : la place est réservée avant le chargement, rien ne saute.
+const ART_SIZE: Record<string, [number, number]> = { sphere: [520, 384], cubes: [516, 430], ruban: [520, 325], arche: [520, 520] };
+
+// La boucle existe en WebP animé (lu partout) et en AVIF animé, trois fois plus léger et plus net. L'AVIF n'est proposé
+// qu'aux navigateurs de la famille Chrome : Safari le lit mal selon les versions (saccades, fond noir à la place de la
+// transparence), sur Mac comme sur iPhone où tous les navigateurs sont des Safari. Dans le doute : WebP.
+function animatedAvifOk(ua: string) {
+  return /\bChrome\/\d/.test(ua) && !/iPhone|iPad|iPod|CriOS|FxiOS|EdgiOS/.test(ua);
+}
+
+function Art({ name, avif }: { name: string; avif: boolean }) {
+  const base = `/assets/course/art/${name}`;
+  const [w, h] = ART_SIZE[name] ?? [520, 400];
+  return (
+    <picture className={`mx-art mx-art-${name}`}>
+      <source media="(prefers-reduced-motion: reduce)" srcSet={`${base}.webp`} />
+      {avif && <source media="(max-width: 640px)" type="image/avif" srcSet={`${base}-loop-s.avif`} />}
+      <source media="(max-width: 640px)" srcSet={`${base}-loop-s.webp`} />
+      {avif && <source type="image/avif" srcSet={`${base}-loop.avif`} />}
+      <img src={`${base}-loop.webp`} alt="" width={w} height={h} loading="lazy" decoding="async" />
+    </picture>
+  );
+}
+
+function CourseRows({ owned, locale, showTitle, avif }: { owned: Owned; locale: Locale; showTitle: boolean; avif: boolean }) {
+  const l = learn(locale);
+  const { program, progress } = owned;
+  const base = `/space/${program}`;
+  const exam = Math.min(progress.course.exam.length, examSize(progress.course));
+  const modules = progress.course.modules;
+  // Le module « en cours » : le premier pas encore terminé, tant que le certificat n'est pas obtenu.
+  const now = progress.certificate ? -1 : modules.findIndex((_, i) => !progress.modules[i].complete);
+  const examNow = !progress.certificate && now === -1;
+  return (
+    <section className="sp-course">
+      {showTitle && (
+        <div className="sp-course-head">
+          <h2>{progress.course.title}</h2>
+          <span>{l.overall(progress.percent)}</span>
+        </div>
+      )}
+      <ol className="mx">
+        {modules.map((m, i) => {
+          const st = progress.modules[i];
+          const steps = st.lessonsTotal + 2;
+          const doneSteps = st.lessonsDone + (st.exerciseDone ? 1 : 0) + (st.quizPassed ? 1 : 0);
+          const isNow = i === now;
+          const dark = modules.length > 1 && i === modules.length - 1;
+          const label = st.complete ? l.review : st.lessonsDone ? l.continue : l.start;
+          return (
+            <li key={m.id} className={`mx-row${isNow ? ' is-now' : ''}${st.complete ? ' is-done' : ''}`}>
+              <span className="mx-dot" aria-hidden="true">{st.complete ? '✓' : i + 1}</span>
+              <Link className={`mx-card${dark ? ' is-dark' : ''}`} href={`${base}/module/${m.id}`}>
+                <Art name={dark ? 'arche' : ART[i % ART.length]} avif={avif} />
+                <span className="mx-pills">
+                  <span className="mx-pill">{l.module(i + 1)}</span>
+                  {isNow && <span className="mx-pill mx-live"><i aria-hidden="true" />{l.inProgress}</span>}
+                  {st.complete && <span className="mx-pill mx-ok">{l.completed}</span>}
+                </span>
+                <strong className="mx-title">{m.title}</strong>
+                <span className="mx-sum">{l.moduleBlurb[m.id] ?? m.summary}</span>
+                {/* La ligne du bas : progression à gauche, bouton ou flèche à droite (sur téléphone, une vraie ligne : rien ne se recouvre). */}
+                <span className="mx-foot">
+                  <span className="mx-prog">
+                    <span className="mx-bar"><span style={{ width: `${Math.round((doneSteps / steps) * 100)}%` }} /></span>
+                    <span className="mx-count">{l.lessonCount(st.lessonsDone, st.lessonsTotal)}</span>
+                  </span>
+                  {isNow ? <span className="mx-cta">{label}<Arrow /></span> : <span className="mx-go" title={label}><Arrow /></span>}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+        <li className={`mx-row is-exam${examNow ? ' is-now' : ''}${progress.certificate ? ' is-done' : ''}`}>
+          <span className="mx-dot" aria-hidden="true">{progress.certificate ? '✓' : '★'}</span>
+          <Link className="mx-card is-exam" href={progress.certificate ? `${base}/certificate` : `${base}/exam`}>
+            <span className="mx-pills">
+              <span className="mx-pill">{l.exam}</span>
+              {progress.certificate && <span className="mx-pill mx-ok">{l.completed}</span>}
+            </span>
+            <strong className="mx-title">{progress.certificate ? l.certified : l.examStart}</strong>
+            <span className="mx-sum">{l.examLead(exam, examPassMark(exam, progress.course.examPass))}</span>
+            {examNow || progress.certificate
+              ? <span className="mx-cta">{progress.certificate ? l.viewCertificate.replace(/\s*→$/, '') : l.start}<Arrow /></span>
+              : <span className="mx-go"><Arrow /></span>}
+          </Link>
+        </li>
+      </ol>
+    </section>
+  );
+}
+
+// L'ancienne liste des modules (22/11) : celle que voient les élèves tant que la nouvelle n'est pas ouverte à tous.
+// À supprimer, avec ses styles .sp-module, quand NEW_CARDS_FOR_ALL passe à true.
 function Chevron() {
   return <svg className="sp-chev" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>;
 }
 
-function CourseRows({ owned, locale, showTitle }: { owned: Owned; locale: Locale; showTitle: boolean }) {
+function CourseRowsClassic({ owned, locale, showTitle }: { owned: Owned; locale: Locale; showTitle: boolean }) {
   const l = learn(locale);
   const { program, progress } = owned;
   const base = `/space/${program}`;
