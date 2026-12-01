@@ -14,6 +14,7 @@ import { hasCourse } from '@/lib/learning';
 import { examPassMark, examSize, getProgress, type Progress } from '@/lib/learning/progress';
 import { dailyGoal } from '@/lib/learning/pace';
 import { PaceGoal } from '@/components/learning/PaceBlocks';
+import ArtGate from '@/components/learning/ArtGate';
 import { resetMyProgressAction, simulatePassedExamAction } from '@/lib/learnActions';
 import { formatDate, isLocale, LOCALES, type Locale } from '@/lib/locales';
 import { localeFromSearch } from '@/lib/requestLocale';
@@ -91,6 +92,8 @@ export default async function SpacePage({ searchParams }: Props) {
         locale={locale}
       />
       <main id="main" className="register hero-bands bands-clip sp-page">
+        {/* Nouvelles cartes : la page n'apparaît qu'une fois toutes les illustrations chargées. */}
+        {newCards && <ArtGate />}
         <div className="container" style={{ maxWidth: 900 }}>
           {current && nextStep ? (
             <section className={`sp-hero${preview || ambassador ? ' is-console' : ''}`}>
@@ -180,14 +183,15 @@ function stepOf({ program, progress }: Owned, l: ReturnType<typeof learn>) {
 }
 
 // Cartes de module (1/12, d'après la maquette fournie) : un rail numéroté à gauche, une carte par module avec ses pastilles,
-// sa barre de progression dorée et son illustration 3D animée ; le dernier module (le projet) en marine, puis l'examen.
+// sa barre de progression dorée et son illustration 3D animée ; au bout, l'examen final en carte marine, avec l'arche.
 function Arrow() {
   return <svg className="mx-arrow" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" /></svg>;
 }
 
 // Les illustrations 3D (public/assets/course/art) : une boucle animée transparente en deux tailles (ordinateur, téléphone)
 // et une image fixe, servie à ceux qui ont demandé moins d'animations à leur appareil.
-const ART = ['sphere', 'cubes', 'ruban'] as const;
+// Une illustration par module, dans l'ordre ; l'arche lumineuse est celle de l'examen final.
+const ART = ['sphere', 'cubes', 'ruban', 'reseau'] as const;
 // Taille réelle de chaque boucle (largeur, hauteur) : la place est réservée avant le chargement, rien ne saute.
 const ART_SIZE: Record<string, [number, number]> = { sphere: [520, 384], cubes: [516, 430], ruban: [520, 325], arche: [520, 520] };
 
@@ -200,14 +204,16 @@ function animatedAvifOk(ua: string) {
 
 function Art({ name, avif }: { name: string; avif: boolean }) {
   const base = `/assets/course/art/${name}`;
-  const [w, h] = ART_SIZE[name] ?? [520, 400];
+  const size = ART_SIZE[name];
+  if (!size) return null;                // illustration pas encore livrée : la carte reste sans image
+  const [w, h] = size;
   return (
     <picture className={`mx-art mx-art-${name}`}>
       <source media="(prefers-reduced-motion: reduce)" srcSet={`${base}.webp`} />
       {avif && <source media="(max-width: 640px)" type="image/avif" srcSet={`${base}-loop-s.avif`} />}
       <source media="(max-width: 640px)" srcSet={`${base}-loop-s.webp`} />
       {avif && <source type="image/avif" srcSet={`${base}-loop.avif`} />}
-      <img src={`${base}-loop.webp`} alt="" width={w} height={h} loading="lazy" decoding="async" />
+      <img src={`${base}-loop.webp`} alt="" width={w} height={h} loading="eager" decoding="async" />
     </picture>
   );
 }
@@ -235,13 +241,12 @@ function CourseRows({ owned, locale, showTitle, avif }: { owned: Owned; locale: 
           const steps = st.lessonsTotal + 2;
           const doneSteps = st.lessonsDone + (st.exerciseDone ? 1 : 0) + (st.quizPassed ? 1 : 0);
           const isNow = i === now;
-          const dark = modules.length > 1 && i === modules.length - 1;
           const label = st.complete ? l.review : st.lessonsDone ? l.continue : l.start;
           return (
             <li key={m.id} className={`mx-row${isNow ? ' is-now' : ''}${st.complete ? ' is-done' : ''}`}>
               <span className="mx-dot" aria-hidden="true">{st.complete ? '✓' : i + 1}</span>
-              <Link className={`mx-card${dark ? ' is-dark' : ''}`} href={`${base}/module/${m.id}`}>
-                <Art name={dark ? 'arche' : ART[i % ART.length]} avif={avif} />
+              <Link className="mx-card" href={`${base}/module/${m.id}`}>
+                <Art name={ART[i % ART.length]} avif={avif} />
                 <span className="mx-pills">
                   <span className="mx-pill">{l.module(i + 1)}</span>
                   {isNow && <span className="mx-pill mx-live"><i aria-hidden="true" />{l.inProgress}</span>}
@@ -263,16 +268,19 @@ function CourseRows({ owned, locale, showTitle, avif }: { owned: Owned; locale: 
         })}
         <li className={`mx-row is-exam${examNow ? ' is-now' : ''}${progress.certificate ? ' is-done' : ''}`}>
           <span className="mx-dot" aria-hidden="true">{progress.certificate ? '✓' : '★'}</span>
-          <Link className="mx-card is-exam" href={progress.certificate ? `${base}/certificate` : `${base}/exam`}>
+          <Link className="mx-card is-dark is-exam" href={progress.certificate ? `${base}/certificate` : `${base}/exam`}>
+            <Art name="arche" avif={avif} />
             <span className="mx-pills">
               <span className="mx-pill">{l.exam}</span>
               {progress.certificate && <span className="mx-pill mx-ok">{l.completed}</span>}
             </span>
             <strong className="mx-title">{progress.certificate ? l.certified : l.examStart}</strong>
             <span className="mx-sum">{l.examLead(exam, examPassMark(exam, progress.course.examPass))}</span>
-            {examNow || progress.certificate
-              ? <span className="mx-cta">{progress.certificate ? l.viewCertificate.replace(/\s*→$/, '') : l.start}<Arrow /></span>
-              : <span className="mx-go"><Arrow /></span>}
+            <span className="mx-foot">
+              {examNow || progress.certificate
+                ? <span className="mx-cta">{progress.certificate ? l.viewCertificate.replace(/\s*→$/, '') : l.start}<Arrow /></span>
+                : <span className="mx-go"><Arrow /></span>}
+            </span>
           </Link>
         </li>
       </ol>
