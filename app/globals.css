@@ -3591,12 +3591,13 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 .mx-bar > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #DDB265, #C9983F); }
 .mx-count { font-size: 15.5px; font-weight: 600; color: #17274C; white-space: nowrap; }
 .mx-art { grid-area: art; align-self: center; justify-self: center; display: block; width: 300px; max-width: none; margin: -24px -8px; pointer-events: none; }
-.mx-art img { display: block; width: 100%; height: auto; animation: mx-float 7s ease-in-out infinite; will-change: transform; }
+.mx-art img { display: block; width: 100%; height: auto; animation: mx-float 5s ease-in-out infinite; will-change: transform; }
 /* La boucle 3D est dans le fichier ; l'illustration entière flotte en plus, très légèrement, chacune à son rythme. L'arche reste posée. */
-.mx-art-cubes img { animation-duration: 8.5s; animation-delay: -2.7s; }
-.mx-art-ruban img { animation-duration: 9.5s; animation-delay: -5.1s; }
+.mx-art-cubes img { animation-duration: 6s; animation-delay: -2.7s; }
+.mx-art-ruban img { animation-duration: 6.5s; animation-delay: -5.1s; }
+.mx-art-reseau img { animation-duration: 5.5s; animation-delay: -1.3s; }
 .mx-art-arche img { animation: none; }
-@keyframes mx-float { 0%, 100% { transform: translate3d(0, -1.6%, 0); } 50% { transform: translate3d(0, 1.6%, 0); } }
+@keyframes mx-float { 0%, 100% { transform: translate3d(0, -4.5%, 0) rotate(-1.2deg); } 50% { transform: translate3d(0, 4.5%, 0) rotate(1.2deg); } }      /* 1/12 : « animations plus visibles » */
 .mx-row.is-now .mx-art { width: 340px; margin: -34px -10px 22px -4px; }
 .mx-art-ruban { width: 340px; margin: -24px -30px -24px -18px; }
 .mx-art-arche, .mx-row.is-now .mx-art-arche { width: 300px; margin: -34px 0 -34px; align-self: end; }      /* l'arche garde sa taille, que l'examen soit l'étape du moment ou non */
