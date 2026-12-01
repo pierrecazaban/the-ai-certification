@@ -84,6 +84,7 @@ const MAX_DAYS = 62; // jours dessinés au plus dans la petite courbe de chaque 
 // Domaines d'élèves absents des écoles du site, rattachés à la main (domaine des étudiants ≠ domaine officiel).
 const DOMAIN_SCHOOL: Record<string, string> = {
   'mbs-education.com': 'f308addc-3aa5-4713-93f9-a628716aba1d', // Montpellier Business School (montpellier-bs.com)
+  'iseg.fr': '12962f72-735d-401f-a72f-cf2507683cb9', // ISEG (01/12) : l'école du site n'a aucun domaine d'e-mail enregistré
 };
 // Une même école présente deux fois dans la base (28/11) : l'entrée créée d'après un domaine Smart Mail est comptée avec
 // l'école d'origine, e-mails et ventes ensemble. Rien n'est fusionné en base (inscriptions, commissions et écoles des

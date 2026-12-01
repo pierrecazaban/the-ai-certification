@@ -14,6 +14,8 @@ const LOGO: Record<string, string> = {
   // 29/11 : Dauphine (Paris Dauphine-PSL), KU Leuven, Rennes School of Business.
   '96576cd0-3728-56f5-a38f-51e42925320a': 'dauphine', '638fc07e-7a5d-5381-888c-e70e40244217': 'kuleuven',
   'ae122cd8-24c7-4d4c-827c-af35ec0abdeb': 'rsb',
+  // 01/12 : ISEG (ses comptes iseg.fr sont rattachés par DOMAIN_SCHOOL de lib/conversion.ts), Aix-Marseille Université.
+  '12962f72-735d-401f-a72f-cf2507683cb9': 'iseg', 'a2fda746-601f-5c8e-bcd5-4e633490dca6': 'amu',
 };
 
 /** Le logo de l'école ; sans logo, son initiale sur une vignette grise. */
