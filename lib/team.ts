@@ -11,7 +11,8 @@ export const RATES = {
   parent: Number(process.env.TEAM_RATE_PARENT_BP ?? 1000), // the ambassador who invited them
   grandparent: Number(process.env.TEAM_RATE_GRANDPARENT_BP ?? 500), // the one above: nothing further up
 };
-export const AMBASSADOR_TERMS_VERSION = '2026-10-25';
+// 2026-12-01 : « Before you connect: your school comes first » (les démarches auprès de son école) et les liens d'invitation du jour.
+export const AMBASSADOR_TERMS_VERSION = '2026-12-01';
 
 
 // Code personnel pour le tool Smart Mail (18/11, en chiffres le 19/11) : 8 chiffres, jamais confondu avec le code du
@@ -76,13 +77,54 @@ export async function ensureAmbassador(userId: string, parentUserId: string | nu
   throw new Error('could not create invite code');
 }
 
+// Lien d'invitation du jour (01/12, à sa demande, pour la sécurité) : le code au bout du lien change chaque jour à minuit,
+// heure de Paris. Chaque ambassadeur a un code par jour, créé la première fois qu'on affiche son lien ; seul le code du
+// jour ouvre la page d'inscription. Les codes des jours passés et l'ancien code fixe (ambassadors.invite_code, d'avant le
+// 01/12) sont périmés : ils mènent aux conditions du programme, à la partie « ton école d'abord ».
+export const EXPIRED_INVITE_PATH = '/ambassador-terms?expired=1#school';
+const INVITE_CODE_RE = /^[a-z0-9]{10}$/;
+const inviteDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+
+/** Le code d'invitation du jour d'un ambassadeur (ou de l'admin), créé au premier besoin. */
+export async function inviteCodeOfDay(userId: string): Promise<string> {
+  const day = inviteDay();
+  for (let i = 0; i < 5; i++) {
+    const [row] = await sql('select code from invite_links where user_id = $1::uuid and day = $2::date', [userId, day]);
+    if (row?.code) return String(row.code);
+    // Un code neuf : jamais celui d'un autre jour ou d'un autre ambassadeur (clé primaire), ni un ancien code fixe.
+    await sql(
+      `insert into invite_links (code, user_id, day)
+       select $1::text, $2::uuid, $3::date where not exists (select 1 from ambassadors where invite_code = $1::text)
+       on conflict do nothing`,
+      [newInviteCode(), userId, day],
+    );
+  }
+  throw new Error('could not create the invite code of the day');
+}
+
+/** Celui qui invite, d'après le code du jour au bout de son lien ; null si le code est inconnu ou périmé. */
 export async function inviterByCode(code: string) {
-  if (!/^[a-z0-9]{10}$/.test(code)) return null;
+  if (!INVITE_CODE_RE.test(code)) return null;
   const [row] = await sql(
-    `select a.user_id, u.first_name, u.role from ambassadors a join users u on u.id = a.user_id where a.invite_code = $1`,
-    [code],
+    `select a.user_id, u.first_name, u.role
+       from invite_links l join ambassadors a on a.user_id = l.user_id join users u on u.id = a.user_id
+      where l.code = $1 and l.day = $2::date`,
+    [code, inviteDay()],
   );
   return row ?? null;
+}
+
+/**
+ * Un code que inviterByCode vient de refuser est-il un lien périmé (code d'un jour passé, ancien code fixe, lien d'un
+ * ambassadeur parti) plutôt qu'une adresse qui n'a jamais existé ? À appeler seulement après inviterByCode.
+ */
+export async function inviteCodeExpired(code: string): Promise<boolean> {
+  if (!INVITE_CODE_RE.test(code)) return false;
+  const [row] = await sql(
+    `select (exists (select 1 from invite_links where code = $1) or exists (select 1 from ambassadors where invite_code = $1)) as yes`,
+    [code],
+  );
+  return Boolean(row?.yes);
 }
 
 export async function freeSchools() {

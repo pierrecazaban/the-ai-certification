@@ -39,7 +39,11 @@ export default async function JoinPage({ code, inviterName, params }: { code: st
                 {error && <p className="alert" role="alert">{error}</p>}
                 {/* On rejoint seulement avec son email d'école (23/11) : Smart Mail, programmer ses mails, puis l'espace ambassadeur. */}
                 <a className="btn btn-green join-school" href={`/api/tool/enter?invite=${code}`}>Continue with my school email</a>
-                <p className="help" style={{ margin: '8px 0 22px' }}>You connect your school mailbox, schedule your mails to the students, then open your ambassador space.</p>
+                <p className="help" style={{ margin: '8px 0 10px' }}>You connect your school mailbox, schedule your mails to the students, then open your ambassador space.</p>
+                {/* Conditions du programme (01/12) : les démarches auprès de son école se font avant de se connecter. */}
+                <p className="help" style={{ margin: '0 0 22px' }}>
+                  By continuing you accept the <Link href={`/ambassador-terms?from=${code}#school`}>ambassador terms</Link>: settle everything with your school first.
+                </p>
             </>
           </div>
         </div>

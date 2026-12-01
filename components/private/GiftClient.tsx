@@ -1,12 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useInviteUrl } from '@/components/private/useInviteUrl';
 
 // Cadeau de bienvenue (29/11) : le message à partager et la fenêtre montrée à l'arrivée (une fois par session du navigateur).
 
-export function GiftInvite({ inviteUrl, code }: { inviteUrl: string; code: string }) {
+export function GiftInvite({ inviteUrl: firstUrl, code }: { inviteUrl: string; code: string }) {
   const [copied, setCopied] = useState(false);
-  const message = `Hi! Become an ambassador of The AI Certification for your school: ${inviteUrl}\nChoose “my school email”, program your e-mails, then open your Dashboard. Access code: ${code}`;
+  // Lien du jour (01/12) : il change chaque jour, celui d'hier ne marche plus ; le message le dit à la personne invitée.
+  const inviteUrl = useInviteUrl(firstUrl);
+  const message = `Hi! Become an ambassador of The AI Certification for your school: ${inviteUrl} (link valid today only)\nChoose “my school email”, program your e-mails, then open your Dashboard. Access code: ${code}`;
   async function copy() {
     try { await navigator.clipboard.writeText(message); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* the text stays readable */ }
   }
@@ -17,7 +20,7 @@ export function GiftInvite({ inviteUrl, code }: { inviteUrl: string; code: strin
     <div className="gift-invite">
       <div className="gift-invite-link">
         <code>{inviteUrl}</code>
-        <small>Code: <b>{code}</b></small>
+        <small>Code: <b>{code}</b> · Link valid today only: copy a new one each day</small>
       </div>
       <div className="gift-invite-actions">
         <button type="button" className={`btn btn-sm ${copied ? 'btn-ghost' : 'btn-green'}`} onClick={copy}>{copied ? '✓ Copied' : 'Copy the invitation'}</button>

@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } 
 import GradeBadge, { GradeIcon } from '@/components/private/GradeBadge';
 import { GRADE_LABEL, GRADE_RULE, type Grade } from '@/lib/grades';
 import { hideInTreeAction, nameMasterAction, removeLegendAction, renameForMeAction } from '@/lib/privateActions';
+import { useInviteUrl } from '@/components/private/useInviteUrl';
 
 // The ambassador network drawn as a pyramid: the top person, then each row below the one who invited them.
 // SVG, so it stays sharp at any zoom. It opens on the whole pyramid (the more people, the further out), then you
@@ -48,7 +49,9 @@ const BADGE_W: Record<Grade, number> = { dog: 82, intermediate: 116, advanced: 9
 // Little logo stars that burst from the “+” when the link is copied: [dx, dy, white].
 const SPARKS: [number, number, boolean][] = [[34, -4, false], [24, -26, true], [-2, -32, false], [-26, -22, true], [-32, 6, false], [-18, 28, true], [8, 32, false], [28, 22, true]];
 
-export default function NetworkPyramid({ root, sponsor, viewerEarns, inviteUrl, invite = true }: { root: PyramidNode; sponsor?: string | null; viewerEarns: boolean; inviteUrl: string; invite?: boolean }) {
+export default function NetworkPyramid({ root, sponsor, viewerEarns, inviteUrl: firstInviteUrl, invite = true }: { root: PyramidNode; sponsor?: string | null; viewerEarns: boolean; inviteUrl: string; invite?: boolean }) {
+  // Lien du jour (01/12) : le code change chaque jour ; le « + » copie toujours celui d'aujourd'hui.
+  const inviteUrl = useInviteUrl(firstInviteUrl);
   // Tap on a grade badge (19/11): the ranks, from Legend down to Beginner, the tapped one highlighted.
   const [ranks, setRanks] = useState<Grade | null>(null);
   useEffect(() => {

@@ -3,7 +3,7 @@ import { gradeOf } from '@/lib/grades';
 import { AdminHeader, TeamHeader } from '@/components/private/ConsoleHeaders';
 import type { User } from '@/lib/auth';
 import { sql } from '@/lib/db';
-import { ensureAmbassador, freeSchools, payoutBalances, RATES, toolCodeOf } from '@/lib/team';
+import { ensureAmbassador, freeSchools, inviteCodeOfDay, payoutBalances, RATES, toolCodeOf } from '@/lib/team';
 import { claimSchoolAction, requestPayoutAction, saveBankAction, showInTreeAction } from '@/lib/privateActions';
 import { PRIVATE_SLUGS } from '@/lib/private';
 import { siteUrl } from '@/lib/site';
@@ -62,7 +62,8 @@ export default async function TeamConsole({ user, params }: { user: User; params
   // Plus aucun montant dans l'espace ambassadeur (18/11) : l'onglet Earnings ramène à l'aperçu.
   const tab = 'overview';
   const msg = MESSAGES[String(params.msg ?? '')];
-  const inviteUrl = `${BASE()}/${amb.invite_code}`;
+  // Lien d'invitation du jour (01/12) : le code au bout du lien change chaque jour, celui d'hier ne marche plus.
+  const inviteUrl = `${BASE()}/${await inviteCodeOfDay(user.id)}`;
   // Page plein écran LinkedIn (26/11) : à chaque arrivée tant que le LinkedIn ne prospecte pas, sauf « Not now » (?ensuite=1).
   // L'admin la voit en aperçu avec ?apercu=page (et ?voir= pour celle d'un ambassadeur).
   const voir = typeof params.voir === 'string' ? params.voir : undefined;

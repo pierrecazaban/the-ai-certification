@@ -687,7 +687,16 @@ create table if not exists server_calls (
   note text not null default '',
   country text not null default ''
 );
-create index if not exists server_calls_at on server_calls (at)
+create index if not exists server_calls_at on server_calls (at);
+-- Liens d invitation du jour (01/12, lib/team.ts) : le code au bout du lien d un ambassadeur change chaque jour (heure de
+-- Paris). Un code par ambassadeur et par jour. Les lignes des jours passes restent : elles disent qu un lien est perime.
+create table if not exists invite_links (
+  code text primary key,
+  user_id uuid not null,
+  day date not null,
+  created_at timestamptz not null default now(),
+  unique (user_id, day)
+)
 `;
 
 /** Moves everything attached to school `from` onto school `into`, then deletes `from`. No-op once done. */

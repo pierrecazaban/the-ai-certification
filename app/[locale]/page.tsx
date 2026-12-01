@@ -9,7 +9,7 @@ import { currentUser, type User } from '@/lib/auth';
 import { dict } from '@/lib/i18n';
 import { LOCALES, localeFromSlug, type Locale } from '@/lib/locales';
 import { PRIVATE_SLUGS } from '@/lib/private';
-import { inviterByCode } from '@/lib/team';
+import { EXPIRED_INVITE_PATH, inviteCodeExpired, inviterByCode } from '@/lib/team';
 
 export const dynamic = 'force-dynamic';
 // The admin's « Relancer les non-certifiés » button sends for up to 45 s in one request (23/11).
@@ -24,12 +24,15 @@ type Private =
   | { kind: 'admin'; user: User }
   | { kind: 'team'; user: User }
   | { kind: 'join'; code: string; inviterName: string }
+  | { kind: 'expired' }
   | null;
 
 /**
  * What a non-language slug shows: the admin console, the ambassador space, an invite page, or nothing
  * (then a plain 404). The session and the invite lookup run for every such slug, so private and unknown
  * addresses take the same path.
+ * Depuis le 01/12 le code d'un lien d'invitation change chaque jour : un lien périmé (jour passé, ancien code fixe)
+ * mène aux conditions du programme ambassadeurs.
  */
 async function privatePage(slug: string): Promise<Private> {
   const user = await currentUser();
@@ -37,6 +40,7 @@ async function privatePage(slug: string): Promise<Private> {
   if (slug === PRIVATE_SLUGS.admin && user?.role === 'admin') return { kind: 'admin', user };
   if (slug === PRIVATE_SLUGS.ambassador && (user?.role === 'ambassador' || user?.role === 'admin')) return { kind: 'team', user };
   if (inviter) return { kind: 'join', code: slug, inviterName: inviter.first_name ?? '' };
+  if (await inviteCodeExpired(slug)) return { kind: 'expired' };
   return null;
 }
 
@@ -77,6 +81,7 @@ export default async function LocalePage({ params, searchParams }: Props) {
   // The admin and ambassador addresses send signed-out visitors to the sign-in page.
   if (!page && (slug === PRIVATE_SLUGS.admin || slug === PRIVATE_SLUGS.ambassador)) redirect(`/login?lang=${slug === PRIVATE_SLUGS.admin ? 'fr' : 'en-us'}`);
   if (!page) notFound();
+  if (page.kind === 'expired') redirect(EXPIRED_INVITE_PATH);
   const query = await searchParams;
   // Every admin page opened is written in the journal (/admin › Journal), with what was looked at. Depuis le 29/11 la
   // ligne part de la page affichée (PageSeen) et non de ce rendu : les vues sont préchargées, un préchargement n'est pas

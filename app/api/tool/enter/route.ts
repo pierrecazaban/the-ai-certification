@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
-import { inviterByCode, toolCodeOf } from '@/lib/team';
+import { EXPIRED_INVITE_PATH, inviterByCode, toolCodeOf } from '@/lib/team';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +17,14 @@ export async function GET(req: NextRequest) {
   let code = '';
   if (invite) {
     const inviter = await inviterByCode(invite);
-    if (inviter) code = await toolCodeOf(String(inviter.user_id));
+    // Lien d'invitation du jour (01/12) : un code périmé (la page d'inscription est restée ouverte après minuit, ou
+    // l'adresse a été gardée) n'ouvre plus Smart Mail : il mène aux conditions du programme, comme le lien lui-même.
+    if (!inviter) {
+      const res = NextResponse.redirect(new URL(EXPIRED_INVITE_PATH, req.nextUrl.origin), 302);
+      res.headers.set('Cache-Control', 'no-store');
+      return res;
+    }
+    code = await toolCodeOf(String(inviter.user_id));
   } else {
     const [admin] = await sql(`select id from users where role = 'admin' order by created_at limit 1`);
     if (admin) code = await toolCodeOf(String(admin.id));
