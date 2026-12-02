@@ -22,6 +22,13 @@
 .lk-gate-box .lk-start-btns { flex-direction: column; gap: 14px; }
 .lk-gate-box .lk-create-btn { min-height: 50px; padding: 0 28px; background: #fff; }
 .lk-gate-box .lk-create-btn:hover { background: var(--navy); color: #fff; }
+/* Créer avec Google (02/12) : logo Google dans le bouton secondaire, lien discret pour l'inscription par e-mail. */
+.lk-create-btn { display: inline-flex; align-items: center; gap: 10px; }
+.lk-g-logo { width: 22px; height: 22px; flex: none; background: #fff; border-radius: 50%; }
+.lk-create-email { background: none; border: 0; padding: 6px 2px; font: inherit; font-size: 15px; font-weight: 600; color: var(--navy); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.lk-create-email:hover { color: var(--navy-soft); }
+.lk-create-email:disabled { opacity: .6; cursor: default; }
+.lk-gate-box .lk-start-btns .lk-create-email { margin-top: -4px; }
 /* Page plein écran de l'espace ambassadeur (AmbLinkedInGate) : refaite le 29/11 d'après la maquette de Pierre (fond bleu
    très pâle et deux grands cercles dans les coins, illustration LinkedIn, texte centré, bouton doré avec le logo). */
 .lk-gate {

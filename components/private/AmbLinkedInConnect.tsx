@@ -63,6 +63,31 @@ const TEXTS_CREATE_FR = {
   connected: 'Ton compte LinkedIn est créé et connecté{nom}. L’assistant commence à son prochain passage.',
   screen: 'Page d’inscription LinkedIn',
 };
+// Avec Google (02/12, demande de Pierre : « plus rapide ») : le serveur appuie lui-même sur « Continuer avec Google » de la
+// page d'inscription ; l'ambassadeur arrive sur la fenêtre Google (son téléphone propose son adresse et son mot de passe).
+// La session Google est effacée du serveur à la fin de la connexion (server.mjs, oublierGoogle).
+const TEXTS_GOOGLE = {
+  ...TEXTS_CREATE,
+  hint: 'Sign in to your Google account in the Google window (your password goes to Google only), then go through LinkedIn’s welcome steps to the end.',
+  screen: 'LinkedIn sign-up with Google',
+};
+const TEXTS_GOOGLE_FR = {
+  ...TEXTS_CREATE_FR,
+  hint: 'Connecte-toi à ton compte Google dans la fenêtre Google (ton mot de passe ne va qu’à Google), puis va jusqu’au bout des étapes d’accueil de LinkedIn.',
+  screen: 'Inscription LinkedIn avec Google',
+};
+type Mode = 'connect' | 'email' | 'google';
+
+function GoogleLogo() {
+  return (
+    <svg className="lk-g-logo" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
+  );
+}
 
 // Un seul bouton (26/11, demande de Pierre : plus de case à cocher) : l'appui vaut accord, il est daté sur le site
 // (consent_at) et ouvre tout de suite la connexion LinkedIn. Dans l'aperçu de l'admin, l'appui dit pourquoi rien ne s'ouvre.
@@ -70,17 +95,17 @@ const TEXTS_CREATE_FR = {
 // français, sauf « Connect my LinkedIn ».
 export default function AmbLinkedInConnect({ mode, preview = false, icon = false, fr = false }: { mode: 'start' | 'resume'; preview?: boolean; icon?: boolean; fr?: boolean }) {
   const router = useRouter();
-  const [busy, setBusy] = useState<'' | 'connect' | 'create'>('');
+  const [busy, setBusy] = useState<'' | Mode>('');
   const [error, setError] = useState('');
-  const [pass, setPass] = useState<{ token: string; url: string; create: boolean } | null>(null);
+  const [pass, setPass] = useState<{ token: string; url: string; mode: Mode } | null>(null);
 
-  const start = async (create = false) => {
+  const start = async (m: Mode = 'connect') => {
     setError('');
     if (preview) { setError('Aperçu : la connexion LinkedIn se fait depuis un compte ambassadeur, pas depuis le compte admin.'); return; }
-    setBusy(create ? 'create' : 'connect');
+    setBusy(m);
     try {
       const r = await ambConnectAction(true);
-      if (r.ok) setPass({ token: r.token, url: r.url, create });
+      if (r.ok) setPass({ token: r.token, url: r.url, mode: m });
       else setError((fr ? ERRORS_FR : ERRORS)[r.error] ?? (fr ? 'Un problème est survenu. Réessaie.' : 'Something went wrong. Try again.'));
     } catch {
       setError(fr ? 'Un problème est survenu. Réessaie.' : 'Something went wrong. Try again.');
@@ -94,18 +119,19 @@ export default function AmbLinkedInConnect({ mode, preview = false, icon = false
       <LinkedInLive
         wsUrl={pass.url}
         token={pass.token}
-        texts={pass.create ? (fr ? TEXTS_CREATE_FR : TEXTS_CREATE) : fr ? TEXTS_FR : TEXTS}
-        creation={pass.create}
+        texts={pass.mode === 'google' ? (fr ? TEXTS_GOOGLE_FR : TEXTS_GOOGLE) : pass.mode === 'email' ? (fr ? TEXTS_CREATE_FR : TEXTS_CREATE) : fr ? TEXTS_FR : TEXTS}
+        creation={pass.mode !== 'connect'}
+        google={pass.mode === 'google'}
         onConnected={() => router.refresh()}
-        // A pass opens only once: “Try again” asks the site for a new one (same choice: sign in or create).
-        onRetry={() => { const create = pass.create; setPass(null); void start(create); }}
+        // A pass opens only once: “Try again” asks the site for a new one (same choice: sign in, Google or email).
+        onRetry={() => { const m = pass.mode; setPass(null); void start(m); }}
       />
     );
   }
   return (
     <div className="lk-start">
       <div className="lk-start-btns">
-        <button type="button" className={icon ? 'btn btn-green lk-gate-btn' : 'btn btn-green'} disabled={!!busy} onClick={() => start(false)}>
+        <button type="button" className={icon ? 'btn btn-green lk-gate-btn' : 'btn btn-green'} disabled={!!busy} onClick={() => start('connect')}>
           {icon && (
             <svg className="lk-btn-logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <rect width="24" height="24" rx="4" fill="currentColor" />
@@ -115,8 +141,14 @@ export default function AmbLinkedInConnect({ mode, preview = false, icon = false
           {busy === 'connect' ? (fr ? 'Ouverture…' : 'Opening…') : mode === 'start' ? 'Connect my LinkedIn' : fr ? 'Me reconnecter à LinkedIn' : 'Sign in to LinkedIn again'}
         </button>
         {mode === 'start' && (
-          <button type="button" className="btn btn-ghost lk-create-btn" disabled={!!busy} onClick={() => start(true)}>
-            {busy === 'create' ? (fr ? 'Ouverture…' : 'Opening…') : fr ? 'Créer un compte LinkedIn' : 'Create a LinkedIn account'}
+          <button type="button" className="btn btn-ghost lk-create-btn" disabled={!!busy} onClick={() => start('google')}>
+            <GoogleLogo />
+            {busy === 'google' ? (fr ? 'Ouverture…' : 'Opening…') : fr ? 'Créer un compte avec Google' : 'Create an account with Google'}
+          </button>
+        )}
+        {mode === 'start' && (
+          <button type="button" className="lk-create-email" disabled={!!busy} onClick={() => start('email')}>
+            {busy === 'email' ? (fr ? 'Ouverture…' : 'Opening…') : fr ? 'Créer un compte avec une adresse e-mail' : 'or create one with an email address'}
           </button>
         )}
       </div>

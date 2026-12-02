@@ -51,20 +51,25 @@ function lire(brut: unknown): Message | null {
 }
 
 /** Type, clavier et remplissage automatique du champ posé par-dessus, d'après le champ de la page.
- *  `creation` (inscription LinkedIn, 02/12) : le téléphone propose un nouveau mot de passe au lieu d'un mot de passe enregistré. */
+ *  Mot de passe : ce que dit la page d'abord (la fenêtre Google demande le mot de passe enregistré, current-password) ;
+ *  sinon, pendant une inscription LinkedIn (02/12), le téléphone propose un nouveau mot de passe. */
 function attributs(c: Champ, creation = false): { type: string; inputMode?: 'numeric' | 'email' | 'tel' | 'text'; autoComplete: string } {
-  if (c.type === 'password') return { type: 'password', autoComplete: creation ? 'new-password' : 'current-password' };
+  if (c.type === 'password') {
+    const auto = c.auto.includes('current-password') ? 'current-password' : c.auto.includes('new-password') ? 'new-password' : creation ? 'new-password' : 'current-password';
+    return { type: 'password', autoComplete: auto };
+  }
   if (c.auto.includes('one-time-code') || c.type === 'number') return { type: 'text', inputMode: 'numeric', autoComplete: 'one-time-code' };
   if (c.type === 'email' || c.auto.includes('username') || c.auto.includes('email')) return { type: 'email', inputMode: 'email', autoComplete: 'username' };
   if (c.type === 'tel') return { type: 'tel', inputMode: 'tel', autoComplete: 'tel' };
   return { type: 'text', inputMode: 'text', autoComplete: 'off' };
 }
 
-export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry, creation = false }: {
+export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry, creation = false, google = false }: {
   wsUrl: string;
   token: string;
   texts: LinkedInLiveTexts;
   creation?: boolean; // « Créer un compte LinkedIn » (02/12) : le serveur ouvre la page d'inscription au lieu de la connexion
+  google?: boolean; // « Créer un compte avec Google » (02/12) : même inscription, le serveur ouvre directement la fenêtre Google
 
   onConnected?: (nom: string) => void;
   onRetry?: () => void;
@@ -113,7 +118,7 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
     const largeur = Math.round(borne(cadre.current?.clientWidth || 800, 320, 1280));
     const hauteur = Math.round(borne(window.innerHeight * 0.72, 480, 900));
     const dpr = Math.round(borne(window.devicePixelRatio || 1, 1, 3) * 4) / 4;
-    const url = `${wsUrl}?t=${encodeURIComponent(token)}&w=${largeur}&h=${hauteur}&dpr=${dpr}${creation ? '&mode=creer' : ''}`;
+    const url = `${wsUrl}?t=${encodeURIComponent(token)}&w=${largeur}&h=${hauteur}&dpr=${dpr}${creation ? (google ? '&mode=google' : '&mode=creer') : ''}`;
 
     const ouvrir = () => {
       const ws = new WebSocket(url);
@@ -170,7 +175,7 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
       socket.current = null;
       if (ws) ws.close(); // sans « fin » : un deuxième montage (mode strict de React) reprend la même page
     };
-  }, [wsUrl, token, texts.failed, texts.closed, creation]);
+  }, [wsUrl, token, texts.failed, texts.closed, creation, google]);
 
   // Échelle entre la page du serveur et l'écran affiché ici.
   useEffect(() => {
