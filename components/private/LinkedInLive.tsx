@@ -50,19 +50,22 @@ function lire(brut: unknown): Message | null {
   return null;
 }
 
-/** Type, clavier et remplissage automatique du champ posé par-dessus, d'après le champ de la page. */
-function attributs(c: Champ): { type: string; inputMode?: 'numeric' | 'email' | 'tel' | 'text'; autoComplete: string } {
-  if (c.type === 'password') return { type: 'password', autoComplete: 'current-password' };
+/** Type, clavier et remplissage automatique du champ posé par-dessus, d'après le champ de la page.
+ *  `creation` (inscription LinkedIn, 02/12) : le téléphone propose un nouveau mot de passe au lieu d'un mot de passe enregistré. */
+function attributs(c: Champ, creation = false): { type: string; inputMode?: 'numeric' | 'email' | 'tel' | 'text'; autoComplete: string } {
+  if (c.type === 'password') return { type: 'password', autoComplete: creation ? 'new-password' : 'current-password' };
   if (c.auto.includes('one-time-code') || c.type === 'number') return { type: 'text', inputMode: 'numeric', autoComplete: 'one-time-code' };
   if (c.type === 'email' || c.auto.includes('username') || c.auto.includes('email')) return { type: 'email', inputMode: 'email', autoComplete: 'username' };
   if (c.type === 'tel') return { type: 'tel', inputMode: 'tel', autoComplete: 'tel' };
   return { type: 'text', inputMode: 'text', autoComplete: 'off' };
 }
 
-export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry }: {
+export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry, creation = false }: {
   wsUrl: string;
   token: string;
   texts: LinkedInLiveTexts;
+  creation?: boolean; // « Créer un compte LinkedIn » (02/12) : le serveur ouvre la page d'inscription au lieu de la connexion
+
   onConnected?: (nom: string) => void;
   onRetry?: () => void;
 }) {
@@ -110,7 +113,7 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
     const largeur = Math.round(borne(cadre.current?.clientWidth || 800, 320, 1280));
     const hauteur = Math.round(borne(window.innerHeight * 0.72, 480, 900));
     const dpr = Math.round(borne(window.devicePixelRatio || 1, 1, 3) * 4) / 4;
-    const url = `${wsUrl}?t=${encodeURIComponent(token)}&w=${largeur}&h=${hauteur}&dpr=${dpr}`;
+    const url = `${wsUrl}?t=${encodeURIComponent(token)}&w=${largeur}&h=${hauteur}&dpr=${dpr}${creation ? '&mode=creer' : ''}`;
 
     const ouvrir = () => {
       const ws = new WebSocket(url);
@@ -167,7 +170,7 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
       socket.current = null;
       if (ws) ws.close(); // sans « fin » : un deuxième montage (mode strict de React) reprend la même page
     };
-  }, [wsUrl, token, texts.failed, texts.closed]);
+  }, [wsUrl, token, texts.failed, texts.closed, creation]);
 
   // Échelle entre la page du serveur et l'écran affiché ici.
   useEffect(() => {
@@ -273,7 +276,7 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
       </div>
     );
   }
-  const a = champ ? attributs(champ) : null;
+  const a = champ ? attributs(champ, creation) : null;
   return (
     <div className="lk-live">
       <p className="lk-hint">{etat === 'ouverture' && !image ? texts.opening : texts.hint}</p>

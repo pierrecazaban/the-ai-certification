@@ -48,28 +48,44 @@ const TEXTS_FR = {
   screen: 'Page de connexion LinkedIn',
 };
 
+// Création d'un compte (02/12, demande de Pierre : « l'ambassadeur peut soit connecter son compte soit créer un compte
+// LinkedIn ») : même connexion en direct, mais le serveur ouvre la vraie page d'inscription de LinkedIn et n'enregistre le
+// compte qu'à la fin des étapes d'accueil. Le compte est créé depuis l'IP attribuée à l'ambassadeur (un compte = un proxy).
+const TEXTS_CREATE = {
+  ...TEXTS,
+  hint: 'This is the real LinkedIn sign-up page. Create your account with your real name and your email: everything goes to LinkedIn only. Go through LinkedIn’s welcome steps to the end.',
+  connected: 'Your LinkedIn account is created and connected{nom}. The assistant starts with its next pass.',
+  screen: 'LinkedIn sign-up page',
+};
+const TEXTS_CREATE_FR = {
+  ...TEXTS_FR,
+  hint: 'C’est la vraie page d’inscription LinkedIn. Crée ton compte avec ton vrai nom et ton e-mail : tout va directement à LinkedIn. Va jusqu’au bout des étapes d’accueil de LinkedIn.',
+  connected: 'Ton compte LinkedIn est créé et connecté{nom}. L’assistant commence à son prochain passage.',
+  screen: 'Page d’inscription LinkedIn',
+};
+
 // Un seul bouton (26/11, demande de Pierre : plus de case à cocher) : l'appui vaut accord, il est daté sur le site
 // (consent_at) et ouvre tout de suite la connexion LinkedIn. Dans l'aperçu de l'admin, l'appui dit pourquoi rien ne s'ouvre.
 // `icon` (page plein écran, 29/11) : le logo LinkedIn dans le bouton, comme sur la maquette de Pierre. `fr` : textes en
 // français, sauf « Connect my LinkedIn ».
 export default function AmbLinkedInConnect({ mode, preview = false, icon = false, fr = false }: { mode: 'start' | 'resume'; preview?: boolean; icon?: boolean; fr?: boolean }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'' | 'connect' | 'create'>('');
   const [error, setError] = useState('');
-  const [pass, setPass] = useState<{ token: string; url: string } | null>(null);
+  const [pass, setPass] = useState<{ token: string; url: string; create: boolean } | null>(null);
 
-  const start = async () => {
+  const start = async (create = false) => {
     setError('');
     if (preview) { setError('Aperçu : la connexion LinkedIn se fait depuis un compte ambassadeur, pas depuis le compte admin.'); return; }
-    setBusy(true);
+    setBusy(create ? 'create' : 'connect');
     try {
       const r = await ambConnectAction(true);
-      if (r.ok) setPass({ token: r.token, url: r.url });
+      if (r.ok) setPass({ token: r.token, url: r.url, create });
       else setError((fr ? ERRORS_FR : ERRORS)[r.error] ?? (fr ? 'Un problème est survenu. Réessaie.' : 'Something went wrong. Try again.'));
     } catch {
       setError(fr ? 'Un problème est survenu. Réessaie.' : 'Something went wrong. Try again.');
     } finally {
-      setBusy(false);
+      setBusy('');
     }
   };
 
@@ -78,25 +94,31 @@ export default function AmbLinkedInConnect({ mode, preview = false, icon = false
       <LinkedInLive
         wsUrl={pass.url}
         token={pass.token}
-        texts={fr ? TEXTS_FR : TEXTS}
+        texts={pass.create ? (fr ? TEXTS_CREATE_FR : TEXTS_CREATE) : fr ? TEXTS_FR : TEXTS}
+        creation={pass.create}
         onConnected={() => router.refresh()}
-        // A pass opens only once: “Try again” asks the site for a new one.
-        onRetry={() => { setPass(null); void start(); }}
+        // A pass opens only once: “Try again” asks the site for a new one (same choice: sign in or create).
+        onRetry={() => { const create = pass.create; setPass(null); void start(create); }}
       />
     );
   }
   return (
     <div className="lk-start">
-      <div>
-        <button type="button" className={icon ? 'btn btn-green lk-gate-btn' : 'btn btn-green'} disabled={busy} onClick={start}>
+      <div className="lk-start-btns">
+        <button type="button" className={icon ? 'btn btn-green lk-gate-btn' : 'btn btn-green'} disabled={!!busy} onClick={() => start(false)}>
           {icon && (
             <svg className="lk-btn-logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <rect width="24" height="24" rx="4" fill="currentColor" />
               <path fill="#FFB626" d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452z" />
             </svg>
           )}
-          {busy ? (fr ? 'Ouverture…' : 'Opening…') : mode === 'start' ? 'Connect my LinkedIn' : fr ? 'Me reconnecter à LinkedIn' : 'Sign in to LinkedIn again'}
+          {busy === 'connect' ? (fr ? 'Ouverture…' : 'Opening…') : mode === 'start' ? 'Connect my LinkedIn' : fr ? 'Me reconnecter à LinkedIn' : 'Sign in to LinkedIn again'}
         </button>
+        {mode === 'start' && (
+          <button type="button" className="btn btn-ghost lk-create-btn" disabled={!!busy} onClick={() => start(true)}>
+            {busy === 'create' ? (fr ? 'Ouverture…' : 'Opening…') : fr ? 'Créer un compte LinkedIn' : 'Create a LinkedIn account'}
+          </button>
+        )}
       </div>
       {error && <p className="help" role="alert">{error}</p>}
     </div>

@@ -17,6 +17,11 @@
 .lk-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .lk-consent { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0 10px; font-size: 14px; line-height: 1.45; }
 .lk-start { display: grid; gap: 6px; }
+/* Deux choix (02/12) : connecter son compte (bouton principal) ou en créer un (bouton secondaire, contour bleu marine). */
+.lk-start-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.lk-gate-box .lk-start-btns { flex-direction: column; gap: 14px; }
+.lk-gate-box .lk-create-btn { min-height: 50px; padding: 0 28px; background: #fff; }
+.lk-gate-box .lk-create-btn:hover { background: var(--navy); color: #fff; }
 /* Page plein écran de l'espace ambassadeur (AmbLinkedInGate) : refaite le 29/11 d'après la maquette de Pierre (fond bleu
    très pâle et deux grands cercles dans les coins, illustration LinkedIn, texte centré, bouton doré avec le logo). */
 .lk-gate {
