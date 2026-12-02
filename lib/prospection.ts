@@ -507,9 +507,11 @@ export const LIVE_URL = () => process.env.PROSPECTION_LIVE_URL || 'wss://prospec
 /**
  * The ambassador asks to connect (consent given in their space): the account is created or reopened, and a signed
  * pass for the live sign-in is returned. Refused when ambassador prospection is off or the pilot is full.
+ * L'admin aussi (02/12, demande de Pierre : « le bouton doit fonctionner dans l'espace admin partie ambassadeur ») :
+ * depuis sa vue ambassadeur il relie un vrai compte, à son nom (amb-<son id>), avec sa propre IP, comme un ambassadeur.
  */
 export async function requestConnect(user: { id: string; first_name: string; last_name: string; role: string }) {
-  if (user.role !== 'ambassador') return { ok: false as const, error: 'reserved' };
+  if (user.role !== 'ambassador' && user.role !== 'admin') return { ok: false as const, error: 'reserved' };
   const config = await getConfig();
   if (config.ambEnabled !== true) return { ok: false as const, error: 'off' };
   const id = ambAccountId(user.id);

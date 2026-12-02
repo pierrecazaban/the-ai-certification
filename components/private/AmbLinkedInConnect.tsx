@@ -90,10 +90,10 @@ function GoogleLogo() {
 }
 
 // Un seul bouton (26/11, demande de Pierre : plus de case à cocher) : l'appui vaut accord, il est daté sur le site
-// (consent_at) et ouvre tout de suite la connexion LinkedIn. Dans l'aperçu de l'admin, l'appui dit pourquoi rien ne s'ouvre.
+// (consent_at) et ouvre tout de suite la connexion LinkedIn. L'admin s'en sert comme un ambassadeur (02/12 : plus d'aperçu).
 // `icon` (page plein écran, 29/11) : le logo LinkedIn dans le bouton, comme sur la maquette de Pierre. `fr` : textes en
 // français, sauf « Connect my LinkedIn ».
-export default function AmbLinkedInConnect({ mode, preview = false, icon = false, fr = false }: { mode: 'start' | 'resume'; preview?: boolean; icon?: boolean; fr?: boolean }) {
+export default function AmbLinkedInConnect({ mode, icon = false, fr = false }: { mode: 'start' | 'resume'; icon?: boolean; fr?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState<'' | Mode>('');
   const [error, setError] = useState('');
@@ -101,7 +101,6 @@ export default function AmbLinkedInConnect({ mode, preview = false, icon = false
 
   const start = async (m: Mode = 'connect') => {
     setError('');
-    if (preview) { setError('Aperçu : la connexion LinkedIn se fait depuis un compte ambassadeur, pas depuis le compte admin.'); return; }
     setBusy(m);
     try {
       const r = await ambConnectAction(true);

@@ -5,13 +5,11 @@ import type { User } from '@/lib/auth';
 import { sql } from '@/lib/db';
 import { ensureAmbassador, freeSchools, inviteCodeOfDay, payoutBalances, RATES, toolCodeOf } from '@/lib/team';
 import { claimSchoolAction, requestPayoutAction, saveBankAction, showInTreeAction } from '@/lib/privateActions';
-import { PRIVATE_SLUGS } from '@/lib/private';
 import { siteUrl } from '@/lib/site';
 import UniversityPicker from '@/components/UniversityPicker';
 import NetworkPyramid, { type PyramidNode } from '@/components/private/NetworkPyramid';
 import ShortInvite from '@/components/private/ShortInvite';
 import AmbProspection from '@/components/private/AmbProspection';
-import AmbProspectionPreview from '@/components/private/AmbProspectionPreview';
 import AmbLinkedInGate from '@/components/private/AmbLinkedInGate';
 import { linkedInGate } from '@/lib/prospection';
 import { giftStatus, GIFT_NEEDED } from '@/lib/gift';
@@ -65,15 +63,11 @@ export default async function TeamConsole({ user, params }: { user: User; params
   // Lien d'invitation du jour (01/12) : le code au bout du lien change chaque jour, celui d'hier ne marche plus.
   const inviteUrl = `${BASE()}/${await inviteCodeOfDay(user.id)}`;
   // Page plein écran LinkedIn (26/11) : à chaque arrivée tant que le LinkedIn ne prospecte pas, sauf « Not now » (?ensuite=1).
-  // L'admin la voit en aperçu avec ?apercu=page (et ?voir= pour celle d'un ambassadeur).
-  const voir = typeof params.voir === 'string' ? params.voir : undefined;
   // Jamais au retour d'une action (?msg=…, virement, coordonnées bancaires…) : l'ambassadeur doit voir sa confirmation.
-  // L'admin (26/11, « sur Ambassador view aussi ») arrive lui aussi sur la page, en aperçu, dans les mêmes cas qu'un
-  // ambassadeur sans LinkedIn relié (ou celui choisi avec ?voir=) ; « Not now » le mène à la vue ambassadeur habituelle.
+  // L'admin (26/11, « sur Ambassador view aussi ») y arrive lui aussi, dans les mêmes cas. Depuis le 02/12 ce n'est plus
+  // un aperçu : c'est son propre compte, et le bouton relie vraiment un LinkedIn (demande de Pierre).
   const arrival = params.ensuite !== '1' && !params.msg;
-  const gate = user.role === 'ambassador'
-    ? arrival && !!(await linkedInGate(user.id))
-    : user.role === 'admin' && (params.apercu === 'page' || (arrival && !!(await linkedInGate(voir ?? '00000000-0000-0000-0000-000000000000'))));
+  const gate = (user.role === 'ambassador' || user.role === 'admin') && arrival && !!(await linkedInGate(user.id));
 
   return (
     <div className="cx" lang="en">
@@ -86,22 +80,15 @@ export default async function TeamConsole({ user, params }: { user: User; params
         <TeamHeader user={user} tab={tab} />
       )}
       {gate ? (
-        <AmbLinkedInGate userId={user.role === 'admin' ? voir ?? '00000000-0000-0000-0000-000000000000' : user.id} preview={user.role === 'admin'} voir={voir} />
+        <AmbLinkedInGate userId={user.id} />
       ) : (
       <main id="main" className="container cx-main">
-        {/* Prospecter avec son LinkedIn (26/11) : la carte de l'ambassadeur ; l'admin en voit l'aperçu (et celle de chacun). */}
-        {user.role === 'ambassador' && <AmbProspection userId={user.id} msg={String(params.msg ?? '')} />}
-        {user.role === 'admin' && <AmbProspectionPreview voir={voir} />}
+        {/* Prospecter avec son LinkedIn (26/11) : la carte de l'ambassadeur ; l'admin a la sienne, qui marche pareil (02/12). */}
+        <AmbProspection userId={user.id} msg={String(params.msg ?? '')} />
         {/* Solde, retrait, commissions et virements de CHAQUE ambassadeur (26/11) : toujours là, en haut de l'espace, dès
-            l'arrivée depuis Smart Mail, même à 0. L'admin y voit le même bloc (le sien) et le lien pour saisir les commissions. */}
+            l'arrivée depuis Smart Mail, même à 0. L'admin y voit le même bloc (le sien). */}
         <div id="earnings" className="cx-anchor">
           {msg && <p className="price-alert" role="status">{msg}</p>}
-          {user.role === 'admin' && (
-            <p className="help" lang="fr">
-              Ce bloc est celui que chaque ambassadeur voit en haut de son espace. Les montants se saisissent dans{' '}
-              <a href={`/${PRIVATE_SLUGS.admin}?tab=tickets#commissions`}>Admin › Communication</a>.
-            </p>
-          )}
           <Earnings userId={user.id} amb={amb} inviteUrl={inviteUrl} preview={user.role === 'admin'} />
         </div>
         {tab === 'overview' && <Overview user={user} inviteUrl={inviteUrl} />}

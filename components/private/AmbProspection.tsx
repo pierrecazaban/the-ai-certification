@@ -9,10 +9,10 @@ import AmbLinkedInConnect from '@/components/private/AmbLinkedInConnect';
 // du site sur téléphone (padding des sections) ne doit pas s'y appliquer.
 const day = (v: unknown) => (v ? new Date(String(v)).toLocaleString('en-GB', { timeZone: 'Europe/Paris', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
-// `preview` (26/11, demande de Pierre) : l'admin voit la carte telle que l'ambassadeur la voit, boutons inactifs.
-export default async function AmbProspection({ userId, msg, preview = false }: { userId: string; msg?: string; preview?: boolean }) {
+// L'admin a la même carte dans sa vue ambassadeur, pour son propre compte, boutons actifs (02/12 : plus d'aperçu).
+export default async function AmbProspection({ userId, msg }: { userId: string; msg?: string }) {
   const p = await ambassadorProspection(userId);
-  if (!p.enabled && !p.account && !preview) return null;
+  if (!p.enabled && !p.account) return null;
   const acc = p.account;
   const status = acc?.status ?? 'none';
 
@@ -26,23 +26,23 @@ export default async function AmbProspection({ userId, msg, preview = false }: {
           <p className="help" style={{ marginTop: 0 }}>
             Connect your LinkedIn and grow your network: your account prospects for you, and your prospects show up here.
           </p>
-          {p.enabled ? <AmbLinkedInConnect mode="start" preview={preview} /> : <p className="help">Prospection with LinkedIn is paused for now.</p>}
+          {p.enabled ? <AmbLinkedInConnect mode="start" /> : <p className="help">Prospection with LinkedIn is paused for now.</p>}
         </>
       )}
 
       {status === 'connecting' && (
         <>
           <p className="help" style={{ marginTop: 0 }}>Your LinkedIn is not connected yet. Sign in to LinkedIn below to start.</p>
-          <AmbLinkedInConnect mode="resume" preview={preview} />
-          <StopButton preview={preview} />
+          <AmbLinkedInConnect mode="resume" />
+          <StopButton />
         </>
       )}
 
       {status === 'paused' && (
         <>
           <p className="price-alert" role="status">Paused: {acc?.reason || 'safety stop'}. Nothing runs in your name until you sign in to LinkedIn again.</p>
-          <AmbLinkedInConnect mode="resume" preview={preview} />
-          <StopButton preview={preview} />
+          <AmbLinkedInConnect mode="resume" />
+          <StopButton />
         </>
       )}
 
@@ -75,10 +75,10 @@ export default async function AmbProspection({ userId, msg, preview = false }: {
                         </td>
                         <td>{day(c.created_at)}</td>
                         <td style={{ whiteSpace: 'nowrap' }}>
-                          {done ? <ContactButton id={String(c.id)} status="new" label="Undo" preview={preview} /> : (
+                          {done ? <ContactButton id={String(c.id)} status="new" label="Undo" /> : (
                             <>
-                              <ContactButton id={String(c.id)} status="contacted" label="Done" green preview={preview} />
-                              <ContactButton id={String(c.id)} status="invalid" label="Does not work" preview={preview} />
+                              <ContactButton id={String(c.id)} status="contacted" label="Done" green />
+                              <ContactButton id={String(c.id)} status="invalid" label="Does not work" />
                             </>
                           )}
                         </td>
@@ -98,15 +98,14 @@ export default async function AmbProspection({ userId, msg, preview = false }: {
               </ul>
             </>
           )}
-          {status === 'active' && <StopButton preview={preview} />}
+          {status === 'active' && <StopButton />}
         </>
       )}
     </div>
   );
 }
 
-function ContactButton({ id, status, label, green = false, preview = false }: { id: string; status: string; label: string; green?: boolean; preview?: boolean }) {
-  if (preview) return <button className={`btn btn-sm ${green ? 'btn-green' : 'btn-ghost'}`} type="button" disabled>{label}</button>;
+function ContactButton({ id, status, label, green = false }: { id: string; status: string; label: string; green?: boolean }) {
   return (
     <form action={ambContactAction} style={{ display: 'inline' }}>
       <input type="hidden" name="id" value={id} />
@@ -116,8 +115,7 @@ function ContactButton({ id, status, label, green = false, preview = false }: { 
   );
 }
 
-function StopButton({ preview = false }: { preview?: boolean }) {
-  if (preview) return <div style={{ marginTop: 12 }}><button className="btn btn-sm btn-ghost" type="button" disabled>Stop and disconnect my LinkedIn</button></div>;
+function StopButton() {
   return (
     <form action={ambStopAction} style={{ marginTop: 12 }}>
       <button className="btn btn-sm btn-ghost" type="submit">Stop and disconnect my LinkedIn</button>

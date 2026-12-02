@@ -73,9 +73,12 @@ export async function prospectSchoolAddAction(formData: FormData) {
  * The ambassador agreed (box ticked) and asks to connect: returns the signed pass of the live LinkedIn sign-in, shown
  * in their space by the client component. Nothing is redirected: the page stays where it is.
  */
+// L'admin aussi, depuis sa vue ambassadeur (02/12) : son propre compte, comme un ambassadeur (plus d'aperçu).
+const canProspect = (role: string) => role === 'ambassador' || role === 'admin';
+
 export async function ambConnectAction(consent: boolean): Promise<{ ok: true; token: string; url: string } | { ok: false; error: string }> {
   const user = await currentUser();
-  if (!user || user.role !== 'ambassador') return { ok: false, error: 'reserved' };
+  if (!user || !canProspect(user.role)) return { ok: false, error: 'reserved' };
   if (consent !== true) return { ok: false, error: 'consent' };
   const r = await requestConnect(user);
   return r.ok ? { ok: true, token: r.token, url: r.url } : { ok: false, error: r.error };
@@ -84,7 +87,7 @@ export async function ambConnectAction(consent: boolean): Promise<{ ok: true; to
 /** The ambassador stops: nothing more runs in their name and their LinkedIn connection is erased from the server. */
 export async function ambStopAction() {
   const user = await currentUser();
-  if (!user || user.role !== 'ambassador') redirect('/');
+  if (!user || !canProspect(user.role)) redirect('/');
   await requestStop(user.id);
   redirect(`/${PRIVATE_SLUGS.ambassador}?msg=lk_stopped#linkedin`);
 }
@@ -92,7 +95,7 @@ export async function ambStopAction() {
 /** The ambassador wrote to a student on the contact they gave, or the contact does not work. */
 export async function ambContactAction(formData: FormData) {
   const user = await currentUser();
-  if (!user || user.role !== 'ambassador') redirect('/');
+  if (!user || !canProspect(user.role)) redirect('/');
   const id = String(formData.get('id') ?? '');
   const status = String(formData.get('status') ?? '');
   if (UUID.test(id) && (status === 'contacted' || status === 'invalid' || status === 'new')) await setContactStatus(id, status, ambAccountId(user.id));
