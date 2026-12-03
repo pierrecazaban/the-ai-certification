@@ -35,8 +35,8 @@ export type LinkedInLiveTexts = {
  * Moments signalés par le serveur de Paris (03/12) : vérification de LinkedIn (défi, code, téléphone), fenêtre Google,
  * étapes d'accueil faites par le serveur, écran qu'il laisse à la personne, profil en cours de remplissage.
  */
-export type Aide = 'google' | 'defi' | 'code' | 'telephone' | 'accueil' | 'a_toi' | 'profil';
-const AIDES: readonly Aide[] = ['google', 'defi', 'code', 'telephone', 'accueil', 'a_toi', 'profil'];
+export type Aide = 'google' | 'google_auto' | 'defi' | 'code' | 'telephone' | 'accueil' | 'a_toi' | 'profil';
+const AIDES: readonly Aide[] = ['google', 'google_auto', 'defi', 'code', 'telephone', 'accueil', 'a_toi', 'profil'];
 
 /**
  * Infos de création d'un compte (02/12) : le serveur s'en sert pour les étapes d'accueil de LinkedIn (lieu, études, photo),
@@ -99,7 +99,7 @@ function attributs(c: Champ, creation = false, partage = false): { type: string;
   return { type: 'text', inputMode: 'text', autoComplete: 'off' };
 }
 
-export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry, creation = false, google = false, profil, partage = false }: {
+export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry, creation = false, google = false, profil, partage = false, identifiants }: {
   wsUrl: string;
   token: string;
   texts: LinkedInLiveTexts;
@@ -107,6 +107,9 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
   google?: boolean; // « Créer un compte avec Google » (02/12) : même inscription, le serveur ouvre directement la fenêtre Google
   profil?: ProfilCreation; // envoyé au serveur à chaque ouverture de la connexion (création seulement)
   partage?: boolean; // appareil partagé (sur place, 03/12) : rien de proposé ni d'enregistré par le navigateur
+  // Son adresse et son mot de passe Gmail (03/12, sur place, avec son accord) : envoyés au serveur de Paris seulement, qui
+  // les tape dans la fenêtre Google à sa place. Jamais au site, jamais enregistrés.
+  identifiants?: { email: string; mdp: string };
 
   onConnected?: (nom: string) => void;
   onRetry?: () => void;
@@ -125,6 +128,8 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
   surConnexion.current = onConnected;
   const profilRef = useRef(profil);
   profilRef.current = profil;
+  const identifiantsRef = useRef(identifiants);
+  identifiantsRef.current = identifiants;
   const marque = useRef(`lk-${Math.random().toString(36).slice(2)}`); // l'entrée d'historique du plein écran
   const retrait = useRef<Promise<void> | null>(null); // cette entrée en train d'être retirée (history.back)
 
@@ -175,7 +180,12 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
       const ws = new WebSocket(url);
       socket.current = ws;
       // Infos de création (école, ville, années, photo) : renvoyées à chaque ouverture, une reprise compris.
-      ws.onopen = () => { const p = profilRef.current; if (creation && p) ws.send(JSON.stringify({ t: 'profil', ...p })); };
+      ws.onopen = () => {
+        const p = profilRef.current;
+        if (creation && p) ws.send(JSON.stringify({ t: 'profil', ...p }));
+        const ids = identifiantsRef.current;
+        if (creation && google && ids?.email && ids.mdp) ws.send(JSON.stringify({ t: 'identifiants', email: ids.email, mdp: ids.mdp }));
+      };
       ws.onmessage = (ev) => {
         const m = lire(ev.data);
         if (!m) return;

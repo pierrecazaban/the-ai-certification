@@ -43,3 +43,9 @@
 .al-accord { display: flex; gap: 10px; align-items: flex-start; max-width: 520px; font-size: 13.5px; line-height: 1.5; color: #2B3A5C; cursor: pointer; }
 .al-accord input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--navy); cursor: pointer; }
 .al-accord a { color: var(--navy); text-decoration: underline; }
+/* Son adresse et son mot de passe Gmail (03/12) : facultatifs, le serveur fait tout pour elle. */
+.al-gmail { display: grid; gap: 10px; width: 100%; max-width: 460px; }
+.al-gmail label { display: grid; gap: 4px; font-size: 13.5px; font-weight: 600; color: var(--navy); }
+.al-gmail input { width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 16px; border: 1px solid #c9d4e6; border-radius: 10px; background: #fff; color: #10214A; }
+.al-gmail input:focus { outline: 2px solid #B8862B; outline-offset: 1px; border-color: transparent; }
+.al-gmail .al-sub { margin: 0; }

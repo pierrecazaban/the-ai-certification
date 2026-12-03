@@ -99,7 +99,11 @@ export const TEXTS_GOOGLE_FR = {
   ...TEXTS_CREATE_FR,
   hint: 'Connecte-toi à ton compte Google dans la fenêtre Google (ton mot de passe ne va qu’à Google). Ensuite, le serveur remplit pour toi les étapes d’accueil de LinkedIn ; touche l’écran à tout moment pour reprendre la main.',
   screen: 'Inscription LinkedIn avec Google',
-  aides: { ...TEXTS_CREATE_FR.aides, google: 'Choisis ton compte Google et connecte-toi : ton mot de passe ne va qu’à Google.' },
+  aides: {
+    ...TEXTS_CREATE_FR.aides,
+    google: 'Choisis ton compte Google et connecte-toi : ton mot de passe ne va qu’à Google.',
+    google_auto: 'Le serveur te connecte à Google. Si Google te demande de confirmer sur ton téléphone, fais-le.',
+  },
 };
 type Mode = 'connect' | 'email' | 'google';
 

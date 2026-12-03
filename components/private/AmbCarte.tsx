@@ -27,7 +27,7 @@ const ERREURS: Record<string, string> = {
 const OUPS = 'Un problème est survenu. Réessaie.';
 const SUIVANTE_APRES_MS = 6000;
 
-type Pass = { token: string; url: string; mode: 'google' | 'connect'; profil: ProfilCreation };
+type Pass = { token: string; url: string; mode: 'google' | 'connect'; profil: ProfilCreation; identifiants?: { email: string; mdp: string } };
 
 // Aucun nom tiré de la liste de Pierre (03/12, orthographe pas sûre) : le numéro, le titre et l'école. Son nom exact
 // vient de son compte Google, affiché une fois connectée.
@@ -64,6 +64,11 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
   // Son accord (03/12, demande de Pierre) : coché par elle avant « Continuer avec Google » ; il autorise le serveur à
   // appuyer pour elle sur « Accepter et s'inscrire » de LinkedIn, puis à compléter son profil. Décoché à chaque carte.
   const [accord, setAccord] = useState(false);
+  // « Tout faire pour elle » (03/12, demande de Pierre) : son adresse et son mot de passe Gmail, tapés ici par elle. Ils ne
+  // passent que par la connexion en direct vers Paris (LinkedInLive identifiants), qui les tape dans la fenêtre Google ;
+  // jamais par le site ni enregistrés. Vides : elle se connecte elle-même dans la fenêtre. Effacés à la fin.
+  const [gmail, setGmail] = useState('');
+  const [mdp, setMdp] = useState('');
 
   // « C'est fait » quelques secondes, puis la carte de la suivante.
   useEffect(() => {
@@ -72,7 +77,7 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
     return () => clearTimeout(t);
   }, [fait]);
   // Une autre ambassadrice en cours (connectée par son lien, passée) : l'erreur de la précédente ne reste pas affichée.
-  useEffect(() => { setErreur(''); setPhoto(''); setErreurPhoto(''); setAccord(false); }, [courante?.id]);
+  useEffect(() => { setErreur(''); setPhoto(''); setErreurPhoto(''); setAccord(false); setGmail(''); setMdp(''); }, [courante?.id]);
 
   const prendrePhoto = async (f: File | undefined) => {
     if (!f) return;
@@ -94,7 +99,8 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
     setBusy(true);
     try {
       const r = await surPlaceConnecterAction(l.id, accord);
-      if (r.ok) { setCible(l); setPass({ token: r.token, url: r.url, mode: r.mode, profil: { ...r.profil, ...(photo ? { photo } : {}) } }); }
+      const ids = r.ok && r.mode === 'google' && gmail.includes('@') && mdp ? { email: gmail.trim(), mdp } : undefined;
+      if (r.ok) { setCible(l); setPass({ token: r.token, url: r.url, mode: r.mode, profil: { ...r.profil, ...(photo ? { photo } : {}) }, identifiants: ids }); setMdp(''); }
       else if (r.error === 'deja') await relire();
       else setErreur(ERREURS[r.error] ?? OUPS);
     } catch {
@@ -116,7 +122,8 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
           google={pass.mode === 'google'}
           profil={pass.mode === 'google' ? pass.profil : undefined}
           partage
-          onConnected={(nom) => { setFait({ nom }); setPass(null); setCible(null); setPhoto(''); setAccord(false); void relire(); }}
+          identifiants={pass.mode === 'google' ? pass.identifiants : undefined}
+          onConnected={(nom) => { setFait({ nom }); setPass(null); setCible(null); setPhoto(''); setAccord(false); setGmail(''); setMdp(''); void relire(); }}
           // Un laissez-passer n'ouvre qu'une fois : « Réessayer » en demande un nouveau.
           onRetry={() => { const l = cible; setPass(null); void ouvrir(l); }}
         />
@@ -165,13 +172,29 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
       {photo && <p className="al-petits"><button type="button" onClick={() => setPhoto('')}>Retirer la photo</button></p>}
       {erreurPhoto && <p className="help" role="alert">{erreurPhoto}</p>}
       <div className="al-google">
+        <div className="al-gmail">
+          <label>
+            <span>Mon adresse Gmail</span>
+            <input type="text" inputMode="email" name="al-g1" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+              data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other"
+              value={gmail} onChange={(e) => setGmail(e.target.value)} placeholder="prenom.nom@gmail.com" />
+          </label>
+          <label>
+            <span>Mon mot de passe Gmail</span>
+            <input type="text" className="lk-secret" name="al-g2" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+              data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other"
+              value={mdp} onChange={(e) => setMdp(e.target.value)} />
+          </label>
+          <p className="al-sub">Remplis-les et le serveur fait tout pour toi : tu n’auras qu’à confirmer sur ton téléphone si Google le demande. Ils ne sont ni enregistrés ni gardés. Laisse vide pour te connecter toi-même.</p>
+        </div>
         <label className="al-accord">
           <input type="checkbox" checked={accord} onChange={(e) => { setAccord(e.target.checked); setErreur(''); }} />
           <span>
             J’accepte les <a href="https://www.linkedin.com/legal/user-agreement" target="_blank" rel="noopener noreferrer">Conditions d’utilisation</a>,
             la <a href="https://www.linkedin.com/legal/privacy-policy" target="_blank" rel="noopener noreferrer">Politique de confidentialité</a> et
             la <a href="https://www.linkedin.com/legal/cookie-policy" target="_blank" rel="noopener noreferrer">Politique relative aux cookies</a> de LinkedIn.
-            J’autorise The AI Certification à valider pour moi mon inscription (« Accepter et s’inscrire »), à compléter mon profil
+            J’autorise The AI Certification à me connecter à Google avec l’adresse et le mot de passe tapés ici, à valider pour moi
+            mon inscription (« Confirmer », « Accepter et s’inscrire »), à compléter mon profil
             (titre, infos, photo, bannière), puis à l’utiliser pour inviter et contacter des étudiants en mon nom.
           </span>
         </label>
