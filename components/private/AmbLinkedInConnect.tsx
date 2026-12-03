@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { ambConnectAction, ambCreationInfoAction } from '@/lib/prospectionActions';
-import LinkedInLive, { type ProfilCreation } from '@/components/private/LinkedInLive';
+import LinkedInLive, { type LinkedInLiveTexts, type ProfilCreation } from '@/components/private/LinkedInLive';
 
 // L'accord de l'ambassadeur puis la vraie page de connexion LinkedIn, affichée en direct depuis le serveur de Paris
 // (26/11). Le laissez-passer signé vaut 10 minutes. Une fois connecté, la page se relit : la carte montre le compte actif.
@@ -26,6 +26,11 @@ const TEXTS = {
   retry: 'Try again',
   cancel: 'Cancel',
   screen: 'LinkedIn sign-in page',
+  aides: {
+    defi: 'LinkedIn checks that you are not a robot: complete the check on the screen.',
+    code: 'LinkedIn sent you a code (email, text or app): type it here.',
+    telephone: 'LinkedIn asks for your phone number to send you a code.',
+  } as LinkedInLiveTexts['aides'],
 };
 
 // La page plein écran est en français (29/11, demande de Pierre : « tout le texte en français à part Connect my LinkedIn »).
@@ -47,6 +52,11 @@ const TEXTS_FR = {
   retry: 'Réessayer',
   cancel: 'Annuler',
   screen: 'Page de connexion LinkedIn',
+  aides: {
+    defi: 'LinkedIn vérifie que tu n’es pas un robot : fais la petite vérification affichée.',
+    code: 'LinkedIn t’a envoyé un code (e-mail, SMS ou appli) : tape-le ici.',
+    telephone: 'LinkedIn demande ton numéro de téléphone pour t’envoyer un code.',
+  } as LinkedInLiveTexts['aides'],
 };
 
 // Création d'un compte (02/12, demande de Pierre : « l'ambassadeur peut soit connecter son compte soit créer un compte
@@ -57,12 +67,24 @@ const TEXTS_CREATE = {
   hint: 'This is the real LinkedIn sign-up page. Create your account with your real name and your email: everything goes to LinkedIn only. Then the server fills in LinkedIn’s welcome steps for you; touch the screen at any time to take over.',
   connected: 'Your LinkedIn account is created and connected{nom}. The assistant starts with its next pass.',
   screen: 'LinkedIn sign-up page',
+  aides: {
+    ...TEXTS.aides,
+    accueil: 'The server fills in LinkedIn’s welcome steps for you. Touch the screen to take over.',
+    a_toi: 'Your turn: the server could not fill in this screen. Complete it, then continue.',
+    profil: 'The server adds your photo and completes your profile… a few more seconds.',
+  },
 };
 const TEXTS_CREATE_FR = {
   ...TEXTS_FR,
   hint: 'C’est la vraie page d’inscription LinkedIn. Crée ton compte avec ton vrai nom et ton e-mail : tout va directement à LinkedIn. Ensuite, le serveur remplit pour toi les étapes d’accueil de LinkedIn ; touche l’écran à tout moment pour reprendre la main.',
   connected: 'Ton compte LinkedIn est créé et connecté{nom}. L’assistant commence à son prochain passage.',
   screen: 'Page d’inscription LinkedIn',
+  aides: {
+    ...TEXTS_FR.aides,
+    accueil: 'Le serveur remplit les étapes d’accueil de LinkedIn pour toi. Touche l’écran pour reprendre la main.',
+    a_toi: 'À toi : le serveur n’a pas pu remplir cet écran. Complète-le, puis continue.',
+    profil: 'Le serveur pose ta photo et complète ton profil… encore quelques secondes.',
+  },
 };
 // Avec Google (02/12, demande de Pierre : « plus rapide ») : le serveur appuie lui-même sur « Continuer avec Google » de la
 // page d'inscription ; l'ambassadeur arrive sur la fenêtre Google (son téléphone propose son adresse et son mot de passe).
@@ -71,11 +93,13 @@ const TEXTS_GOOGLE = {
   ...TEXTS_CREATE,
   hint: 'Sign in to your Google account in the Google window (your password goes to Google only). Then the server fills in LinkedIn’s welcome steps for you; touch the screen at any time to take over.',
   screen: 'LinkedIn sign-up with Google',
+  aides: { ...TEXTS_CREATE.aides, google: 'Choose your Google account and sign in: your password goes to Google only.' },
 };
 const TEXTS_GOOGLE_FR = {
   ...TEXTS_CREATE_FR,
   hint: 'Connecte-toi à ton compte Google dans la fenêtre Google (ton mot de passe ne va qu’à Google). Ensuite, le serveur remplit pour toi les étapes d’accueil de LinkedIn ; touche l’écran à tout moment pour reprendre la main.',
   screen: 'Inscription LinkedIn avec Google',
+  aides: { ...TEXTS_CREATE_FR.aides, google: 'Choisis ton compte Google et connecte-toi : ton mot de passe ne va qu’à Google.' },
 };
 type Mode = 'connect' | 'email' | 'google';
 
@@ -83,22 +107,58 @@ type Mode = 'connect' | 'email' | 'google';
 // profil… tu la mets auto sur le compte ») : un petit formulaire prérempli avec l'école et sa ville. Le serveur de Paris
 // s'en sert pour les étapes d'accueil de LinkedIn qui n'ont pas de bouton « Passer » (lieu, « Je suis étudiant »), et pose
 // la photo sur le compte. Rien n'est enregistré sur le site : tout part au serveur avec la connexion en direct.
+// 03/12 (demande de Pierre : « des champs nécessaires dans le formulaire que tu puisses compléter automatiquement ») : le
+// titre et la section « Infos » du profil, préremplis d'après l'école et l'année de fin, posés par le serveur à la fin.
+// Le formulaire est gardé dans ce navigateur (MEMOIRE) jusqu'à ce que le compte soit relié : rien à refaire après un échec.
 const FORM = {
   title: 'Your LinkedIn profile',
-  intro: 'LinkedIn asks for these when you sign up: the server fills them in for you. You can change everything later on LinkedIn.',
+  intro: 'Everything is filled in already: check it and continue. The server fills in LinkedIn’s sign-up steps with it, then completes your profile. You can change everything later on LinkedIn.',
   photo: 'Add my profile photo', photoChange: 'Change the photo', photoHint: 'Recommended: invitations with a photo are accepted far more often.',
   photoBad: 'This photo could not be read. Choose a JPEG or PNG photo.', photoSmall: 'This photo is too small: choose one of at least 300 × 300 pixels.',
   school: 'School', city: 'City', start: 'Start year', end: 'End year (expected)', year: 'Year',
   years: 'The end year must come after the start year.', google: 'Continue with Google', email: 'Continue', back: 'Back',
+  headline: 'Profile headline', headlineHint: 'Shown under your name on LinkedIn.',
+  about: 'About', aboutHint: 'Your short introduction at the top of your profile. Leave it empty to skip it.',
 };
 const FORM_FR: typeof FORM = {
   title: 'Ton profil LinkedIn',
-  intro: 'LinkedIn demande ces infos à l’inscription : le serveur les remplit pour toi. Tu pourras tout changer ensuite sur LinkedIn.',
+  intro: 'Tout est déjà rempli : vérifie et continue. Le serveur s’en sert pour les étapes d’inscription de LinkedIn, puis complète ton profil. Tu pourras tout changer ensuite sur LinkedIn.',
   photo: 'Ajouter ma photo de profil', photoChange: 'Changer la photo', photoHint: 'Recommandée : une invitation avec photo est bien plus souvent acceptée.',
   photoBad: 'Cette photo n’a pas pu être lue. Choisis une photo JPEG ou PNG.', photoSmall: 'Cette photo est trop petite : choisis-en une d’au moins 300 × 300 pixels.',
   school: 'École', city: 'Ville', start: 'Année d’entrée', end: 'Année de fin (prévue)', year: 'Année',
   years: 'L’année de fin doit venir après l’année d’entrée.', google: 'Continuer avec Google', email: 'Continuer', back: 'Retour',
+  headline: 'Titre du profil', headlineHint: 'Affiché sous ton nom sur LinkedIn.',
+  about: 'Infos', aboutHint: 'Ta courte présentation, en haut de ton profil. Vide : rien n’est ajouté.',
 };
+
+/** Titre et « Infos » proposés (sans genre ni ville : l'école et la promotion suffisent, la personne les change à son gré). */
+const titreAuto = (fr: boolean, ecole: string, fin: string) => (ecole.trim() ? `${ecole.trim()}${fin ? ` · ${fr ? 'Promo' : 'Class of'} ${fin}` : ''}` : '');
+const infosAuto = (fr: boolean, ecole: string, fin: string) => {
+  const e = ecole.trim();
+  if (!e) return '';
+  return fr
+    ? `J’étudie à ${e}${fin ? ` (promotion ${fin})` : ''}. Je m’intéresse à l’intelligence artificielle et à ce qu’elle change dans les études et le monde du travail.`
+    : `I study at ${e}${fin ? ` (class of ${fin})` : ''}. I am interested in artificial intelligence and how it changes studies and work.`;
+};
+
+// Le formulaire gardé dans ce navigateur jusqu'à ce que le compte soit relié, sans la photo (rien de personnel ne reste
+// sur un appareil prêté ; dans la même page, « Réessayer » la garde déjà).
+const MEMOIRE = 'lk-profil-creation';
+type Memoire = { ecole?: string; ville?: string; debut?: string; fin?: string; titre?: string | null; infos?: string | null };
+function lireMemoire(): Memoire {
+  try {
+    const m = JSON.parse(window.localStorage.getItem(MEMOIRE) || '{}') as Record<string, unknown>;
+    const texte = (v: unknown) => (typeof v === 'string' ? v : undefined);
+    const ouNul = (v: unknown) => (typeof v === 'string' ? v : v === null ? null : undefined);
+    return { ecole: texte(m.ecole), ville: texte(m.ville), debut: texte(m.debut), fin: texte(m.fin), titre: ouNul(m.titre), infos: ouNul(m.infos) };
+  } catch { return {}; }
+}
+function ecrireMemoire(m: Memoire) {
+  try { window.localStorage.setItem(MEMOIRE, JSON.stringify(m)); } catch { /* navigateur privé */ }
+}
+export function oublierProfilCreation() {
+  try { window.localStorage.removeItem(MEMOIRE); } catch { /* rien */ }
+}
 
 /** La photo choisie, recadrée en carré au centre (LinkedIn l'affiche dans un rond) et réduite : environ 100 à 200 Ko. */
 async function reduirePhoto(fichier: File): Promise<string | 'petite'> {
@@ -125,12 +185,18 @@ export function ProfilForm({ mode, fr, ecoles, busy, onSubmit, onBack }: {
 }) {
   const T = fr ? FORM_FR : FORM;
   const an = new Date().getFullYear();
-  const [ecole, setEcole] = useState(ecoles[0]?.nom ?? '');
-  const [ville, setVille] = useState(ecoles[0]?.ville ?? '');
-  const [debut, setDebut] = useState('');
-  const [fin, setFin] = useState('');
+  const [memoire] = useState(lireMemoire);
+  const [ecole, setEcole] = useState(memoire.ecole ?? ecoles[0]?.nom ?? '');
+  const [ville, setVille] = useState(memoire.ville ?? ecoles[0]?.ville ?? '');
+  const [debut, setDebut] = useState(memoire.debut ?? '');
+  const [fin, setFin] = useState(memoire.fin ?? '');
   const [photo, setPhoto] = useState('');
+  // null : le texte proposé, qui suit l'école et l'année de fin ; sinon ce que la personne a écrit (vide compris).
+  const [titreSaisi, setTitreSaisi] = useState<string | null>(memoire.titre ?? null);
+  const [infosSaisies, setInfosSaisies] = useState<string | null>(memoire.infos ?? null);
   const [erreur, setErreur] = useState('');
+  const titre = titreSaisi ?? titreAuto(fr, ecole, fin);
+  const infos = infosSaisies ?? infosAuto(fr, ecole, fin);
 
   const choisirEcole = (v: string) => {
     setEcole(v);
@@ -153,7 +219,10 @@ export function ProfilForm({ mode, fr, ecoles, busy, onSubmit, onBack }: {
   const envoyer = (ev: FormEvent) => {
     ev.preventDefault();
     if (Number(fin) < Number(debut)) { setErreur(T.years); return; }
-    onSubmit({ ecole: ecole.trim(), ville: ville.trim(), debut: Number(debut), fin: Number(fin), ...(photo ? { photo } : {}) });
+    ecrireMemoire({ ecole, ville, debut, fin, titre: titreSaisi, infos: infosSaisies });
+    const t = titre.replace(/\s+/g, ' ').trim().slice(0, 220);
+    const i = infos.trim().slice(0, 2600);
+    onSubmit({ ecole: ecole.trim(), ville: ville.trim(), debut: Number(debut), fin: Number(fin), ...(photo ? { photo } : {}), ...(t ? { titre: t } : {}), ...(i ? { infos: i } : {}) });
   };
   const annees = (de: number, a: number) => Array.from({ length: a - de + 1 }, (_, i) => a - i);
 
@@ -198,6 +267,16 @@ export function ProfilForm({ mode, fr, ecoles, busy, onSubmit, onBack }: {
           </select>
         </label>
       </div>
+      <label className="lk-champ">
+        <span>{T.headline}</span>
+        <input value={titre} onChange={(e) => setTitreSaisi(e.target.value)} maxLength={220} autoComplete="off" />
+        <span className="lk-champ-hint">{T.headlineHint}</span>
+      </label>
+      <label className="lk-champ">
+        <span>{T.about}</span>
+        <textarea value={infos} onChange={(e) => setInfosSaisies(e.target.value)} maxLength={2600} rows={4} />
+        <span className="lk-champ-hint">{T.aboutHint}</span>
+      </label>
       {erreur && <p className="help" role="alert">{erreur}</p>}
       <div className="lk-profil-btns">
         <button type="submit" className={mode === 'google' ? 'btn btn-ghost lk-create-btn' : 'btn btn-green'} disabled={busy}>
@@ -267,7 +346,7 @@ export default function AmbLinkedInConnect({ mode, icon = false, fr = false }: {
         creation={pass.mode !== 'connect'}
         google={pass.mode === 'google'}
         profil={pass.mode !== 'connect' ? pass.profil : undefined}
-        onConnected={() => router.refresh()}
+        onConnected={() => { oublierProfilCreation(); router.refresh(); }}
         // A pass opens only once: “Try again” asks the site for a new one (same choice and same profile info).
         onRetry={() => { const { mode: m, profil } = pass; setPass(null); void start(m, profil); }}
       />

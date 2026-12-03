@@ -54,6 +54,7 @@ export default async function AmbProspection({ userId, msg }: { userId: string; 
             <p className="help" style={{ marginTop: 0 }}>
               Prospecting with {acc?.name || 'your LinkedIn'} since {day(acc?.connected_at)}. Today: {p.stats.invitesToday} of {p.limits.invitesPerDay} invitations ·
               this week: {p.stats.invitesWeek} · accepted so far: {p.stats.accepted} of {p.stats.invited}.
+              {p.limits.gentle && ' Your LinkedIn account is new: invitations start slowly (none the first 3 days, then a few more each week) so that LinkedIn trusts it.'}
             </p>
           )}
           <h3>Contacts to write to</h3>

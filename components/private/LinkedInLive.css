@@ -16,6 +16,15 @@
 }
 .lk-plein .lk-frame { flex: 1 1 auto; min-height: 0; border: 0; border-radius: 0; }
 .lk-plein .lk-wait { min-height: 100%; }
+/* Ligne d'aide passagère (03/12) : en haut de l'écran, sous l'encoche ; un toucher l'efface. */
+.lk-aide {
+  position: absolute; left: 10px; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 2;
+  margin: 0 auto; max-width: 520px; padding: 10px 14px; border-radius: 12px;
+  background: rgba(15, 27, 51, 0.94); color: #fff; font-size: 14px; line-height: 1.4; text-align: center;
+  box-shadow: 0 6px 20px rgba(15, 27, 51, 0.25); animation: lk-aide-in 0.25s ease-out;
+}
+@keyframes lk-aide-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lk-aide { animation: none; } }
 /* Le vrai champ posé sur le champ de la page : même place, même taille, contour pour qu'on le voie. */
 .lk-input {
   position: absolute; margin: 0; border: 0; border-radius: 4px; background: #fff; color: #111;
@@ -82,11 +91,14 @@
 .lk-photo-hint { font-size: 13px; line-height: 1.35; color: #64748b; }
 .lk-photo-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .lk-champ { display: grid; gap: 5px; font-size: 14px; font-weight: 600; color: #2B3A5C; }
-.lk-champ input, .lk-champ select {
+.lk-champ input, .lk-champ select, .lk-champ textarea {
   width: 100%; min-height: 44px; padding: 0 12px; font: inherit; font-size: 16px; font-weight: 400; color: #111;
   background: #fff; border: 1px solid #c4cbd8; border-radius: 10px; box-sizing: border-box;
 }
-.lk-champ input:focus, .lk-champ select:focus { outline: 2px solid var(--navy); outline-offset: 0; border-color: var(--navy); }
+.lk-champ textarea { padding: 10px 12px; line-height: 1.4; resize: vertical; min-height: 96px; }
+.lk-champ input:focus, .lk-champ select:focus, .lk-champ textarea:focus { outline: 2px solid var(--navy); outline-offset: 0; border-color: var(--navy); }
+/* Titre et « Infos » du profil (03/12) : préremplis, à vérifier seulement. */
+.lk-champ-hint { font-size: 12px; font-weight: 400; color: #64748b; }
 .lk-annees { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .lk-profil-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; }
 .lk-profil .help { margin: 0; }

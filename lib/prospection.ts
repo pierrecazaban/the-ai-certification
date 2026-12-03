@@ -356,7 +356,8 @@ export async function setSchoolFlags(id: string, patch: { covered?: boolean | nu
 // ---------------------------------------------------------------- comptes
 
 export type AccountRow = { id: string; user_id: string | null; name: string; linkedin_url: string; status: string; reason: string;
-  consent_at: string | null; connected_at: string | null; started_at: string | null; last_pass_at: string | null; created_at: string; updated_at: string };
+  consent_at: string | null; connected_at: string | null; started_at: string | null; last_pass_at: string | null; created_at: string; updated_at: string;
+  linkedin_created_at?: string | null };
 
 /** Pierre's account always exists (it was the only one before the 26/11). */
 export async function ensurePierreAccount() {
@@ -387,9 +388,22 @@ async function homeCityOf(userId: string | null) {
  * Ramp-up of an ambassador's account (LinkedIn watches young automated accounts): 5 invitations a day the first week,
  * 10 the second, then 15 at most, 70 a week, no note, 10 searches a day. Pierre's account keeps the plan of /admin.
  */
-function ambassadorLimits(startedAt: string | null) {
+function ambassadorLimits(startedAt: string | null, linkedinCreatedAt: string | null = null) {
+  // Compte LinkedIn né depuis l'espace ambassadeur (03/12) : LinkedIn surveille bien plus un compte du jour qu'un compte
+  // existant. Rien les 3 premiers jours, 2 par jour jusqu'à la fin de la 1re semaine, 5 la 2e, 10 la 3e, puis comme les
+  // autres. `gentle` : le panneau de l'ambassadeur l'explique.
+  if (linkedinCreatedAt) {
+    const age = (Date.now() - new Date(linkedinCreatedAt).getTime()) / DAY;
+    if (age < 21) {
+      return {
+        invitesPerDay: age < 3 ? 0 : age < 7 ? 2 : age < 14 ? 5 : 10,
+        weeklyCap: age < 7 ? 10 : age < 14 ? 35 : 60,
+        searchesPerDay: 10, messagesPerDay: 20, gentle: true,
+      };
+    }
+  }
   const days = startedAt ? (Date.now() - new Date(startedAt).getTime()) / DAY : 0;
-  return { invitesPerDay: days < 7 ? 5 : days < 14 ? 10 : 15, weeklyCap: 70, searchesPerDay: 10, messagesPerDay: 20 };
+  return { invitesPerDay: days < 7 ? 5 : days < 14 ? 10 : 15, weeklyCap: 70, searchesPerDay: 10, messagesPerDay: 20, gentle: false };
 }
 
 async function counts(account: string) {
@@ -413,7 +427,7 @@ export async function accountPlan(accountId: unknown) {
   const acc = await accountRow(account);
   const amb = isAmbAccount(account);
   const c = await counts(account);
-  const lim = amb ? ambassadorLimits(acc?.started_at ?? null) : { invitesPerDay: config.invitesPerDay, weeklyCap: config.weeklyCap, searchesPerDay: config.searchesPerDay, messagesPerDay: config.messagesPerDay };
+  const lim = amb ? ambassadorLimits(acc?.started_at ?? null, acc?.linkedin_created_at ?? null) : { invitesPerDay: config.invitesPerDay, weeklyCap: config.weeklyCap, searchesPerDay: config.searchesPerDay, messagesPerDay: config.messagesPerDay };
   const enabled = amb ? config.ambEnabled === true && acc?.status === 'active' : true;
   const paused = config.paused || !enabled;
   const [r] = await sql(`select count(*)::int as n from outreach_log where kind = 'repost' and at >= date_trunc('day', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris'`);
@@ -450,7 +464,7 @@ export async function accountsForServer() {
  * The Paris service reports an account: connected (active, with the LinkedIn profile it opened), paused by a LinkedIn
  * signal, or stopped (its browser profile erased after the ambassador asked). Nothing else can be set from there.
  */
-export async function setAccountStatus(input: { id?: unknown; user_id?: unknown; status?: unknown; linkedin_url?: unknown; name?: unknown; reason?: unknown }) {
+export async function setAccountStatus(input: { id?: unknown; user_id?: unknown; status?: unknown; linkedin_url?: unknown; name?: unknown; reason?: unknown; nouveau?: unknown }) {
   const id = String(input.id ?? '');
   // Fin de passage : n'importe quel compte (celui de Pierre compris) note l'heure de son dernier passage.
   if (input.status === 'pass' && isAccountId(id)) {
@@ -471,11 +485,18 @@ export async function setAccountStatus(input: { id?: unknown; user_id?: unknown;
     // The same LinkedIn profile cannot run for two ambassadors (or for Pierre).
     const [twin] = await sql(`select id from prospect_accounts where linkedin_url = $1 and id <> $2 and status not in ('stopped')`, [url, id]);
     if (twin) return { ok: false, error: 'ce profil LinkedIn est déjà relié à un autre compte' };
+    // nouveau (03/12) : le serveur de Paris a vu les étapes d'accueil de LinkedIn, donc un compte créé à l'instant (un compte
+    // existant relié par « Créer un compte avec Google » n'en a pas) : il démarre plus doucement (ambassadorLimits).
+    // Le même profil reconnecté plus tard ne change pas sa date ; un autre profil la remet à zéro.
+    const nouveau = input.nouveau === true;
     await sql(
       `update prospect_accounts set status = 'active', reason = '', linkedin_url = $2, name = $3, connected_at = now(),
-         started_at = coalesce(started_at, now()), updated_at = now() where id = $1`,
-      [id, url, String(input.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 120) || acc.name]);
-    await log('compte', `${String(input.name ?? acc.name)} a relié son LinkedIn à la prospection (${url})`);
+         started_at = coalesce(started_at, now()),
+         linkedin_created_at = case when $4 then coalesce(case when linkedin_url = $2 then linkedin_created_at end, now())
+                                    when linkedin_url = $2 then linkedin_created_at end,
+         updated_at = now() where id = $1`,
+      [id, url, String(input.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 120) || acc.name, nouveau]);
+    await log('compte', `${String(input.name ?? acc.name)} a ${nouveau ? 'créé son compte LinkedIn et l’a relié' : 'relié son LinkedIn'} à la prospection (${url})`);
     return { ok: true };
   }
   if (status === 'paused') {
@@ -728,7 +749,7 @@ export async function ambassadorProspection(userId: string) {
   return {
     account: acc, enabled: config.ambEnabled === true, slots, contacts, replies: replies.sort((a, b) => String(b.analyzed_at).localeCompare(String(a.analyzed_at))).slice(0, 30),
     stats: { invitesToday: c.invites_today, invitesWeek: c.invites_week, invited: Number(s?.invited ?? 0), accepted: Number(s?.accepted ?? 0) },
-    limits: ambassadorLimits(acc.started_at),
+    limits: ambassadorLimits(acc.started_at, acc.linkedin_created_at ?? null),
   };
 }
 

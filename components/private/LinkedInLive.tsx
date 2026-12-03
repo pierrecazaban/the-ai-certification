@@ -13,6 +13,8 @@ import './LinkedInLive.css';
 // installée) : pendant l'ouverture et la connexion, la page du serveur couvre tout l'écran, à la taille exacte de l'écran,
 // sans ligne d'aide, ni cadre, ni bouton. Le retour arrière du navigateur (ou le geste de retour) annule. À la fin
 // (connecté, échec, fermé), le calque disparaît et le message s'affiche à sa place habituelle.
+// Exception (03/12, point 5 du plan validé par Pierre) : une ligne passagère en haut de l'écran aux moments où la personne
+// doit agir ou attendre (code de LinkedIn, défi, écran laissé, profil en cours), voir Aide.
 
 export type LinkedInLiveTexts = {
   opening: string; // « Ouverture de LinkedIn… »
@@ -24,17 +26,29 @@ export type LinkedInLiveTexts = {
   retry: string; // « Réessayer »
   cancel: string; // « Annuler » (plus affiché depuis le plein écran, 02/12 : le retour arrière annule)
   screen: string; // nom de l'écran pour les lecteurs d'écran : « Page de connexion LinkedIn »
+  aides?: Partial<Record<Aide, string>>; // une ligne en haut de l'écran à certains moments (03/12), voir Aide
 };
 
-/** Infos de création d'un compte (02/12) : le serveur s'en sert pour les étapes d'accueil de LinkedIn (lieu, études, photo). */
-export type ProfilCreation = { ecole: string; ville: string; debut: number; fin: number; photo?: string };
+/**
+ * Moments signalés par le serveur de Paris (03/12) : vérification de LinkedIn (défi, code, téléphone), fenêtre Google,
+ * étapes d'accueil faites par le serveur, écran qu'il laisse à la personne, profil en cours de remplissage.
+ */
+export type Aide = 'google' | 'defi' | 'code' | 'telephone' | 'accueil' | 'a_toi' | 'profil';
+const AIDES: readonly Aide[] = ['google', 'defi', 'code', 'telephone', 'accueil', 'a_toi', 'profil'];
+
+/**
+ * Infos de création d'un compte (02/12) : le serveur s'en sert pour les étapes d'accueil de LinkedIn (lieu, études, photo),
+ * puis (03/12) pour compléter le profil : titre et section « Infos ».
+ */
+export type ProfilCreation = { ecole: string; ville: string; debut: number; fin: number; photo?: string; titre?: string; infos?: string };
 
 type Champ = { type: string; auto: string; id: string; x: number; y: number; l: number; h: number; fs: number; pg: number; valeur: string };
 type Etat = 'ouverture' | 'ouvert' | 'connecte' | 'echec' | 'ferme' | 'coupure';
 type Message =
   | { t: 'image'; d: string; w: number; h: number }
   | { t: 'etat'; etat: 'ouvert' | 'connecte' | 'echec' | 'ferme'; message?: string; nom?: string }
-  | { t: 'clavier'; champ: Champ | null };
+  | { t: 'clavier'; champ: Champ | null }
+  | { t: 'aide'; cle: Aide | null };
 
 const borne = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
@@ -55,6 +69,7 @@ function lire(brut: unknown): Message | null {
       return { t: 'clavier', champ: { type: String(c.type ?? 'text'), auto: String(c.auto ?? ''), id: c.id, x: c.x as number, y: c.y as number, l: c.l as number, h: c.h as number, fs: c.fs as number, pg: c.pg as number, valeur: String(c.valeur ?? '') } };
     }
   }
+  if (o.t === 'aide') return { t: 'aide', cle: AIDES.includes(o.cle as Aide) ? (o.cle as Aide) : null };
   return null;
 }
 
@@ -106,6 +121,9 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
   const [champ, setChamp] = useState<Champ | null>(null);
   const [echelle, setEchelle] = useState(1);
   const [image, setImage] = useState(false);
+  const [aide, setAide] = useState<Aide | null>(null);
+  const [aideVue, setAideVue] = useState(false); // la ligne s'efface seule au bout de quelques secondes, ou au toucher
+  const aideRef = useRef<Aide | null>(null);
 
   const envoyerBrut = useCallback((m: Record<string, unknown>) => {
     const ws = socket.current;
@@ -153,6 +171,8 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
             if (c && m.champ && c.id === m.champ.id) return { ...m.champ, valeur: c.valeur }; // même champ : il ne fait que bouger
             return m.champ;
           });
+        } else if (m.t === 'aide') {
+          if (aideRef.current !== m.cle) { aideRef.current = m.cle; setAide(m.cle); setAideVue(false); }
         } else if (m.etat === 'ouvert') {
           setEtat('ouvert');
         } else {
@@ -231,6 +251,13 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
     el.addEventListener('wheel', roue, { passive: false });
     return () => el.removeEventListener('wheel', roue);
   }, [etat, defiler]);
+
+  // La ligne d'aide (03/12) s'efface seule après 9 s ; celle du profil en cours reste jusqu'à la fin (rien à faire qu'attendre).
+  useEffect(() => {
+    if (!aide || aideVue || aide === 'profil') return;
+    const t = setTimeout(() => setAideVue(true), 9000);
+    return () => clearTimeout(t);
+  }, [aide, aideVue]);
 
   // Le champ posé par-dessus prend le focus dès qu'il apparaît (le clavier du téléphone s'ouvre).
   useEffect(() => { if (champ) champRef.current?.focus({ preventScroll: true }); }, [champ?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -328,6 +355,7 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
     );
   }
   const a = champ ? attributs(champ, creation) : null;
+  const texteAide = aide && !aideVue ? texts.aides?.[aide] : undefined;
   // Dans <body> directement : rien du site (en-tête, carte, animation d'un parent) ne peut le couper ni passer dessus.
   return createPortal(
     <div className="lk-live lk-plein" role="dialog" aria-modal="true" aria-label={texts.screen}>
@@ -369,6 +397,10 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
           />
         )}
       </div>
+      {/* Par-dessus le haut de l'écran, quelques secondes ; un toucher l'efface (sans toucher la page dessous). */}
+      {texteAide && (
+        <div className="lk-aide" role="status" onPointerDown={(e) => { e.stopPropagation(); setAideVue(true); }}>{texteAide}</div>
+      )}
     </div>,
     document.body,
   );
