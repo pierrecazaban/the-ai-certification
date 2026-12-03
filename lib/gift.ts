@@ -2,6 +2,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { sql } from './db';
 import { GENERIC, schoolsOfDomains } from './conversion';
+import { ambassadorXp, GIFT_XP } from './xp';
 
 // Cadeau de bienvenue (29/11) : chaque ambassadeur voit 100 € bloqués sur son solde. Ils passent dans son solde (une ligne
 // de commission, retirable comme les autres) quand 3 personnes qu'il a invitées sont devenues ambassadeurs : elles ont
@@ -9,11 +10,12 @@ import { GENERIC, schoolsOfDomains } from './conversion';
 // Smart Mail, donné seulement après la programmation). Ne comptent que les écoles où Smart Mail n'avait encore rien envoyé
 // ni programmé à leur arrivée (hors leur propre compte), différentes de celle de l'ambassadeur, et chaque nouvelle école
 // une seule fois. Chaque filleul est figé à sa première arrivée (gift_invitees) : ses propres envois ne le font pas sortir.
+// Depuis le 03/12 au soir (demande de Pierre) : le cadeau se débloque à GIFT_XP (400 XP) de la barre d'XP (lib/xp.ts), plus
+// avec « 3 nouvelles écoles » ; gift_invitees reste noté (freezeInvitees) mais ne décide plus rien.
 
 export const GIFT_CENTS = 10_000;
 export const GIFT_CURRENCY = 'EUR';
-export const GIFT_NEEDED = 3;
-export const GIFT_LABEL = 'Welcome gift: 3 ambassadors from new schools';
+export const GIFT_LABEL = `Welcome gift: ${GIFT_XP} XP`;
 
 export type GiftReason = '' | 'personal' | 'same_school' | 'smartmail' | 'taken';
 
@@ -47,42 +49,22 @@ export async function freezeInvitees(onlyUser?: string) {
 
 export type GiftStatus = {
   claimedAt: string | null;
-  count: number;
+  /** XP of the ambassador (lib/xp.ts), at most GIFT_XP counted towards the gift. */
+  xp: number;
   ready: boolean;
-  waiting: number;
-  people: { name: string; school: string; eligible: boolean; reason: GiftReason }[];
 };
 
-/** Où en est le cadeau d'un ambassadeur. */
-export async function giftStatus(userId: string): Promise<GiftStatus> {
-  await freezeInvitees().catch((e) => console.error('[gift] freeze', e));
-  const [[claimed], people, [w]] = await Promise.all([
-    sql('select claimed_at from ambassador_gifts where user_id::text = $1', [userId]),
-    sql(
-      `select g.school_name, g.eligible, g.reason, u.first_name, u.last_name, coalesce(nullif(g.school_key, ''), 'domaine:' || g.domain) as school_key
-         from gift_invitees g join users u on g.invitee = 'u:' || u.id::text
-        where g.inviter_id::text = $1 and g.reason <> 'before' order by g.eligible desc, g.seen_at`,
-      [userId],
-    ),
-    sql(`select count(*)::int as n from ambassadors where parent_user_id::text = $1 and smartmail_id is null`, [userId]),
-  ]);
-  // 1 au plus par école : le cadeau compte les écoles différentes de ses filleuls.
-  const count = new Set(people.filter((p) => p.eligible).map((p) => String(p.school_key))).size;
-  return {
-    claimedAt: claimed ? String(claimed.claimed_at) : null,
-    count,
-    ready: count >= GIFT_NEEDED,
-    waiting: Number(w?.n ?? 0),
-    people: people.map((p) => ({ name: `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim() || 'Ambassador', school: String(p.school_name ?? ''), eligible: Boolean(p.eligible), reason: String(p.reason ?? '') as GiftReason })),
-  };
+/** Où en est le cadeau d'un ambassadeur : son XP (déjà lue pour la barre d'en-tête) contre GIFT_XP. */
+export async function giftStatus(userId: string, xp: number): Promise<GiftStatus> {
+  const [claimed] = await sql('select claimed_at from ambassador_gifts where user_id::text = $1', [userId]);
+  return { claimedAt: claimed ? String(claimed.claimed_at) : null, xp, ready: xp >= GIFT_XP };
 }
 
-/** L'ambassadeur récupère son cadeau : 100 € ajoutés à son solde, une seule fois, seulement avec 3 filleuls comptés. */
+/** L'ambassadeur récupère son cadeau : 100 € ajoutés à son solde, une seule fois, seulement à GIFT_XP (400 XP). */
 export async function claimGift(userId: string): Promise<'gift_claimed' | 'gift_locked' | 'gift_already'> {
   const [u] = await sql(`select role from users where id::text = $1`, [userId]);
   if (u?.role !== 'ambassador') return 'gift_locked';
-  const [c] = await sql(`select count(distinct coalesce(nullif(school_key, ''), 'domaine:' || domain))::int as n from gift_invitees where inviter_id::text = $1 and eligible`, [userId]);
-  if (Number(c?.n ?? 0) < GIFT_NEEDED) return 'gift_locked';
+  if ((await ambassadorXp(userId)).xp < GIFT_XP) return 'gift_locked';
   const id = randomUUID();
   const [made] = await sql(
     `insert into ambassador_gifts (user_id, commission_id) values ($1::uuid, $2::uuid) on conflict do nothing returning user_id`,

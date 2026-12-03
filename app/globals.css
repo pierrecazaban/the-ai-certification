@@ -3568,8 +3568,18 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 .xp-btn:focus-visible { outline: 3px solid var(--gold-light); outline-offset: 4px; border-radius: 999px; }
 .xp-badge { position: relative; z-index: 1; flex: none; display: grid; place-items: center; width: 48px; height: 48px; margin-right: -16px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.45)); }
 .xp-badge svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.xp-num { position: relative; font-size: 18px; font-weight: 900; line-height: 1; color: #fff; letter-spacing: -.5px;
-  text-shadow: 0 1px 0 #7A4E05, 0 -1px 0 #7A4E05, 1px 0 0 #7A4E05, -1px 0 0 #7A4E05, 0 2px 3px rgba(0,0,0,.45); }
+/* Couleurs des grades, comme leurs badges dans la pyramide : gris Beginner, bleu clair Intermediate, bleu Advanced, or Legend. */
+.xp-hex { display: block; overflow: visible; }
+.xp-hex .xp-stop-a { stop-color: var(--xp-a); }
+.xp-hex .xp-stop-b { stop-color: var(--xp-b); }
+.xp-hex .xp-hex-edge { fill: var(--xp-edge); }
+.xp-hex .xp-hex-face { stroke: var(--xp-rim); stroke-width: 1.4; }
+.xp-hex .gi { fill: var(--xp-icon); }
+.xp-hex .gi-line { fill: none; stroke: var(--xp-icon); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.xp-g-dog { --xp-a: #F7F7F5; --xp-b: #BEBEB9; --xp-edge: #6E6E6A; --xp-rim: #FFFFFF; --xp-icon: #8C8C88; }
+.xp-g-intermediate { --xp-a: #F1F6FF; --xp-b: #9FB8E8; --xp-edge: #2C4A8A; --xp-rim: #FFFFFF; --xp-icon: #1F3A75; }
+.xp-g-advanced { --xp-a: #6E93E0; --xp-b: #22407F; --xp-edge: #0E1D40; --xp-rim: #A9C2F2; --xp-icon: #E3BC63; }
+.xp-g-master { --xp-a: #FFE7A3; --xp-b: #C98A12; --xp-edge: #7A4E05; --xp-rim: #FFF3CC; --xp-icon: #17274C; }
 .xp-track { position: relative; flex: 1; min-width: 0; height: 24px; border-radius: 999px; overflow: hidden; background: #0C1730;
   box-shadow: inset 0 2px 4px rgba(0,0,0,.6), 0 0 0 2px rgba(255,255,255,.16); }
 /* Le remplissage part sous le badge (16 px), puis suit l'avancement ; il glisse depuis zéro à l'affichage. */
@@ -3577,8 +3587,16 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
   background: linear-gradient(180deg, #FFE69A 0%, #F6C043 45%, #E39A17 100%); box-shadow: inset 0 -2px 0 rgba(122,78,5,.35);
   transform-origin: left center; animation: xp-fill 1s cubic-bezier(.22, 1, .36, 1) both; }
 .xp-fill::after { content: ''; position: absolute; left: 6px; right: 6px; top: 3px; height: 6px; border-radius: 999px; background: rgba(255,255,255,.45); }
-.xp-text { position: absolute; inset: 0 8px 0 22px; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #fff; white-space: nowrap;
-  letter-spacing: .2px; text-shadow: 0 1px 2px rgba(0,0,0,.85), 0 0 1px #000; }
+.xp-text { position: absolute; inset: 0 22px 0 24px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 800;
+  color: #fff; white-space: nowrap; letter-spacing: .2px; text-shadow: 0 1px 2px rgba(0,0,0,.85), 0 0 1px #000; }
+.xp-grade { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; }
+/* La prochaine récompense au bout de la barre : le cadeau, ou le badge du grade suivant ; le cadeau atteint saute. */
+.xp-goal { position: relative; z-index: 1; flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin-left: -16px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.45)); }
+.xp-goal img { display: block; width: 34px; height: auto; }
+.xp-goal.is-ready { animation: xp-ready 1.4s ease-in-out infinite; }
+.xp-goal.is-ready::after { content: '!'; position: absolute; top: -4px; right: -4px; width: 16px; height: 16px; border-radius: 50%; background: #E5484D; color: #fff;
+  font-size: 11px; font-weight: 900; line-height: 16px; text-align: center; }
+@keyframes xp-ready { 0%, 100% { transform: none; } 50% { transform: translateY(-3px) scale(1.08); } }
 @keyframes xp-fill { from { transform: scaleX(0); } }
 /* Niveau passé depuis la dernière visite : le badge saute et « Level up! » s'affiche un instant. */
 .xp.is-up .xp-badge { animation: xp-pop .7s cubic-bezier(.34, 1.56, .64, 1) 3; }
@@ -3588,9 +3606,17 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 @keyframes xp-up { 0% { opacity: 0; transform: translateY(6px); } 12%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
 .xp-panel { position: absolute; z-index: 60; top: calc(100% + 10px); left: 0; width: min(360px, calc(100vw - 32px)); padding: 16px 16px 10px; border-radius: 16px;
   background: #fff; color: var(--navy); box-shadow: 0 18px 40px rgba(10,20,45,.28); text-align: left; }
-.xp-panel-head { display: grid; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid #E6EAF3; }
+.xp-panel-head { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid #E6EAF3; }
+.xp-panel-head > div { display: grid; gap: 2px; min-width: 0; }
 .xp-panel-head strong { font-size: 18px; }
 .xp-panel-head span { font-size: 13px; color: #55627F; }
+.xp-gift { display: flex; align-items: center; gap: 12px; margin: 10px 0 2px; padding: 10px 12px; border-radius: 12px; background: #FFF8E6; border: 1px solid #F3DFA6; }
+.xp-gift > div { display: grid; gap: 4px; min-width: 0; }
+.xp-gift strong { font-size: 14px; }
+.xp-gift small { font-size: 12px; color: #8A6A1E; }
+.xp-gift form { margin: 2px 0 0; }
+.xp-gift.is-claimed { background: #EEF8F1; border-color: #BFE3CA; }
+.xp-ladder { margin: 6px 0 4px; font-size: 12px; color: #7A86A1; line-height: 1.45; }
 .xp-rules { list-style: none; margin: 0; padding: 0; }
 .xp-rules li { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; padding: 9px 0; border-bottom: 1px solid #F0F2F8; font-size: 13.5px; }
 .xp-rules li:last-child { border-bottom: 0; }
@@ -3604,9 +3630,8 @@ a.sc-day:hover::after { color: var(--navy); transform: translateX(2px); }
 @media (max-width: 640px) {
   .xp, .cx-header-admin .xp { order: 9; flex: 1 0 100%; min-width: 0; margin: 2px 0 0; }
   .xp-badge { width: 44px; height: 44px; }
-  .xp-num { font-size: 17px; }
   .xp-track { height: 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .xp-fill, .xp.is-up .xp-badge, .xp-up { animation: none; }
+  .xp-fill, .xp.is-up .xp-badge, .xp-up, .xp-goal.is-ready { animation: none; }
 }

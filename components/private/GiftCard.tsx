@@ -1,24 +1,18 @@
 import { claimGiftAction } from '@/lib/privateActions';
-import { GIFT_CENTS, GIFT_CURRENCY, GIFT_NEEDED, type GiftReason, type GiftStatus } from '@/lib/gift';
+import { GIFT_CENTS, GIFT_CURRENCY, type GiftStatus } from '@/lib/gift';
+import { GIFT_XP } from '@/lib/xp';
 import { GiftInvite } from '@/components/private/GiftClient';
 
-// Cadeau de bienvenue (29/11) : 100 € bloqués dans le solde, débloqués par 3 ambassadeurs venus de nouvelles écoles.
+// Cadeau de bienvenue (29/11) : 100 € bloqués dans le solde, débloqués à GIFT_XP (400 XP) depuis le 03/12.
+// Carte MASQUÉE depuis le 03/12 au soir (demande de Pierre) : le cadeau est sur la barre d'XP ; giftAmount sert toujours.
 
 export const giftAmount = () =>
   new Intl.NumberFormat('en-GB', { style: 'currency', currency: GIFT_CURRENCY, minimumFractionDigits: 2 }).format(GIFT_CENTS / 100);
 
-// Peu de texte (29/11, sa demande) : « Eligible » ou « Not eligible » ; la raison reste au survol.
-const REASON: Record<GiftReason, string> = {
-  '': 'Eligible',
-  personal: 'Personal address, not a school one',
-  same_school: 'Same school as yours',
-  smartmail: 'School already reached by The AI Certification',
-  taken: 'School already brought by another ambassador',
-};
-
 export default function GiftCard({ gift, inviteUrl, preview }: { gift: GiftStatus; inviteUrl: string; preview: boolean }) {
   const amount = giftAmount();
-  const count = Math.min(gift.count, GIFT_NEEDED);
+  const steps = GIFT_XP / 100;
+  const count = Math.min(steps, Math.floor(gift.xp / 100));
   return (
     <section id="gift" className="cx-card gift">
       <div className="gift-head">
@@ -31,27 +25,14 @@ export default function GiftCard({ gift, inviteUrl, preview }: { gift: GiftStatu
       </div>
       {/* Toujours là (29/11) : la progression, les filleuls et le lien d'invitation, avant comme après le cadeau. */}
       <p className="help">
-        {gift.claimedAt ? <>{amount} added to your balance.</> : <>Invite <b>{GIFT_NEEDED} people from other schools</b> (1 max per school) to get {amount}.</>}
+        {gift.claimedAt ? <>{amount} added to your balance.</> : <>Reach <b>{GIFT_XP} XP</b> to get {amount}: +100 XP for each person you bring, +100 XP for connecting your LinkedIn.</>}
       </p>
       <div className="gift-progress">
         <div className="gift-steps" aria-hidden="true">
-          {Array.from({ length: GIFT_NEEDED }, (_, i) => <span key={i} className={i < count ? 'on' : ''} />)}
+          {Array.from({ length: steps }, (_, i) => <span key={i} className={i < count ? 'on' : ''} />)}
         </div>
-        <span><b>{count}</b> of {GIFT_NEEDED}</span>
+        <span><b>{Math.min(gift.xp, GIFT_XP)}</b> / {GIFT_XP} XP</span>
       </div>
-      {(gift.people.length > 0 || gift.waiting > 0) && (
-        <ul className="gift-people">
-          {gift.people.map((p, i) => (
-            <li key={i} className={p.eligible ? 'ok' : ''}>
-              <span><strong>{p.name}</strong>{p.school && <small> · {p.school}</small>}</span>
-              <small title={p.eligible ? undefined : REASON[p.reason]}>{p.eligible ? 'Eligible' : 'Not eligible'}</small>
-            </li>
-          ))}
-          {gift.waiting > 0 && (
-            <li className="wait"><span>{gift.waiting} invited</span><small>Waiting</small></li>
-          )}
-        </ul>
-      )}
       {gift.ready && !gift.claimedAt && (
         <form action={claimGiftAction}>
           <button className="btn btn-green" type="submit" disabled={preview}>Add {amount} to my balance</button>

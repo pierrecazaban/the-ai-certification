@@ -1,6 +1,6 @@
 import DeleteShortButton from '@/components/private/DeleteShortButton';
-import { gradeOf } from '@/lib/grades';
-import { ambassadorXp } from '@/lib/xp';
+import { GRADE_LABEL, gradeOf } from '@/lib/grades';
+import { ambassadorXp, GIFT_XP } from '@/lib/xp';
 import XpBar from '@/components/private/XpBar';
 import { AdminHeader, TeamHeader } from '@/components/private/ConsoleHeaders';
 import type { User } from '@/lib/auth';
@@ -14,8 +14,8 @@ import ShortInvite from '@/components/private/ShortInvite';
 import AmbProspection from '@/components/private/AmbProspection';
 import AmbLinkedInGate from '@/components/private/AmbLinkedInGate';
 import { linkedInGate } from '@/lib/prospection';
-import { giftStatus, GIFT_NEEDED } from '@/lib/gift';
-import GiftCard, { giftAmount } from '@/components/private/GiftCard';
+import { giftStatus } from '@/lib/gift';
+import { giftAmount } from '@/components/private/GiftCard';
 import { GiftPopup } from '@/components/private/GiftClient';
 
 // Ambassador space, rendered by app/[locale]/page.tsx for signed-in ambassadors only. Server-rendered, no client code.
@@ -45,8 +45,8 @@ const MESSAGES: Record<string, string> = {
   short_deleted: 'Ambassador deleted everywhere.',
   short_pending: 'Ambassador removed from the site. Their Smart Mail account will be erased as soon as Smart Mail is updated.',
   master_refused: 'Only a Legend can make someone of their branch a Legend.',
-  gift_claimed: 'Welcome gift added to your balance. You can withdraw it now.',
-  gift_locked: 'Your welcome gift unlocks once 3 people from new schools are on their Dashboard.',
+  gift_claimed: 'Welcome gift added to your balance.',
+  gift_locked: `Your welcome gift unlocks at ${GIFT_XP} XP.`,
   gift_already: 'Your welcome gift is already in your balance.',
 };
 
@@ -65,8 +65,13 @@ export default async function TeamConsole({ user, params }: { user: User; params
   // Lien d'invitation du jour (01/12) : le code au bout du lien change chaque jour, celui d'hier ne marche plus.
   const [code, xp] = await Promise.all([inviteCodeOfDay(user.id), ambassadorXp(user.id)]);
   const inviteUrl = `${BASE()}/${code}`;
-  // Barre d'XP (03/12, demande de Pierre) : en haut de l'espace, pour chaque ambassadeur ; l'admin voit la sienne.
-  const xpBar = <XpBar level={xp.level} xp={xp.xp} from={xp.from} to={xp.to} lines={xp.lines} />;
+  // Barre d'XP (03/12, demande de Pierre) : en haut de l'espace, pour chaque ambassadeur ; l'admin voit la sienne. Le grade
+  // au lieu d'un niveau, et le cadeau de 100 € à GIFT_XP, réclamé depuis la barre (sa carte est masquée).
+  const gift = await giftStatus(user.id, xp.xp);
+  const xpBar = (
+    <XpBar grade={xp.grade} gradeLabel={GRADE_LABEL[xp.grade]} xp={xp.xp} goal={xp.goal} giftAt={GIFT_XP} amount={giftAmount()}
+      gift={gift.claimedAt ? 'claimed' : gift.ready ? 'ready' : 'locked'} preview={user.role === 'admin'} lines={xp.lines} />
+  );
   // Page plein écran LinkedIn (26/11) : à chaque arrivée tant que le LinkedIn ne prospecte pas, sauf « Not now » (?ensuite=1).
   // Jamais au retour d'une action (?msg=…, virement, coordonnées bancaires…) : l'ambassadeur doit voir sa confirmation.
   // L'admin (26/11, « sur Ambassador view aussi ») y arrive lui aussi, dans les mêmes cas. Depuis le 02/12 ce n'est plus
@@ -95,9 +100,9 @@ export default async function TeamConsole({ user, params }: { user: User; params
             « Payouts » depuis le 03/12 (à sa demande). */}
         <div id="earnings" className="cx-anchor">
           {msg && <p className="price-alert" role="status">{msg}</p>}
-          <Earnings userId={user.id} inviteUrl={inviteUrl} preview={user.role === 'admin'} />
+          <Earnings userId={user.id} gift={gift} preview={user.role === 'admin'} />
         </div>
-        {tab === 'overview' && <Overview user={user} inviteUrl={inviteUrl} />}
+        <div id="network" className="cx-anchor">{tab === 'overview' && <Overview user={user} inviteUrl={inviteUrl} />}</div>
       </main>
       )}
     </div>
@@ -207,9 +212,7 @@ async function Students({ userId }: { userId: string }) {
   );
 }
 
-async function Earnings({ userId, inviteUrl, preview }: { userId: string; inviteUrl: string; preview: boolean }) {
-  // Cadeau de bienvenue (29/11) : 100 € bloqués, montrés à côté du solde.
-  const gift = await giftStatus(userId);
+async function Earnings({ userId, gift, preview }: { userId: string; gift: Awaited<ReturnType<typeof giftStatus>>; preview: boolean }) {
   // Balance per currency (22/11): earned minus payouts asked for or paid; the ambassador withdraws any amount of it.
   const balances = await payoutBalances(userId);
   // Zero is shown in the ambassador's own currency (a US school earns in dollars), euros when nothing yet.
@@ -224,14 +227,10 @@ async function Earnings({ userId, inviteUrl, preview }: { userId: string; invite
         {/* Plus de tuile « Payout requested » (03/12, demande de Pierre : « enlève … payout requests ») : il n'y a plus de
             bouton de retrait dans l'espace. */}
         <div className="cx-kpi"><span>Paid to you</span><strong>{sum('paid')}</strong></div>
-        {/* Toujours là (29/11), aussi une fois le cadeau récupéré. */}
-        <a className="cx-kpi gift-kpi" href="#gift">
-          <img className="gift-kpi-img" src="/cadeau/cadeau.webp" alt="" width={44} height={42} /><span>Welcome gift</span><strong>{giftAmount()}</strong>
-          <small>{gift.claimedAt ? 'In your balance' : `${Math.min(gift.count, GIFT_NEEDED)} of ${GIFT_NEEDED}`}</small>
-        </a>
+        {/* Tuile et carte « Welcome gift » masquées (03/12, demande de Pierre) : le cadeau est sur la barre d'XP, en haut, et
+            s'ajoute au solde depuis elle. GiftCard reste dans le code pour la remettre au besoin. */}
       </div>
-      {!gift.claimedAt && !preview && <GiftPopup amount={giftAmount()} count={Math.min(gift.count, GIFT_NEEDED)} needed={GIFT_NEEDED} />}
-      <GiftCard gift={gift} inviteUrl={inviteUrl} preview={preview} />
+      {!gift.claimedAt && !preview && <GiftPopup amount={giftAmount()} xp={gift.xp} need={GIFT_XP} />}
     </>
   );
 }

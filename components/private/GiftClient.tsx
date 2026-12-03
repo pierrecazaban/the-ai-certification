@@ -31,7 +31,10 @@ export function GiftInvite({ inviteUrl: firstUrl }: { inviteUrl: string }) {
   );
 }
 
-export function GiftPopup({ amount, count, needed }: { amount: string; count: number; needed: number }) {
+export function GiftPopup({ amount, xp, need }: { amount: string; xp: number; need: number }) {
+  // 400 XP (03/12) : une case par tranche de 100 XP ; le bouton mène à « Invite someone » de la pyramide (carte masquée).
+  const steps = Math.max(1, Math.round(need / 100));
+  const count = Math.min(steps, Math.floor(xp / 100));
   const [open, setOpen] = useState(false);
   useEffect(() => {
     try {
@@ -54,11 +57,11 @@ export function GiftPopup({ amount, count, needed }: { amount: string; count: nu
         <img className="gift-pop-hero" src="/cadeau/kai-billets.webp" alt="" width={900} height={1005} />
         <span className="eyebrow">Welcome gift</span>
         <strong id="gift-pop-title" className="gift-pop-amount">{amount}</strong>
-        <p>Invite <b>{needed} people from other schools</b> (1 max per school) to get it.</p>
-        <div className="gift-steps" aria-label={`${count} of ${needed}`}>
-          {Array.from({ length: needed }, (_, i) => <span key={i} className={i < count ? 'on' : ''} />)}
+        <p>Reach <b>{need} XP</b> to get it: +100 XP for each person you bring, +100 XP for connecting your LinkedIn.</p>
+        <div className="gift-steps" aria-label={`${Math.min(xp, need)} of ${need} XP`}>
+          {Array.from({ length: steps }, (_, i) => <span key={i} className={i < count ? 'on' : ''} />)}
         </div>
-        <a className="btn btn-green" href="#gift" onClick={() => setOpen(false)}>Invite people</a>
+        <a className="btn btn-green" href="#network" onClick={() => setOpen(false)}>Invite people</a>
       </div>
     </div>
   );
