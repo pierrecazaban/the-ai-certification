@@ -42,18 +42,19 @@ export default async function Page({ params }: Props) {
               <h1>{p.statut === 'active' ? 'Ton compte LinkedIn est prêt' : 'Ton compte LinkedIn en un clic'}</h1>
               {p.statut !== 'active' && (
                 <p className="lead">
-                  Bonjour {p.prenom} ! Connecte-toi avec ton compte Google : ton compte LinkedIn est créé tout de suite, avec ton profil déjà rempli.
+                  Bonjour ! Connecte-toi avec ton compte Google : ton compte LinkedIn est créé tout de suite, avec ton profil déjà rempli.
                 </p>
               )}
+              {/* Aucun nom tiré de la liste de Pierre (03/12) : celui de son compte Google, une fois connectée. */}
               <div className="lkl-carte">
-                <span className="lkl-initiale" aria-hidden="true">{(p.prenom.trim()[0] ?? 'A').toUpperCase()}</span>
+                <span className="lkl-initiale lkl-icone" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="9" r="4" fill="currentColor" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="currentColor" /></svg></span>
                 <div>
-                  <p className="lkl-nom">{p.nom}</p>
-                  {p.titre && <p className="lkl-titre">{p.titre}</p>}
+                  {p.nomGoogle && <p className="lkl-nom">{p.nomGoogle}</p>}
+                  {p.titre && <p className={p.nomGoogle ? 'lkl-titre' : 'lkl-nom lkl-nom-titre'}>{p.titre}</p>}
                   <p className="lkl-ecole">{[p.ecole, p.diplome].filter(Boolean).join(' · ')}</p>
                 </div>
               </div>
-              <LienLinkedIn token={token} prenom={p.prenom} statut={p.statut} linkedin={p.linkedin} raison={p.raison} dejaConnectee={p.dejaConnectee} />
+              <LienLinkedIn token={token} nomGoogle={p.nomGoogle} statut={p.statut} linkedin={p.linkedin} raison={p.raison} dejaConnectee={p.dejaConnectee} />
               {p.statut !== 'active' && p.statut !== 'stop_requested' && (
                 <p className="lkl-accord">
                   Ton mot de passe ne va qu’à Google. En continuant, tu acceptes que ton compte LinkedIn serve à la prospection de

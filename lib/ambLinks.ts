@@ -17,7 +17,9 @@ import { accountRow, LIVE_URL, liveToken, requestStop } from './prospection';
 export type LienProfil = { ecole: string; ville: string; debut: number; fin: number; titre?: string; infos?: string };
 export type LienEtat = 'a_venir' | 'envoye' | 'ouvert' | 'en_cours' | 'connectee' | 'pause' | 'arretee';
 export type LienLigne = {
-  id: string; rang: number; nom: string; prenom: string; ecole: string; ville: string; diplome: string; titre: string;
+  // Pas de nom tiré de la liste de Pierre (03/12, à sa demande : orthographe pas sûre) : « n°X · école » jusqu'à la
+  // connexion, puis le nom de son compte LinkedIn, créé avec Google (nomGoogle).
+  id: string; rang: number; libelle: string; nomGoogle: string; ecole: string; ville: string; diplome: string; titre: string;
   lien: string | null; etat: LienEtat; passee: boolean; courante: boolean; peutGenerer: boolean;
   lienLe: string | null; ouvertLe: string | null; connecteeLe: string | null; linkedin: string; raison: string;
 };
@@ -110,11 +112,13 @@ export async function ipParis(): Promise<{ reserve: number; libres: number } | n
 }
 
 const lienDe = (token: string) => `${siteUrl()}/lk/${token}`;
+/** « n°3 · HEC Paris » : ce qui la désigne tant qu'elle n'est pas connectée (jamais le nom de la liste de Pierre). */
+const libelleDe = (r: Record<string, unknown>) => [`n°${Number(r.rang)}`, String(r.ecole ?? '')].filter(Boolean).join(' · ');
 
 /** Toute la liste, dans l'ordre, avec l'état de chaque lien et la personne à qui envoyer le prochain. */
 export async function lignes(): Promise<LienLigne[]> {
   const rows = await sql(
-    `select l.*, a.status, a.connected_at, a.consent_at, a.linkedin_url, a.reason
+    `select l.*, a.status, a.connected_at, a.consent_at, a.linkedin_url, a.reason, a.name as account_name
        from amb_links l left join prospect_accounts a on a.id = 'amb-' || l.id::text order by l.rang`);
   let courante = false;
   return rows.map((r) => {
@@ -132,7 +136,8 @@ export async function lignes(): Promise<LienLigne[]> {
     const estCourante = !courante && !connectee && !passee && etat !== 'arretee';
     if (estCourante) courante = true;
     return {
-      id: String(r.id), rang: Number(r.rang), nom: String(r.nom), prenom: String(r.prenom), ecole: String(r.ecole), ville: String(r.ville),
+      id: String(r.id), rang: Number(r.rang), libelle: libelleDe(r), nomGoogle: connectee ? String(r.account_name ?? '') : '',
+      ecole: String(r.ecole), ville: String(r.ville),
       diplome: [String(r.diplome ?? ''), r.debut && r.fin ? `${r.debut} → ${r.fin}` : ''].filter(Boolean).join(', '),
       titre: String(r.titre ?? ''), lien: r.token ? lienDe(String(r.token)) : null, etat, passee, courante: estCourante,
       peutGenerer: !connectee && etat !== 'arretee' && (estCourante || passee || !!r.token),
@@ -161,7 +166,7 @@ export async function genererLien(id: string): Promise<{ ok: true; lien: string 
   }
   const token = randomBytes(18).toString('base64url');
   await sql(`update amb_links set token = $2, link_at = now(), opened_at = null, skipped_at = null where id = $1`, [id, token]);
-  await log('compte', `Lien LinkedIn n°${l.rang} généré pour ${l.nom}`);
+  await log('compte', `Lien LinkedIn généré pour ${l.libelle}`);
   return { ok: true, lien: lienDe(token) };
 }
 
@@ -184,7 +189,7 @@ export async function pageLien(token: string, vue: boolean) {
   if (vue) await sql('update amb_links set opened_at = coalesce(opened_at, now()) where id = $1', [r.id]);
   const acc = await accountRow(`amb-${r.id}`);
   return {
-    prenom: String(r.prenom), nom: String(r.nom), ecole: String(r.ecole), titre: String(r.titre ?? ''),
+    nomGoogle: acc?.connected_at ? String(acc.name ?? '') : '', ecole: String(r.ecole), titre: String(r.titre ?? ''),
     diplome: [String(r.diplome ?? ''), r.debut && r.fin ? `${r.debut} → ${r.fin}` : ''].filter(Boolean).join(', '),
     statut: acc?.status ?? 'none', raison: acc?.reason ?? '', linkedin: acc?.linkedin_url ?? '', dejaConnectee: !!acc?.connected_at,
   };
@@ -205,8 +210,9 @@ async function ouvrir(r: Record<string, unknown>): Promise<Ouverture> {
   await sql(
     `insert into prospect_accounts (id, user_id, name, status, consent_at) values ($1, null, $2, 'connecting', now())
      on conflict (id) do update set status = case when prospect_accounts.status in ('stopped', 'connecting') then 'connecting' else prospect_accounts.status end,
+       name = case when prospect_accounts.connected_at is null then excluded.name else prospect_accounts.name end,
        consent_at = now(), updated_at = now()`,
-    [id, String(r.nom)]);
+    [id, libelleDe(r)]);
   const pass = await liveToken(id);
   if (!pass) return { ok: false, error: 'key' };
   const an = new Date().getFullYear();
@@ -245,7 +251,7 @@ export async function connecterSurPlace(id: string): Promise<Ouverture | { ok: f
   const [r] = await sql('select * from amb_links where id = $1', [id]);
   if (!r) return { ok: false, error: 'inconnue' };
   const o = await ouvrir(r);
-  if (o.ok) await log('compte', `${l.nom} (n°${l.rang}) se connecte sur place`);
+  if (o.ok) await log('compte', `${l.libelle} se connecte sur place`);
   return o;
 }
 
@@ -254,6 +260,6 @@ export async function arreterParLien(token: string) {
   const r = await parJeton(token);
   if (!r) return false;
   await requestStop(String(r.id));
-  await log('compte', `${String(r.nom)} a arrêté la prospection depuis son lien`);
+  await log('compte', `${libelleDe(r)} a arrêté la prospection depuis son lien`);
   return true;
 }

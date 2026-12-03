@@ -18,14 +18,17 @@ const OUPS = 'Un problème est survenu. Réessaie.';
 
 type Pass = { token: string; url: string; mode: 'google' | 'connect'; profil: ProfilCreation };
 
-export default function LienLinkedIn({ token, prenom, statut, linkedin, raison, dejaConnectee }: {
-  token: string; prenom: string; statut: string; linkedin: string; raison: string; dejaConnectee: boolean;
+// `nomGoogle` : le nom de son compte LinkedIn, créé avec Google (jamais celui de la liste de Pierre, 03/12).
+export default function LienLinkedIn({ token, nomGoogle, statut, linkedin, raison, dejaConnectee }: {
+  token: string; nomGoogle: string; statut: string; linkedin: string; raison: string; dejaConnectee: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [erreur, setErreur] = useState('');
   const [pass, setPass] = useState<Pass | null>(null);
   const [fait, setFait] = useState(false);
+  const [nomFait, setNomFait] = useState(''); // le nom que LinkedIn affiche à la fin de la connexion
+  const nom = nomGoogle || nomFait;
 
   const ouvrir = async () => {
     setErreur('');
@@ -57,7 +60,7 @@ export default function LienLinkedIn({ token, prenom, statut, linkedin, raison, 
         creation={pass.mode === 'google'}
         google={pass.mode === 'google'}
         profil={pass.mode === 'google' ? pass.profil : undefined}
-        onConnected={() => { setFait(true); setPass(null); router.refresh(); }}
+        onConnected={(n) => { setNomFait(n); setFait(true); setPass(null); router.refresh(); }}
         // Un laissez-passer n'ouvre qu'une fois : « Réessayer » en demande un nouveau.
         onRetry={() => { setPass(null); void ouvrir(); }}
       />
@@ -69,7 +72,7 @@ export default function LienLinkedIn({ token, prenom, statut, linkedin, raison, 
       <div className="lkl-fait" role="status">
         <p className="lkl-fait-titre">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          C’est fait{prenom ? `, ${prenom}` : ''} !
+          C’est fait{nom ? `, ${nom}` : ''} !
         </p>
         <p>Ton compte LinkedIn est créé et connecté. Tu n’as plus rien à faire : l’assistant démarre doucement dans les prochains jours.</p>
         {linkedin && <p><a className="btn btn-ghost" href={linkedin} target="_blank" rel="noopener noreferrer">Voir mon profil LinkedIn</a></p>}

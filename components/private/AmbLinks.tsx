@@ -30,7 +30,7 @@ const ERREURS: Record<string, string> = {
 const heure = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }) : '');
 const jourHeure = (iso: string | null) => (iso ? new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 const message = (l: LienLigne) =>
-  `Salut ${l.prenom} ! Voici ton lien pour créer ton compte LinkedIn en un clic : connecte-toi avec ton compte Google, ton profil est déjà rempli.\n${l.lien}`;
+  `Salut ! Voici ton lien pour créer ton compte LinkedIn en un clic : connecte-toi avec ton compte Google, ton profil est déjà rempli.\n${l.lien}`;
 
 function Badge({ l }: { l: LienLigne }) {
   const e = l.passee ? { label: 'Passée', tone: 'muted' } : ETATS[l.etat];
@@ -82,7 +82,7 @@ export default function AmbLinks({ initiale }: { initiale: LienLigne[] }) {
   }, [lire]);
 
   const generer = async (l: LienLigne) => {
-    if (l.lien && !window.confirm(`Créer un nouveau lien pour ${l.nom} ? L’ancien ne marchera plus.`)) return;
+    if (l.lien && !window.confirm(`Créer un nouveau lien pour ${l.libelle} ? L’ancien ne marchera plus.`)) return;
     setErreur('');
     setBusy(l.id);
     try {
@@ -136,8 +136,8 @@ export default function AmbLinks({ initiale }: { initiale: LienLigne[] }) {
 
       {nouvelle && (
         <p className="al-ok" role="status">
-          <strong>{nouvelle.nom}</strong> est connectée{nouvelle.linkedin ? <> · <a href={nouvelle.linkedin} target="_blank" rel="noopener noreferrer">son profil</a></> : null}.
-          {courante ? ` Au tour de n°${courante.rang} · ${courante.nom}.` : ''}
+          <strong>{nouvelle.nomGoogle || nouvelle.libelle}</strong> est connectée{nouvelle.linkedin ? <> · <a href={nouvelle.linkedin} target="_blank" rel="noopener noreferrer">son profil</a></> : null}.
+          {courante ? ` Au tour de ${courante.libelle}.` : ''}
           <button type="button" className="al-fermer" onClick={() => setNouvelle(null)} aria-label="Fermer">×</button>
         </p>
       )}
@@ -154,7 +154,7 @@ export default function AmbLinks({ initiale }: { initiale: LienLigne[] }) {
               {courante.lien ? (
                 <>
                   <div className="al-lien">
-                    <input readOnly value={courante.lien} onFocus={(e) => e.currentTarget.select()} aria-label={`Lien de ${courante.nom}`} />
+                    <input readOnly value={courante.lien} onFocus={(e) => e.currentTarget.select()} aria-label={`Lien de ${courante.libelle}`} />
                     <button type="button" className="btn btn-ghost" onClick={() => void copier(courante, 'lien')}>{copie === `${courante.id}-lien` ? 'Copié' : 'Copier le lien'}</button>
                     <a className="btn btn-ghost al-wa" href={`https://wa.me/?text=${encodeURIComponent(message(courante))}`} target="_blank" rel="noopener noreferrer">
                       <NetworkLogo network="whatsapp" size={20} />WhatsApp
@@ -184,7 +184,7 @@ export default function AmbLinks({ initiale }: { initiale: LienLigne[] }) {
           <ul>
             {passees.map((l) => (
               <li key={l.id}>
-                <span>n°{l.rang} · <strong>{l.nom}</strong> <Badge l={l} /> {l.etat !== 'a_venir' && <small>{ETATS[l.etat].label.toLowerCase()}</small>}</span>
+                <span><strong>{l.libelle}</strong> <Badge l={l} /> {l.etat !== 'a_venir' && <small>{ETATS[l.etat].label.toLowerCase()}</small>}</span>
                 <span className="al-petits">
                   {l.lien && <button type="button" onClick={() => void copier(l, 'lien')}>{copie === `${l.id}-lien` ? 'Copié' : 'Copier le lien'}</button>}
                   {l.lien && <a href={`https://wa.me/?text=${encodeURIComponent(message(l))}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
@@ -207,7 +207,7 @@ export default function AmbLinks({ initiale }: { initiale: LienLigne[] }) {
                 {liste.map((l) => (
                   <tr key={l.id} className={l.courante ? 'al-ligne-courante' : undefined}>
                     <td className="num">{l.rang}</td>
-                    <td><strong>{l.nom}</strong>{l.linkedin && <small><a href={l.linkedin} target="_blank" rel="noopener noreferrer">profil LinkedIn</a></small>}</td>
+                    <td>{l.nomGoogle ? <strong>{l.nomGoogle}</strong> : <span className="al-sub">pas encore connectée</span>}{l.linkedin && <small><a href={l.linkedin} target="_blank" rel="noopener noreferrer">profil LinkedIn</a></small>}</td>
                     <td>{l.ecole}<small>{l.ville}</small></td>
                     <td><Badge l={l} />{l.etat === 'pause' && l.raison ? <small>{l.raison}</small> : null}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>{jourHeure(l.connecteeLe) || '—'}</td>

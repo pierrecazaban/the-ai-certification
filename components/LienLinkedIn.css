@@ -27,3 +27,7 @@
 .lkl-fait-titre svg { width: 26px; height: 26px; color: #B8862B; }
 .lkl-petit { font-size: 14px; }
 .lkl-info { position: relative; z-index: 1; max-width: 460px; font-size: 15px; color: #2B3A5C; }
+/* Sans nom (03/12) : une silhouette au lieu de l'initiale, et le titre du profil en première ligne. */
+.lkl-icone { background: #E9EFFD; color: #9aa8c4; }
+.lkl-icone svg { width: 30px; height: 30px; }
+.lkl-nom-titre { font-size: 16px; line-height: 1.35; }

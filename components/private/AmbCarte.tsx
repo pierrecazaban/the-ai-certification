@@ -27,14 +27,15 @@ const SUIVANTE_APRES_MS = 6000;
 
 type Pass = { token: string; url: string; mode: 'google' | 'connect'; profil: ProfilCreation };
 
+// Aucun nom tiré de la liste de Pierre (03/12, orthographe pas sûre) : le numéro, le titre et l'école. Son nom exact
+// vient de son compte Google, affiché une fois connectée.
 function Carte({ l }: { l: LienLigne }) {
   return (
     <div className="lkl-carte al-carte">
-      <span className="lkl-initiale" aria-hidden="true">{(l.prenom.trim()[0] ?? 'A').toUpperCase()}</span>
+      <span className="lkl-initiale lkl-icone" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="9" r="4" fill="currentColor" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="currentColor" /></svg></span>
       <div>
         <p className="al-carte-rang">n°{l.rang}</p>
-        <p className="lkl-nom">{l.nom}</p>
-        {l.titre && <p className="lkl-titre">{l.titre}</p>}
+        {l.titre && <p className="lkl-nom lkl-nom-titre">{l.titre}</p>}
         <p className="lkl-ecole">{[l.ecole, l.diplome].filter(Boolean).join(' · ')}</p>
       </div>
     </div>
@@ -49,7 +50,7 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
 }) {
   const [cible, setCible] = useState<LienLigne | null>(null); // celle qui se connecte en ce moment
   const [pass, setPass] = useState<Pass | null>(null);
-  const [fait, setFait] = useState<LienLigne | null>(null); // celle qui vient de se connecter
+  const [fait, setFait] = useState<{ nom: string } | null>(null); // celle qui vient de se connecter (nom de son compte Google)
   const [busy, setBusy] = useState(false);
   const [erreur, setErreur] = useState('');
 
@@ -89,7 +90,7 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
           google={pass.mode === 'google'}
           profil={pass.mode === 'google' ? pass.profil : undefined}
           partage
-          onConnected={() => { setFait(cible); setPass(null); setCible(null); void relire(); }}
+          onConnected={(nom) => { setFait({ nom }); setPass(null); setCible(null); void relire(); }}
           // Un laissez-passer n'ouvre qu'une fois : « Réessayer » en demande un nouveau.
           onRetry={() => { const l = cible; setPass(null); void ouvrir(l); }}
         />
@@ -104,11 +105,11 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
         <div className="lkl-fait al-fait" role="status">
           <p className="lkl-fait-titre">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            C’est fait, {fait.prenom} !
+            C’est fait{fait.nom ? `, ${fait.nom}` : ''} !
           </p>
           <p>Ton compte LinkedIn est créé et connecté. Tu n’as plus rien à faire.</p>
           {courante ? (
-            <p className="al-petits"><button type="button" onClick={() => setFait(null)}>Suivante maintenant : n°{courante.rang} · {courante.nom}</button></p>
+            <p className="al-petits"><button type="button" onClick={() => setFait(null)}>Suivante maintenant : n°{courante.rang}</button></p>
           ) : <p className="al-sub">C’était la dernière de la liste.</p>}
         </div>
       </div>
