@@ -16,7 +16,7 @@ const REASON: Record<GiftReason, string> = {
   taken: 'School already brought by another ambassador',
 };
 
-export default function GiftCard({ gift, inviteUrl, code, preview }: { gift: GiftStatus; inviteUrl: string; code: string; preview: boolean }) {
+export default function GiftCard({ gift, inviteUrl, preview }: { gift: GiftStatus; inviteUrl: string; preview: boolean }) {
   const amount = giftAmount();
   const count = Math.min(gift.count, GIFT_NEEDED);
   return (
@@ -57,7 +57,7 @@ export default function GiftCard({ gift, inviteUrl, code, preview }: { gift: Gif
           <button className="btn btn-green" type="submit" disabled={preview}>Add {amount} to my balance</button>
         </form>
       )}
-      <GiftInvite inviteUrl={inviteUrl} code={code} />
+      <GiftInvite inviteUrl={inviteUrl} />
     </section>
   );
 }

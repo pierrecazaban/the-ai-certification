@@ -4,7 +4,7 @@ import { AdminHeader, TeamHeader } from '@/components/private/ConsoleHeaders';
 import type { User } from '@/lib/auth';
 import { sql } from '@/lib/db';
 import { ensureAmbassador, freeSchools, inviteCodeOfDay, payoutBalances, RATES, toolCodeOf } from '@/lib/team';
-import { claimSchoolAction, requestPayoutAction, saveBankAction, showInTreeAction } from '@/lib/privateActions';
+import { claimSchoolAction, showInTreeAction } from '@/lib/privateActions';
 import { siteUrl } from '@/lib/site';
 import UniversityPicker from '@/components/UniversityPicker';
 import NetworkPyramid, { type PyramidNode } from '@/components/private/NetworkPyramid';
@@ -55,7 +55,7 @@ const short = (first: string, last: string) => `${first} ${last ? `${last[0]}.` 
 const STATUS: Record<string, string> = { paid: 'Paid', held: 'Paying now', expired: 'Did not pay', canceled: 'Did not pay', failed: 'Did not pay' };
 
 export default async function TeamConsole({ user, params }: { user: User; params: Params }) {
-  const amb = await ensureAmbassador(user.id);
+  await ensureAmbassador(user.id);
   // Schools, students and the team now sit on the overview; their old addresses lead there.
   // Plus aucun montant dans l'espace ambassadeur (18/11) : l'onglet Earnings ramène à l'aperçu.
   const tab = 'overview';
@@ -85,11 +85,12 @@ export default async function TeamConsole({ user, params }: { user: User; params
       <main id="main" className="container cx-main">
         {/* Prospecter avec son LinkedIn (26/11) : la carte de l'ambassadeur ; l'admin a la sienne, qui marche pareil (02/12). */}
         <AmbProspection userId={user.id} msg={String(params.msg ?? '')} />
-        {/* Solde, retrait, commissions et virements de CHAQUE ambassadeur (26/11) : toujours là, en haut de l'espace, dès
-            l'arrivée depuis Smart Mail, même à 0. L'admin y voit le même bloc (le sien). */}
+        {/* Solde et cadeau de bienvenue de CHAQUE ambassadeur (26/11) : toujours là, en haut de l'espace, dès l'arrivée depuis
+            Smart Mail, même à 0. L'admin y voit le même bloc (le sien). Plus de cartes « Your payout », « Commissions » ni
+            « Payouts » depuis le 03/12 (à sa demande). */}
         <div id="earnings" className="cx-anchor">
           {msg && <p className="price-alert" role="status">{msg}</p>}
-          <Earnings userId={user.id} amb={amb} inviteUrl={inviteUrl} preview={user.role === 'admin'} />
+          <Earnings userId={user.id} inviteUrl={inviteUrl} preview={user.role === 'admin'} />
         </div>
         {tab === 'overview' && <Overview user={user} inviteUrl={inviteUrl} />}
       </main>
@@ -201,28 +202,15 @@ async function Students({ userId }: { userId: string }) {
   );
 }
 
-async function Earnings({ userId, amb, inviteUrl, preview }: { userId: string; amb: Record<string, any>; inviteUrl: string; preview: boolean }) {
+async function Earnings({ userId, inviteUrl, preview }: { userId: string; inviteUrl: string; preview: boolean }) {
   // Cadeau de bienvenue (29/11) : 100 € bloqués, montrés à côté du solde.
-  const [gift, code] = await Promise.all([giftStatus(userId), toolCodeOf(userId)]);
+  const gift = await giftStatus(userId);
   // Balance per currency (22/11): earned minus payouts asked for or paid; the ambassador withdraws any amount of it.
   const balances = await payoutBalances(userId);
-  // Lignes saisies par l'admin (24/11, sans vente rattachée, avec une note) et anciennes lignes nées d'une vente ; une
-  // ligne annulée ne compte plus et n'est plus montrée.
-  const lines = await sql(
-    `select cm.*, r.first_name, r.last_name, u.name as school
-     from commissions cm left join registrations r on r.id = cm.registration_id left join universities u on u.id = r.university_id
-     where cm.user_id = $1 and cm.status <> 'cancelled' order by cm.created_at desc limit 500`,
-    [userId],
-  );
-  const payouts = await sql('select * from payouts where user_id = $1 order by requested_at desc', [userId]);
   // Zero is shown in the ambassador's own currency (a US school earns in dollars), euros when nothing yet.
   const zero = money(0, balances[0]?.currency ?? 'EUR');
   const sum = (k: 'available' | 'requested' | 'paid') =>
     balances.filter((b) => b[k] > 0).map((b) => money(b[k], b.currency)).join(' · ') || zero;
-  const withdrawable = balances.filter((b) => b.available > 0);
-  const first = withdrawable[0];
-  const iban = String(amb.iban ?? '');
-  const maskedIban = iban ? `${iban.slice(0, 4)} •••• •••• ${iban.slice(-4)}` : '';
 
   return (
     <>
@@ -237,104 +225,7 @@ async function Earnings({ userId, amb, inviteUrl, preview }: { userId: string; a
         </a>
       </div>
       {!gift.claimedAt && !preview && <GiftPopup amount={giftAmount()} count={Math.min(gift.count, GIFT_NEEDED)} needed={GIFT_NEEDED} />}
-      <GiftCard gift={gift} inviteUrl={inviteUrl} code={code} preview={preview} />
-
-      <section className="cx-card cx-payout">
-        <div className="cx-payout-main">
-          <span className="eyebrow">Your payout</span>
-          <strong className="cx-payout-amount">{sum('available')}</strong>
-          <p className="help">
-            Choose how much to withdraw, up to what is available: we send it to your bank account by transfer within 48 hours.
-          </p>
-          {iban && first ? (
-            <form action={requestPayoutAction} className="form cx-payout-form">
-              <div className="field">
-                <label htmlFor="p-amount">Amount to withdraw{withdrawable.length === 1 ? ` (${first.currency})` : ''}</label>
-                <div className="cx-payout-row">
-                  <input id="p-amount" name="amount" type="number" inputMode="decimal" min="0.01" step="0.01"
-                    max={(first.available / 100).toFixed(2)} defaultValue={(first.available / 100).toFixed(2)} required />
-                  {withdrawable.length > 1 ? (
-                    <select name="currency" aria-label="Currency" defaultValue={first.currency}>
-                      {withdrawable.map((b) => <option key={b.currency} value={b.currency}>{b.currency} · up to {money(b.available, b.currency)}</option>)}
-                    </select>
-                  ) : (
-                    <input type="hidden" name="currency" value={first.currency} />
-                  )}
-                </div>
-              </div>
-              <div><button className="btn btn-green" type="submit">Ask for this payout</button></div>
-            </form>
-          ) : (
-            // Toujours cliquable (26/11) : sans IBAN ou sans solde, la réponse dit quoi faire (no_iban / nothing).
-            <form action={requestPayoutAction} className="form cx-payout-form">
-              <input type="hidden" name="currency" value={balances[0]?.currency ?? 'EUR'} />
-              <input type="hidden" name="amount" value="0" />
-              <div><button className="btn btn-green" type="submit">Ask for a payout</button></div>
-            </form>
-          )}
-          {!iban && <p className="help">Add your bank account first.</p>}
-          {iban && !first && <p className="help">Nothing available to withdraw right now.</p>}
-        </div>
-        <div className="cx-payout-bank">
-          <h3>Bank account</h3>
-          {iban && (
-            <div className="cx-bank-saved">
-              <strong>{amb.iban_holder}</strong>
-              <code>{maskedIban}</code>
-            </div>
-          )}
-          {iban ? (
-            <details className="cx-setting-edit">
-              <summary className="btn btn-sm">Change</summary>
-              <BankForm holder={amb.iban_holder ?? ''} iban={iban} />
-            </details>
-          ) : (
-            <BankForm holder="" iban="" />
-          )}
-        </div>
-      </section>
-
-      <section className="cx-card">
-        <h2>Commissions</h2>
-        <p className="help">Your commissions are added here by The AI Certification. You can withdraw them whenever you want.</p>
-        <div className="cx-scroll">
-          <table className="cx-table">
-            <thead><tr><th>Date</th><th>Commission</th><th className="num">Amount</th></tr></thead>
-            <tbody>
-              {lines.map((l) => (
-                <tr key={l.id}>
-                  <td>{day(l.created_at)}</td>
-                  <td>
-                    {l.registration_id ? (
-                      <><strong>{short(l.first_name ?? '', l.last_name ?? '') || 'Student'}</strong><small>{[l.school, `${l.rate_bp / 100} %${l.level === 2 ? ' (your invitee)' : l.level === 3 ? ' (2nd level)' : ''}`].filter(Boolean).join(' · ')}</small></>
-                    ) : (
-                      <strong>{l.label || 'Commission'}</strong>
-                    )}
-                  </td>
-                  <td className="num">{money(l.amount_cents, l.currency)}</td>
-                </tr>
-              ))}
-              {lines.length === 0 && <tr><td colSpan={3} className="empty">No commission yet.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {payouts.length > 0 && (
-        <section className="cx-card">
-          <h2>Payouts</h2>
-          <div className="cx-scroll">
-          <table className="cx-table">
-            <thead><tr><th>Requested</th><th className="num">Amount</th><th>Status</th></tr></thead>
-            <tbody>
-              {payouts.map((p) => (
-                <tr key={p.id}><td>{day(p.requested_at)}</td><td className="num">{money(p.amount_cents, p.currency)}</td><td>{p.status === 'paid' ? `Sent ${day(p.paid_at)}` : p.status === 'refused' ? 'Refused: the amount is back in your balance' : 'On its way (within 48 h)'}</td></tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        </section>
-      )}
+      <GiftCard gift={gift} inviteUrl={inviteUrl} preview={preview} />
     </>
   );
 }
@@ -574,20 +465,3 @@ function ShortTree({ user, short }: { user: User; short: Awaited<ReturnType<type
 }
 
 const LEVEL_RATE = (level: number) => (level === 1 ? RATES.parent : level === 2 ? RATES.grandparent : 0);
-
-// Bank account form: shown directly while no IBAN is saved, behind "Change" afterwards.
-function BankForm({ holder, iban }: { holder: string; iban: string }) {
-  return (
-    <form className="form" action={saveBankAction}>
-      <div className="field">
-        <label htmlFor="b-holder">Account holder</label>
-        <input id="b-holder" name="holder" defaultValue={holder} autoComplete="name" required />
-      </div>
-      <div className="field">
-        <label htmlFor="b-iban">IBAN</label>
-        <input id="b-iban" name="iban" defaultValue={iban} placeholder="FR76 3000 6000 0112 3456 7890 189" required />
-      </div>
-      <div><button className="btn btn-sm" type="submit">Save bank account</button></div>
-    </form>
-  );
-}
