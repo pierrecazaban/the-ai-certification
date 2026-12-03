@@ -33,3 +33,9 @@
 .al-google .lkl-accord { margin: 0; max-width: 520px; }
 .al-zone .lk-live { width: 100%; max-width: 520px; }
 .al-fait { justify-items: start; text-align: left; }
+/* Cadre de la photo de profil (03/12) : le même que dans l'espace ambassadeur, sur la largeur de la carte ; glisser une photo
+   dessus l'encadre en or. */
+.al-photo { width: 100%; max-width: 460px; box-sizing: border-box; background: #fff; }
+.al-photo-survol { border-color: var(--gold-mid); border-style: solid; background: #FBF6EA; }
+.al-carte .lkl-icone { overflow: hidden; }
+.al-carte .lkl-icone img { width: 100%; height: 100%; object-fit: cover; }

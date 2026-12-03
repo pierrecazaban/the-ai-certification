@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ChangeEvent, type DragEvent, type ReactNode } from 'react';
 import { surPlaceConnecterAction } from '@/lib/ambLinksActions';
 import type { LienLigne } from '@/lib/ambLinks';
 import LinkedInLive, { type ProfilCreation } from '@/components/private/LinkedInLive';
-import { GoogleLogo, TEXTS_FR, TEXTS_GOOGLE_FR } from '@/components/private/AmbLinkedInConnect';
+import { GoogleLogo, reduirePhoto, TEXTS_FR, TEXTS_GOOGLE_FR } from '@/components/private/AmbLinkedInConnect';
 import '@/components/private/LinkedInLive.css';
 import '@/components/LienLinkedIn.css';
 
@@ -30,10 +30,10 @@ type Pass = { token: string; url: string; mode: 'google' | 'connect'; profil: Pr
 
 // Aucun nom tiré de la liste de Pierre (03/12, orthographe pas sûre) : le numéro, le titre et l'école. Son nom exact
 // vient de son compte Google, affiché une fois connectée.
-function Carte({ l }: { l: LienLigne }) {
+function Carte({ l, photo = '' }: { l: LienLigne; photo?: string }) {
   return (
     <div className="lkl-carte al-carte">
-      <span className="lkl-initiale lkl-icone" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="9" r="4" fill="currentColor" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="currentColor" /></svg></span>
+      <span className="lkl-initiale lkl-icone" aria-hidden="true">{photo ? <img src={photo} alt="" /> : <svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="9" r="4" fill="currentColor" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="currentColor" /></svg>}</span>
       <div>
         <p className="al-carte-rang">n°{l.rang}</p>
         {l.titre && <p className="lkl-nom lkl-nom-titre">{l.titre}</p>}
@@ -54,6 +54,12 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
   const [fait, setFait] = useState<{ nom: string } | null>(null); // celle qui vient de se connecter (nom de son compte Google)
   const [busy, setBusy] = useState(false);
   const [erreur, setErreur] = useState('');
+  // Sa photo de profil (03/12, demande de Pierre : « un cadre pour qu'elle puisse mettre la photo de profil qu'elle veut »),
+  // facultative : choisie ou glissée dans le cadre, recadrée en carré et réduite ici, puis posée sur LinkedIn par le serveur
+  // de Paris (étape photo de l'accueil, sinon sur le profil). Rien n'est gardé : effacée à la carte suivante.
+  const [photo, setPhoto] = useState('');
+  const [erreurPhoto, setErreurPhoto] = useState('');
+  const [survol, setSurvol] = useState(false);
 
   // « C'est fait » quelques secondes, puis la carte de la suivante.
   useEffect(() => {
@@ -62,14 +68,29 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
     return () => clearTimeout(t);
   }, [fait]);
   // Une autre ambassadrice en cours (connectée par son lien, passée) : l'erreur de la précédente ne reste pas affichée.
-  useEffect(() => { setErreur(''); }, [courante?.id]);
+  useEffect(() => { setErreur(''); setPhoto(''); setErreurPhoto(''); }, [courante?.id]);
+
+  const prendrePhoto = async (f: File | undefined) => {
+    if (!f) return;
+    setErreurPhoto('');
+    if (!f.type.startsWith('image/') && !/\.(jpe?g|png|webp|heic|heif)$/i.test(f.name)) { setErreurPhoto('Ce fichier n’est pas une photo.'); return; }
+    try {
+      const r = await reduirePhoto(f);
+      if (r === 'petite') setErreurPhoto('Cette photo est trop petite : choisis-en une d’au moins 300 × 300 pixels.');
+      else setPhoto(r);
+    } catch {
+      setErreurPhoto('Cette photo n’a pas pu être lue. Choisis une photo JPEG ou PNG.');
+    }
+  };
+  const choisir = (ev: ChangeEvent<HTMLInputElement>) => { const f = ev.target.files?.[0]; ev.target.value = ''; void prendrePhoto(f); };
+  const deposer = (ev: DragEvent<HTMLElement>) => { ev.preventDefault(); setSurvol(false); void prendrePhoto(ev.dataTransfer.files?.[0]); };
 
   const ouvrir = async (l: LienLigne) => {
     setErreur('');
     setBusy(true);
     try {
       const r = await surPlaceConnecterAction(l.id);
-      if (r.ok) { setCible(l); setPass({ token: r.token, url: r.url, mode: r.mode, profil: r.profil }); }
+      if (r.ok) { setCible(l); setPass({ token: r.token, url: r.url, mode: r.mode, profil: { ...r.profil, ...(photo ? { photo } : {}) } }); }
       else if (r.error === 'deja') await relire();
       else setErreur(ERREURS[r.error] ?? OUPS);
     } catch {
@@ -82,7 +103,7 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
   if (pass && cible) {
     return (
       <div className="al-zone">
-        <Carte l={cible} />
+        <Carte l={cible} photo={photo} />
         <LinkedInLive
           wsUrl={pass.url}
           token={pass.token}
@@ -91,7 +112,7 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
           google={pass.mode === 'google'}
           profil={pass.mode === 'google' ? pass.profil : undefined}
           partage
-          onConnected={(nom) => { setFait({ nom }); setPass(null); setCible(null); void relire(); }}
+          onConnected={(nom) => { setFait({ nom }); setPass(null); setCible(null); setPhoto(''); void relire(); }}
           // Un laissez-passer n'ouvre qu'une fois : « Réessayer » en demande un nouveau.
           onRetry={() => { const l = cible; setPass(null); void ouvrir(l); }}
         />
@@ -123,7 +144,22 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
 
   return (
     <div className="al-zone">
-      <Carte l={courante} />
+      <Carte l={courante} photo={photo} />
+      <label
+        className={`lk-photo al-photo${survol ? ' al-photo-survol' : ''}`}
+        onDragOver={(ev) => { ev.preventDefault(); setSurvol(true); }}
+        onDragLeave={() => setSurvol(false)}
+        onDrop={deposer}
+      >
+        <span className="lk-photo-rond" aria-hidden="true">{photo ? <img src={photo} alt="" /> : <svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="9" r="4" fill="currentColor" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="currentColor" /></svg>}</span>
+        <span className="lk-photo-texte">
+          <span className="lk-photo-btn">{photo ? 'Changer la photo' : 'Ajouter ma photo de profil'}</span>
+          <span className="lk-photo-hint">Facultatif. Choisis une photo ou glisse-la ici : elle sera ta photo LinkedIn.</span>
+        </span>
+        <input type="file" accept="image/jpeg,image/png,image/heic,image/heif,image/webp" onChange={choisir} className="lk-photo-input" />
+      </label>
+      {photo && <p className="al-petits"><button type="button" onClick={() => setPhoto('')}>Retirer la photo</button></p>}
+      {erreurPhoto && <p className="help" role="alert">{erreurPhoto}</p>}
       <div className="al-google">
         <button type="button" className="btn btn-green lk-gate-btn lkl-btn" disabled={busy} onClick={() => void ouvrir(courante)}>
           <GoogleLogo />

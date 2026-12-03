@@ -161,7 +161,7 @@ export function oublierProfilCreation() {
 }
 
 /** La photo choisie, recadrée en carré au centre (LinkedIn l'affiche dans un rond) et réduite : environ 100 à 200 Ko. */
-async function reduirePhoto(fichier: File): Promise<string | 'petite'> {
+export async function reduirePhoto(fichier: File): Promise<string | 'petite'> {
   const url = URL.createObjectURL(fichier);
   try {
     const img = await new Promise<HTMLImageElement>((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
