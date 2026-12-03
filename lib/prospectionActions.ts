@@ -31,6 +31,18 @@ export async function prospectContactAction(formData: FormData) {
   back('pc_saved', 'contacts');
 }
 
+/**
+ * La même chose sans recharger la page (03/12) : appelée par les boutons de components/private/ContactQuick.tsx, qui
+ * font disparaître la ligne tout de suite et mettent la page à jour derrière. Vrai quand le contact a bien changé.
+ */
+export async function contactStatusQuickAction(id: string, status: string) {
+  const form = new FormData();
+  form.set('id', String(id)); form.set('status', String(status));
+  await admin('prospectContactAction', form);
+  if (!UUID.test(String(id)) || (status !== 'contacted' && status !== 'invalid' && status !== 'new')) return false;
+  return setContactStatus(String(id), status);
+}
+
 /** Mettre en pause ou relancer un compte qui prospecte (celui de Pierre compris). */
 export async function prospectAccountAction(formData: FormData) {
   await admin('prospectAccountAction', formData);

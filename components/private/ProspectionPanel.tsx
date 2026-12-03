@@ -1,10 +1,11 @@
-import { prospectAccountAction, prospectContactAction, prospectSchoolAction } from '@/lib/prospectionActions';
+import { prospectAccountAction, prospectSchoolAction } from '@/lib/prospectionActions';
 import { outreachContactedAction } from '@/lib/privateActions';
 import type { Prospect } from '@/lib/outreach';
 import type { ReactNode } from 'react';
 import { accountsOverview, contactList, schoolBaseSummary } from '@/lib/prospection';
 import { contactLink, NETWORK_LABEL, type ContactNetwork } from '@/lib/contactNormalize';
 import { logoKey, NetworkLogo } from '@/components/private/NetworkLogo';
+import { ContactQuickButton, ContactRowShell } from '@/components/private/ContactQuick';
 import { sql } from '@/lib/db';
 
 // /admin › Prospection (26/11, réorganisé le 29/11) : les contacts donnés, la base d'écoles (trois onglets), les comptes
@@ -235,7 +236,7 @@ function ContactRowView({ c, done = false }: { c: ContactRow; done?: boolean }) 
   const link = contactLink(String(c.network), String(c.normalized));
   const st = CONTACT_STATUS[String(c.status)] ?? { label: String(c.status), tone: 'muted' };
   return (
-    <tr style={c.status === 'invalid' ? { opacity: 0.55 } : undefined}>
+    <ContactRowShell style={c.status === 'invalid' ? { opacity: 0.55 } : undefined}>
       <td><a href={String(c.linkedin)} target="_blank" rel="noopener noreferrer">{String(c.name || 'Profil')}</a><small>{String(c.school ?? '')}</small></td>
       <td>
         <span className="nw">
@@ -255,12 +256,13 @@ function ContactRowView({ c, done = false }: { c: ContactRow; done?: boolean }) 
           : <><span className={`cx-badge tone-${st.tone}`}>{st.label}</span><small>{when(c.created_at)}</small></>}
       </td>
       <td style={{ whiteSpace: 'nowrap' }}>
-        {!done && <ContactButton id={String(c.id)} status="contacted" label="C’est fait" green />}
-        {c.status === 'verify' && <ContactButton id={String(c.id)} status="new" label="C’est bon" />}
-        {!done && <ContactButton id={String(c.id)} status="invalid" label="Invalide" />}
-        {done && <ContactButton id={String(c.id)} status="new" label="Annuler" />}
+        {/* Instantané (03/12) : la ligne part tout de suite, la page se met à jour derrière (ContactQuick.tsx). */}
+        {!done && <ContactQuickButton id={String(c.id)} status="contacted" label="C’est fait" green />}
+        {c.status === 'verify' && <ContactQuickButton id={String(c.id)} status="new" label="C’est bon" leaves={false} />}
+        {!done && <ContactQuickButton id={String(c.id)} status="invalid" label="Invalide" />}
+        {done && <ContactQuickButton id={String(c.id)} status="new" label="Annuler" />}
       </td>
-    </tr>
+    </ContactRowShell>
   );
 }
 
@@ -281,16 +283,6 @@ function OlderRow({ p }: { p: Prospect }) {
         </form>
       </td>
     </tr>
-  );
-}
-
-function ContactButton({ id, status, label, green = false }: { id: string; status: string; label: string; green?: boolean }) {
-  return (
-    <form action={prospectContactAction} style={{ display: 'inline' }}>
-      <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="status" value={status} />
-      <button className={`btn btn-sm ${green ? 'btn-green' : 'btn-ghost'}`} type="submit">{label}</button>
-    </form>
   );
 }
 
