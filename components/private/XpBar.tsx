@@ -1,41 +1,42 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GradeIcon } from '@/components/private/GradeBadge';
 import { claimGiftAction } from '@/lib/privateActions';
-import { ADVANCED_AT, type Grade } from '@/lib/grades';
+import type { Grade } from '@/lib/grades';
 
-// Barre d'XP de l'ambassadeur (03/12) : son grade dans un badge (gris Beginner, bleu clair Intermediate, bleu Advanced, or
-// Legend : plus de niveau 1, 2, 3, demande de Pierre), la barre qui se remplit vers la prochaine récompense (le cadeau de
-// 100 € à 400 XP, ou le grade suivant), dans l'en-tête, en haut. Un clic ouvre le détail : comment gagner de l'XP, le
-// cadeau (le bouton pour l'ajouter au solde est ici depuis que sa carte est masquée). Un grade passé ou le cadeau atteint
-// depuis la dernière visite : le badge saute et une étiquette s'affiche, une fois.
+// Barre d'XP de l'ambassadeur (03/12), dans l'en-tête, en haut. Version sobre du soir (demande de Pierre : « plus pro et
+// stylé ») : pastille du grade, nom du grade et XP, barre fine dorée. Le grade vient de l'XP (lib/grades.ts GRADE_XP) : la
+// barre va du seuil du grade actuel à celui du suivant. Le cadeau de 100 € (400 XP) n'est qu'un repère sur le chemin, pas
+// un plafond. Un clic ouvre le détail : les grades et leurs seuils, le cadeau (et le bouton pour l'ajouter au solde),
+// comment gagner de l'XP. Un grade passé depuis la dernière visite : la pastille s'illumine, une fois.
+
+type Step = { grade: Grade; label: string; at: number };
 
 const RANK: Record<Grade, number> = { dog: 0, intermediate: 1, advanced: 2, master: 3 };
 
-function Hex({ grade, size }: { grade: Grade; size: number }) {
-  const id = useId().replace(/:/g, '');
+function Emblem({ grade, size = 34 }: { grade: Grade; size?: number }) {
   return (
-    <svg className={`xp-hex xp-g-${grade}`} viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
-      <defs>
-        <linearGradient id={`xpg${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" className="xp-stop-a" />
-          <stop offset="1" className="xp-stop-b" />
-        </linearGradient>
-      </defs>
-      <path className="xp-hex-edge" d="M24 2.5 43 13.2v21.6L24 45.5 5 34.8V13.2Z" />
-      <path d="M24 5.5 40.5 14.8v18.4L24 42.5 7.5 33.2V14.8Z" fill={`url(#xpg${id})`} className="xp-hex-face" />
-      <path d="M24 5.5 40.5 14.8v6.6C30 18 18 18 7.5 21.4v-6.6Z" fill="#fff" opacity=".3" />
-      <g transform="translate(24 24) scale(1.25) translate(-13 -11)"><GradeIcon grade={grade} /></g>
-    </svg>
+    <span className={`xp-em xp-em-${grade}`} style={{ width: size, height: size }} aria-hidden="true">
+      <svg viewBox="5 3 16 16" width={Math.round(size * 0.55)} height={Math.round(size * 0.55)}><GradeIcon grade={grade} /></svg>
+    </span>
   );
 }
 
-export default function XpBar({ grade, gradeLabel, xp, goal, giftAt, gift, amount, preview, lines }: {
+const GiftIcon = ({ size = 12 }: { size?: number }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
+    <path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5" />
+  </svg>
+);
+
+export default function XpBar({ grade, xp, from, to, steps, giftAt, gift, amount, preview, lines }: {
   grade: Grade;
-  gradeLabel: string;
   xp: number;
-  goal: { kind: 'gift' | 'grade'; at: number; label: string; grade?: Grade } | null;
+  from: number;
+  /** XP of the next grade, null at the top. */
+  to: number | null;
+  steps: Step[];
   giftAt: number;
   gift: 'locked' | 'ready' | 'claimed';
   amount: string;
@@ -43,24 +44,24 @@ export default function XpBar({ grade, gradeLabel, xp, goal, giftAt, gift, amoun
   lines: { label: string; each: number; count: number }[];
 }) {
   const [open, setOpen] = useState(false);
-  const [cheer, setCheer] = useState('');
+  const [up, setUp] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const pct = goal ? Math.min(100, Math.max(0, (xp / goal.at) * 100)) : 100;
   const n = (v: number) => v.toLocaleString('en-US');
+  const label = steps.find((s) => s.grade === grade)?.label ?? '';
+  const next = steps.find((s) => s.at === to && to !== null);
+  const span = to !== null ? to - from : 0;
+  const pct = to !== null && span > 0 ? Math.min(1, Math.max(0, (xp - from) / span)) : 1;
+  // Le cadeau sur la barre, seulement s'il tombe entre le grade actuel et le suivant (et pas encore ajouté au solde).
+  const giftPos = gift !== 'claimed' && to !== null && giftAt > from && giftAt < to ? (giftAt - from) / span : null;
+  const short = amount.replace(/\.00$/, '');
 
   useEffect(() => {
     try {
-      const prev = JSON.parse(localStorage.getItem('tac-xp') || 'null') as { g: number; x: number } | null;
-      if (prev && RANK[grade] > prev.g) setCheer('New grade!');
-      else if (prev && prev.x < giftAt && xp >= giftAt) setCheer(`${amount.replace(/\.00$/, '')} unlocked!`);
-      localStorage.setItem('tac-xp', JSON.stringify({ g: RANK[grade], x: xp }));
-    } catch { /* private browsing: no jump, nothing else changes */ }
-  }, [grade, xp, giftAt, amount]);
-  useEffect(() => {
-    if (!cheer) return;
-    const t = setTimeout(() => setCheer(''), 2600);
-    return () => clearTimeout(t);
-  }, [cheer]);
+      const seen = Number(localStorage.getItem('tac-xp-rank') ?? -1);
+      if (seen >= 0 && RANK[grade] > seen) { setUp(true); setTimeout(() => setUp(false), 2400); }
+      localStorage.setItem('tac-xp-rank', String(RANK[grade]));
+    } catch { /* private browsing: nothing else changes */ }
+  }, [grade]);
 
   useEffect(() => {
     if (!open) return;
@@ -72,51 +73,75 @@ export default function XpBar({ grade, gradeLabel, xp, goal, giftAt, gift, amoun
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
   }, [open]);
 
-  const goalText = goal ? `Next: ${goal.label} at ${n(goal.at)} XP` : grade === 'advanced' ? 'Next: Legend. Only a Legend can make you one.' : 'Top grade reached.';
+  const nextText = next ? `${n(Math.max(0, next.at - xp))} XP to ${next.label}` : 'Top grade';
   return (
-    <div className={`xp${cheer ? ' is-up' : ''}`} ref={ref}>
+    <div className={`xp${up ? ' is-up' : ''}${open ? ' is-open' : ''}`} ref={ref}>
       <button type="button" className="xp-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open}
-        aria-label={`${gradeLabel}, ${n(xp)} XP. ${goalText}. How to earn XP`}>
-        <span className="xp-badge"><Hex grade={grade} size={48} /></span>
-        <span className="xp-track" role="progressbar" aria-valuemin={0} aria-valuemax={goal?.at ?? xp} aria-valuenow={xp}>
-          <span className="xp-fill" style={{ ['--pn' as string]: (pct / 100).toFixed(4) }} />
-          <span className="xp-text"><span className="xp-grade">{gradeLabel}</span><span>{goal ? `${n(xp)} / ${n(goal.at)} XP` : `${n(xp)} XP`}</span></span>
+        aria-label={`${label}, ${n(xp)} XP. ${nextText}. Details`}>
+        <Emblem grade={grade} />
+        <span className="xp-body">
+          <span className="xp-row">
+            <span className="xp-name">{label}</span>
+            {gift === 'ready' && <span className="xp-ready" title={`${short} welcome gift ready: open to add it to your balance`}><GiftIcon size={11} />{short}</span>}
+            <span className="xp-val">{to !== null ? <>{n(xp)}<i> / {n(to)} XP</i></> : <>{n(xp)}<i> XP</i></>}</span>
+          </span>
+          <span className="xp-track" role="progressbar" aria-valuemin={from} aria-valuemax={to ?? xp} aria-valuenow={xp}>
+            <span className="xp-fill" style={{ width: `${(pct * 100).toFixed(2)}%` }} />
+            {giftPos !== null && (
+              <span className={`xp-mark${gift === 'ready' ? ' is-on' : ''}`} style={{ left: `${(giftPos * 100).toFixed(2)}%` }} title={`${short} welcome gift at ${n(giftAt)} XP`}>
+                <GiftIcon size={9} />
+              </span>
+            )}
+          </span>
         </span>
-        {gift === 'ready' ? (
-          <span className="xp-goal is-ready" title="Welcome gift unlocked"><img src="/cadeau/cadeau.webp" alt="" width={34} height={32} /></span>
-        ) : goal?.kind === 'gift' ? (
-          <span className="xp-goal" title={goalText}><img src="/cadeau/cadeau.webp" alt="" width={34} height={32} /></span>
-        ) : goal?.grade ? (
-          <span className="xp-goal" title={goalText}><Hex grade={goal.grade} size={34} /></span>
-        ) : null}
-        {cheer && <span className="xp-up" aria-live="polite">{cheer}</span>}
       </button>
+      {up && <span className="xp-sr" aria-live="polite">New grade: {label}</span>}
       {open && (
-        <div className="xp-panel" role="dialog" aria-label="Your XP">
+        <div className="xp-panel" role="dialog" aria-label="Your grade and XP">
           <div className="xp-panel-head">
-            <Hex grade={grade} size={40} />
-            <div><strong>{gradeLabel}</strong><span>{n(xp)} XP · {goalText}</span></div>
-          </div>
-          <div className={`xp-gift is-${gift}`}>
-            <img src="/cadeau/cadeau.webp" alt="" width={40} height={38} />
+            <Emblem grade={grade} size={44} />
             <div>
-              <strong>{gift === 'claimed' ? `${amount} welcome gift: in your balance` : gift === 'ready' ? `${amount} welcome gift unlocked!` : `${amount} welcome gift at ${n(giftAt)} XP`}</strong>
-              {gift === 'locked' && <small>{n(Math.max(0, giftAt - xp))} XP to go</small>}
-              {gift === 'ready' && (
-                <form action={claimGiftAction}><button className="btn btn-green btn-sm" type="submit" disabled={preview}>Add {amount} to my balance</button></form>
-              )}
+              <strong>{label}</strong>
+              <span>{n(xp)} XP · {nextText}</span>
             </div>
           </div>
-          <ul className="xp-rules">
+          <ol className="xp-ladder">
+            {steps.flatMap((s, i) => {
+              const after = steps[i + 1];
+              const state = RANK[s.grade] < RANK[grade] ? 'done' : s.grade === grade ? 'now' : 'todo';
+              const row = (
+                <li key={s.grade} className={`is-${state}`}>
+                  <Emblem grade={s.grade} size={26} />
+                  <span>{s.label}</span>
+                  <small>{state === 'now' ? 'You are here' : s.grade === 'master' ? `${n(s.at)} XP or named` : `${n(s.at)} XP`}</small>
+                </li>
+              );
+              // Le cadeau à sa place dans l'échelle, entre les deux grades qui l'entourent.
+              const giftHere = giftAt >= s.at && (!after || giftAt < after.at);
+              if (!giftHere) return [row];
+              return [row, (
+                <li key="gift" className={`xp-gift-row is-${gift}`}>
+                  <span className="xp-gift-ic"><GiftIcon size={13} /></span>
+                  <span>{short} welcome gift</span>
+                  {gift === 'ready' ? (
+                    <form action={claimGiftAction}><button className="btn btn-green btn-sm" type="submit" disabled={preview}>Add to balance</button></form>
+                  ) : (
+                    <small>{gift === 'claimed' ? 'In your balance' : `${n(giftAt)} XP`}</small>
+                  )}
+                </li>
+              )];
+            })}
+          </ol>
+          <div className="xp-earn">
+            <span className="xp-earn-title">How to earn XP</span>
             {lines.map((l) => (
-              <li key={l.label}>
+              <div key={l.label} className="xp-earn-row">
                 <span>{l.label}</span>
-                <b>+{n(l.each)} XP</b>
-                <small>{l.count ? `You: ${n(l.count)} → ${n(l.count * l.each)} XP` : 'Not yet'}</small>
-              </li>
+                <b>+{n(l.each)}</b>
+                {l.count > 0 && <small>You: {n(l.count)} · {n(l.count * l.each)} XP</small>}
+              </div>
             ))}
-          </ul>
-          <p className="xp-ladder">Grades: Beginner → Intermediate (1 person brought) → Advanced ({ADVANCED_AT} people) → Legend (named by a Legend).</p>
+          </div>
         </div>
       )}
     </div>

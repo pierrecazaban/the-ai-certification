@@ -1,5 +1,5 @@
 import DeleteShortButton from '@/components/private/DeleteShortButton';
-import { GRADE_LABEL, gradeOf } from '@/lib/grades';
+import { GRADE_LABEL, GRADE_ORDER, GRADE_XP, gradeOf } from '@/lib/grades';
 import { ambassadorXp, GIFT_XP } from '@/lib/xp';
 import XpBar from '@/components/private/XpBar';
 import { AdminHeader, TeamHeader } from '@/components/private/ConsoleHeaders';
@@ -66,10 +66,11 @@ export default async function TeamConsole({ user, params }: { user: User; params
   const [code, xp] = await Promise.all([inviteCodeOfDay(user.id), ambassadorXp(user.id)]);
   const inviteUrl = `${BASE()}/${code}`;
   // Barre d'XP (03/12, demande de Pierre) : en haut de l'espace, pour chaque ambassadeur ; l'admin voit la sienne. Le grade
-  // au lieu d'un niveau, et le cadeau de 100 € à GIFT_XP, réclamé depuis la barre (sa carte est masquée).
+  // (qui vient de l'XP) au lieu d'un niveau ; le cadeau de 100 € à GIFT_XP, un repère sur la barre, réclamé depuis elle.
   const gift = await giftStatus(user.id, xp.xp);
   const xpBar = (
-    <XpBar grade={xp.grade} gradeLabel={GRADE_LABEL[xp.grade]} xp={xp.xp} goal={xp.goal} giftAt={GIFT_XP} amount={giftAmount()}
+    <XpBar grade={xp.grade} xp={xp.xp} from={xp.from} to={xp.to} giftAt={GIFT_XP} amount={giftAmount()}
+      steps={GRADE_ORDER.map((g) => ({ grade: g, label: GRADE_LABEL[g], at: GRADE_XP[g] }))}
       gift={gift.claimedAt ? 'claimed' : gift.ready ? 'ready' : 'locked'} preview={user.role === 'admin'} lines={xp.lines} />
   );
   // Page plein écran LinkedIn (26/11) : à chaque arrivée tant que le LinkedIn ne prospecte pas, sauf « Not now » (?ensuite=1).
@@ -291,9 +292,12 @@ async function loadTree(user: User) {
     else if (user.role === 'admin') roots.push(leaf);
   }
   // Grades (19/11): people brought = ambassadors invited directly + Smart Mail ambassadors who entered your code.
+  // Depuis le 03/12 le grade vient de l'XP, comme dans la barre d'en-tête (lib/xp.ts) : +100 par personne amenée, +100 pour
+  // le LinkedIn relié.
+  const linked = new Set((await sql(`select user_id::text as id from prospect_accounts where id like 'amb-%' and linkedin_url <> ''`)).map((r) => String(r.id)));
   for (const n of nodes.values()) {
     n.brought = n.children.length; // les ambassadeurs d'école sont maintenant dans children (23/11)
-    n.grade = gradeOf({ admin: n.role === 'admin', master: Boolean(n.master), brought: n.brought });
+    n.grade = gradeOf({ admin: n.role === 'admin', master: Boolean(n.master), xp: 100 * n.brought + (linked.has(String(n.id)) ? 100 : 0) });
   }
   const me = nodes.get(user.id);
   // Pierre et Hippolyte sont le sommet (23/11) : leurs comptes d'école (ouverts par leur messagerie, via Smart Mail) ne sont

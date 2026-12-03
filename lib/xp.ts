@@ -1,12 +1,12 @@
 import 'server-only';
 import { sql } from '@/lib/db';
-import { ADVANCED_AT, GRADE_LABEL, gradeOf, type Grade } from '@/lib/grades';
+import { GRADE_XP, gradeOf, nextGrade, type Grade } from '@/lib/grades';
 
 // Barre d'XP des ambassadeurs (03/12, demande de Pierre : « une barre de XP comme dans les jeux, en haut sur ordi »).
 // L'XP vient seulement de ce que l'ambassadeur a vraiment fait, relu à chaque affichage : rien n'est stocké, rien ne se
 // perd. Depuis le soir du 03/12 (sa demande) : +100 XP par personne amenée et +100 XP pour le LinkedIn relié, rien
-// d'autre ; le badge montre le grade (Beginner, Intermediate…) au lieu d'un niveau 1, 2, 3 ; le cadeau de 100 € se
-// débloque à 400 XP (plus de règle « 3 nouvelles écoles »).
+// d'autre ; le badge montre le grade (Beginner, Intermediate…), qui vient de l'XP (seuils GRADE_XP de lib/grades.ts) ; le
+// cadeau de 100 € se débloque à 400 XP (plus de règle « 3 nouvelles écoles ») : un repère sur le chemin, pas un plafond.
 
 export const XP_RULES = [
   { key: 'brought', label: 'Person you brought (your link or code)', each: 100 },
@@ -18,13 +18,13 @@ export const GIFT_XP = 400;
 
 type Key = (typeof XP_RULES)[number]['key'];
 
-/** The next thing the bar fills towards: the welcome gift, or the next grade (Legend is given, never earned with XP). */
-export type XpGoal = { kind: 'gift'; at: number; label: string } | { kind: 'grade'; at: number; label: string; grade: Grade } | null;
-
 export type AmbassadorXp = {
   xp: number;
   grade: Grade;
-  goal: XpGoal;
+  /** The bar goes from the XP of the current grade to the XP of the next one (null at the top: Legend). */
+  from: number;
+  next: Grade | null;
+  to: number | null;
   giftClaimed: boolean;
   lines: { label: string; each: number; count: number }[];
 };
@@ -50,19 +50,8 @@ export async function ambassadorXp(userId: string): Promise<AmbassadorXp> {
   const count = (k: Key) => Math.max(0, Number(r?.[k] ?? 0));
   const lines = XP_RULES.map((rule) => ({ label: rule.label, each: rule.each, count: count(rule.key) }));
   const xp = lines.reduce((s, l) => s + l.each * l.count, 0);
-  const brought = count('brought');
-  const grade = gradeOf({ admin: r?.role === 'admin', master: Boolean(r?.master), brought });
-  const giftClaimed = Boolean(r?.gift_claimed);
-
-  // Prochain objectif : le plus proche entre le cadeau (tant qu'il n'est pas atteint) et le grade suivant
-  // (Intermediate à 1 personne amenée, Advanced à ADVANCED_AT ; chaque personne de plus vaut 100 XP).
-  const goals: NonNullable<XpGoal>[] = [];
-  if (!giftClaimed && xp < GIFT_XP) goals.push({ kind: 'gift', at: GIFT_XP, label: '€100 welcome gift' });
-  const next: Grade | null = grade === 'dog' ? 'intermediate' : grade === 'intermediate' ? 'advanced' : null;
-  if (next) {
-    const missing = (next === 'intermediate' ? 1 : ADVANCED_AT) - brought;
-    goals.push({ kind: 'grade', at: xp + 100 * Math.max(1, missing), label: GRADE_LABEL[next], grade: next });
-  }
-  const goal = goals.sort((a, b) => a.at - b.at)[0] ?? null;
-  return { xp, grade, goal, giftClaimed, lines };
+  // Le grade vient de l'XP (03/12) ; une Legend nommée et l'admin restent Legend.
+  const grade = gradeOf({ admin: r?.role === 'admin', master: Boolean(r?.master), xp });
+  const next = nextGrade(grade);
+  return { xp, grade, from: GRADE_XP[grade], next, to: next ? GRADE_XP[next] : null, giftClaimed: Boolean(r?.gift_claimed), lines };
 }
