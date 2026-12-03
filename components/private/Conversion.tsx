@@ -1,6 +1,8 @@
 import ConversionView from '@/components/private/ConversionView';
 import type { ReactNode } from 'react';
-import { GRADES, MIN_SAMPLE, conversionBySchool, type Grade, type SchoolConversion } from '@/lib/conversion';
+import { GRADES, MIN_SAMPLE, type Grade, type SchoolConversion } from '@/lib/conversion';
+import { dashConversion } from '@/lib/dashCache';
+import DashFresh from '@/components/private/DashFresh';
 import { feedFreshness } from '@/lib/sendCalendar';
 import { SchoolLogo } from '@/components/private/SchoolLogo';
 
@@ -57,7 +59,8 @@ export function GradeLetter({ grade, size = 'md', indicative = false }: { grade:
 /** `afterTop` (29/11) : ce qui s'affiche sous le bloc de la conversion (le calendrier des e-mails). */
 export default async function Conversion({ params, afterTop }: { params: Params; afterTop?: ReactNode }) {
   const view: PodiumKind = params.podium === 'taux' ? 'taux' : 'ventes';
-  const [c, fresh] = await Promise.all([conversionBySchool('tout'), feedFreshness()]);
+  // Dernier calcul gardé (lib/dashCache.ts) : affiché tout de suite, rafraîchi en arrière-plan s'il a plus d'une minute.
+  const [{ data: c, stale: cacheStale }, fresh] = await Promise.all([dashConversion(), feedFreshness()]);
 
   const contacted = c.schools.filter((s) => s.mails > 0);
   const others = c.schools.filter((s) => s.mails === 0 && s.sales > 0).sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name));
@@ -174,6 +177,7 @@ export default async function Conversion({ params, afterTop }: { params: Params;
     // Un seul bloc ancré (#conversion) : en-tête et pastilles, puis les deux vues (une seule visible).
     <div id="conversion" className="cv-block">
       <ConversionView />
+      <DashFresh stale={cacheStale} />
       <section className="cx-card cv">
         {/* Bascule instantanée (29/11) : deux boutons radio cachés, les pastilles sont leurs étiquettes. */}
         <input type="radio" name="cv-view" value="ventes" id="cv-show-ventes" className="cv-view-radio" defaultChecked={view === 'ventes'} autoComplete="off" />

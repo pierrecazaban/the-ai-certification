@@ -149,8 +149,14 @@ function TabBody({ tab, admin, params }: { tab: string; admin: User; params: Par
   if (tab === 'prospection') return <Outreach params={params} />;
   return (
     <>
-      <Overview name={admin.first_name} msg={msg} params={params} />
-      <div id="etudiants" className="cx-anchor"><Students q={asked === 'etudiants' ? q : ''} status={asked === 'etudiants' ? statusFilter : ''} lines={asked === 'etudiants' ? String(params.lignes ?? '') : ''} /></div>
+      <Overview msg={msg} params={params} />
+      {/* Chaque bloc du Dashboard arrive dès qu'il est prêt (03/12) : la liste des élèves, la plus lourde, n'attend plus
+          et ne fait plus attendre le reste. */}
+      <div id="etudiants" className="cx-anchor">
+        <Suspense fallback={<section className="cx-card adm-skel adm-skel-tall" aria-busy="true"><h2>Students</h2><p className="help">Chargement…</p></section>}>
+          <Students q={asked === 'etudiants' ? q : ''} status={asked === 'etudiants' ? statusFilter : ''} lines={asked === 'etudiants' ? String(params.lignes ?? '') : ''} />
+        </Suspense>
+      </div>
     </>
   );
 }
@@ -174,15 +180,16 @@ async function RevenueTile({ grossCents, n }: { grossCents: number; n: number })
   );
 }
 
-async function Overview({ name, msg, params }: { name: string; msg: string; params: Params }) {
-  const invite = await guestCode();
+/** Tuiles chiffrées (03/12 : requêtes en parallèle, chargées à part du reste du Dashboard). */
+async function KpiTiles() {
   // One figure in euros (19/11): sales in other currencies are converted (lib/revenue.ts), after Stripe fees.
-  const [revenue] = await sql(
-    `select coalesce(sum(${await eurCentsSql()}), 0)::int as cents, count(*)::int as n
+  const revenueQuery = eurCentsSql().then((eur) => sql(
+    `select coalesce(sum(${eur}), 0)::int as cents, count(*)::int as n
      from registrations where status = 'paid' and payment_id is distinct from '${GUEST_PAYMENT}' and ${NOT_TEST}`,
-  );
-  // La tuile revenus se charge en différé (Suspense) : le reste de l'admin s'affiche tout de suite (24/11).
-  const [counts] = await sql(`
+  ));
+  const [[revenue], [counts], [certs]] = await Promise.all([
+    revenueQuery,
+    sql(`
     select
       count(*) filter (where status = 'paid' and payment_id is distinct from '${GUEST_PAYMENT}')::int as paid,
       count(*) filter (where status = 'paid' and payment_id = '${GUEST_PAYMENT}')::int as guests,
@@ -190,40 +197,61 @@ async function Overview({ name, msg, params }: { name: string; msg: string; para
       count(*) filter (where status in ('expired','canceled','failed') or (status = 'held' and hold_expires_at <= now()))::int as lost,
       count(*) filter (where email_domain_mismatch and status = 'paid')::int as mismatch,
       count(*) filter (where payment_id is distinct from '${GUEST_PAYMENT}')::int as total
-    from registrations where ${NOT_TEST}`);
-  const [certs] = await sql('select count(*)::int as n from certificates');
+    from registrations where ${NOT_TEST}`),
+    sql('select count(*)::int as n from certificates'),
+  ]);
   const conversion = counts.total ? Math.round((counts.paid / counts.total) * 100) : 0;
+  return (
+    <>
+      {/* La tuile revenus se charge en différé (Suspense) : le reste de l'admin s'affiche tout de suite (24/11). */}
+      <Suspense fallback={<Kpi label="Revenue" value={money(revenue.cents, 'EUR')} sub={`${revenue.n} sale${revenue.n === 1 ? '' : 's'} · computing fees…`} />}>
+        <RevenueTile grossCents={revenue.cents} n={revenue.n} />
+      </Suspense>
+      <Kpi label="Paid registrations" value={String(counts.paid)} sub={`${conversion} % of registrations started`} />
+      <Kpi label="Certificates issued" value={String(certs.n)} />
+      <Kpi label="Guests (free access)" value={String(counts.guests)} sub="Signed up through the invite link" />
+    </>
+  );
+}
 
+async function InviteLink() {
+  const invite = await guestCode();
+  return <CopyLink url={guestUrl(invite)} />;
+}
 
+/** Le Dashboard (03/12) : plus rien n'est attendu ici ; chaque bloc a sa place et arrive dès qu'il est prêt. */
+function Overview({ msg, params }: { msg: string; params: Params }) {
   return (
     <>
       <div className="cx-kpis">
         <LiveVisitors />
-        <Suspense fallback={<Kpi label="Revenue" value={money(revenue.cents, 'EUR')} sub={`${revenue.n} sale${revenue.n === 1 ? '' : 's'} · computing fees…`} />}>
-          <RevenueTile grossCents={revenue.cents} n={revenue.n} />
+        <Suspense fallback={<>
+          <Kpi label="Revenue" value="…" />
+          <Kpi label="Paid registrations" value="…" />
+          <Kpi label="Certificates issued" value="…" />
+          <Kpi label="Guests (free access)" value="…" />
+        </>}>
+          <KpiTiles />
         </Suspense>
-        <Kpi label="Paid registrations" value={String(counts.paid)} sub={`${conversion} % of registrations started`} />
-        <Kpi label="Certificates issued" value={String(certs.n)} />
-        <Kpi label="Guests (free access)" value={String(counts.guests)} sub="Signed up through the invite link" />
       </div>
 
       <Suspense fallback={<section className="cx-card cx-revenue"><div className="cx-revenue-top"><h2>Chiffre d’affaires</h2></div><p className="help">Chargement des frais Stripe…</p></section>}>
         <RevenueChart />
       </Suspense>
 
-      {/* Conversion par école et calendrier des e-mails (29/11) : un seul bloc à deux onglets (Conversion, E-mails). */}
+      {/* Conversion par école et calendrier des e-mails (29/11) : un seul bloc à onglets, chacun chargé à part (03/12). */}
       <ConversionEmails params={params} />
 
       <section className="cx-card" id="invite">
         <h2>Invite link · free access</h2>
         <p className="help">Anyone with this link can create an account and follow the course for free. Share it only with people you invite.{msg === 'guest-link' ? ' New link created: the previous one no longer works.' : ''}</p>
-        <CopyLink url={guestUrl(invite)} />
+        <Suspense fallback={<p className="help">Chargement…</p>}>
+          <InviteLink />
+        </Suspense>
         <form action={resetGuestLinkAction} style={{ marginTop: 10 }}>
           <button className="btn btn-sm btn-ghost" type="submit">Create a new link (the current one stops working)</button>
         </form>
       </section>
-
-
     </>
   );
 }
@@ -256,7 +284,6 @@ const STUDENT_FILTERS: Record<string, string> = {
 async function Students({ q, status, lines }: { q: string; status: string; lines: string }) {
   // Payment reminders are automatic (23/11, lib/payReminder.ts): no button any more, only a line that says how they are
   // doing and warns when the task has stopped.
-  const rem = await payReminderStatus();
   const hm = (d: Date) => d.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
   const pct = (n: number, of: number) => (of ? ` (${Math.round((n / of) * 100)} %)` : '');
   const filter = ['expired', 'canceled', 'failed'].includes(status) ? 'unpaid' : STUDENT_FILTERS[status] ? status : '';
@@ -264,46 +291,85 @@ async function Students({ q, status, lines }: { q: string; status: string; lines
   const where = `${NOT_TEST.replaceAll('payment_id', 'r.payment_id')}
      and ($1 = '' or lower(r.email) like $2 or lower(r.first_name || ' ' || r.last_name) like $2 or lower(r.reference) like $2
           or lower(coalesce(r.phone, '')) like $2 or lower(coalesce(u.name, '')) like $2)`;
-  const [counts] = await sql(
-    `select count(*)::int as total, ${Object.entries(STUDENT_FILTERS).map(([k, w]) => `count(*) filter (where ${w})::int as ${k}`).join(', ')}
-     from registrations r left join universities u on u.id = r.university_id where ${where}`,
-    [q, `%${q}%`],
-  );
-  const total = Number(counts[filter || 'total']);
   const want = lines === 'tout' ? Infinity : Math.min(100_000, Math.ceil((Number(lines) || STUDENTS_PAGE) / STUDENTS_PAGE) * STUDENTS_PAGE);
-  const rows = await sql(
-    `select r.*, u.name as uni, us.last_login_at,
-       case when r.status = 'held' and r.hold_expires_at <= now() then 'expired' when r.status = 'paid' and r.payment_id = '${GUEST_PAYMENT}' then 'guest' else r.status end as live_status
-     from registrations r
-     left join universities u on u.id = r.university_id
-     left join users us on us.id = r.user_id
-     where ${where} ${filter ? `and ${STUDENT_FILTERS[filter]}` : ''}
-     order by r.created_at desc limit $3`,
-    [q, `%${q}%`, Number.isFinite(want) ? want : null],
-  );
+  // Tout d'un coup (03/12) : rappels, compteurs, lignes et clé Resend ne s'attendent plus l'un l'autre.
+  const [rem, [counts], rows, resendKey] = await Promise.all([
+    payReminderStatus(),
+    sql(
+      `select count(*)::int as total, ${Object.entries(STUDENT_FILTERS).map(([k, w]) => `count(*) filter (where ${w})::int as ${k}`).join(', ')}
+       from registrations r left join universities u on u.id = r.university_id where ${where}`,
+      [q, `%${q}%`],
+    ),
+    sql(
+      `select r.*, u.name as uni, us.last_login_at,
+         case when r.status = 'held' and r.hold_expires_at <= now() then 'expired' when r.status = 'paid' and r.payment_id = '${GUEST_PAYMENT}' then 'guest' else r.status end as live_status
+       from registrations r
+       left join universities u on u.id = r.university_id
+       left join users us on us.id = r.user_id
+       where ${where} ${filter ? `and ${STUDENT_FILTERS[filter]}` : ''}
+       order by r.created_at desc limit $3`,
+      [q, `%${q}%`, Number.isFinite(want) ? want : null],
+    ),
+    setting('RESEND_API_KEY'),
+  ]);
+  const total = Number(counts[filter || 'total']);
   const listHref = (more: Record<string, string>) => {
     const p = new URLSearchParams({ tab: 'etudiants', ...(filter ? { status: filter } : {}), ...(q ? { q } : {}), ...more });
     return `/admin?${p.toString()}`;
   };
   const fmt = (v: number) => v.toLocaleString('en-GB');
-  const userIdsAll = [...new Set(rows.map((r) => r.user_id).filter(Boolean))];
-  const certs = userIdsAll.length ? await sql('select user_id, program from certificates where user_id = any($1)', [userIdsAll]) : [];
-  const certified = (r: Record<string, any>) => certs.some((c) => c.user_id === r.user_id && c.program === r.program);
   const filtered = rows; // filtres déjà faits dans la base (29/11)
   const userIds = [...new Set(filtered.map((r) => r.user_id).filter(Boolean))];
-  const done = userIds.length ? await sql('select user_id, lesson_id, completed_at from lesson_progress where user_id = any($1)', [userIds]) : [];
-  const mails = await sql(
-    `select id, to_email, registration_id, subject, status, created_at from emails
-     where registration_id = any($1) or lower(to_email) = any($2) order by created_at desc`,
-    [filtered.map((r) => r.id), [...new Set(filtered.map((r) => String(r.email).toLowerCase()))]],
-  );
-  const progress = (r: Record<string, any>) => {
+  // Leçons faites et e-mails comptés dans la base (03/12) : avant, toutes les leçons de 500 élèves et tous leurs e-mails
+  // venaient ici un par un, puis étaient filtrés ligne par ligne. Une ligne par élève (et par formation) désormais.
+  const lessonsOf = new Map<string, string[]>(); // formation → ses leçons
+  for (const r of filtered) {
+    if (!r.user_id || lessonsOf.has(r.program)) continue;
     const course = getCourse(r.program, 'en-us');
-    if (!course || !r.user_id) return null;
-    const ids = new Set(lessonIdsOf(course));
-    const mine = done.filter((d) => d.user_id === r.user_id && ids.has(d.lesson_id));
-    const last = mine.reduce<string | null>((m, d) => (!m || d.completed_at > m ? d.completed_at : m), null);
-    return { done: mine.length, total: ids.size, last, certified: certified(r) };
+    if (course) lessonsOf.set(r.program, lessonIdsOf(course));
+  }
+  type MailSum = { n: number; failed: boolean; last_id: string; last_at: string | Date };
+  const [certs, doneRows, mailsByReg, mailsByEmail] = await Promise.all([
+    userIds.length ? sql('select user_id, program from certificates where user_id = any($1)', [userIds]) : [],
+    Promise.all([...lessonsOf].map(([program, ids]) => {
+      const users = [...new Set(filtered.filter((r) => r.program === program && r.user_id).map((r) => r.user_id))];
+      return sql(
+        `select user_id, count(*)::int as n, max(completed_at) as last from lesson_progress
+          where user_id = any($1) and lesson_id = any($2) group by user_id`,
+        [users, ids],
+      ).then((list) => list.map((d) => ({ user_id: String(d.user_id), n: Number(d.n), last: d.last as string | Date | null, program })));
+    })).then((parts) => parts.flat()),
+    sql(
+      `select registration_id::text as k, count(*)::int as n, bool_or(status = 'failed') as failed,
+         (array_agg(id::text order by created_at desc))[1] as last_id, max(created_at) as last_at
+       from emails where registration_id = any($1) group by registration_id`,
+      [filtered.map((r) => r.id)],
+    ),
+    // Connexions et tickets (aucune inscription) : sur chaque ligne de l'adresse, comme avant.
+    sql(
+      `select lower(to_email) as k, count(*)::int as n, bool_or(status = 'failed') as failed,
+         (array_agg(id::text order by created_at desc))[1] as last_id, max(created_at) as last_at
+       from emails where registration_id is null and lower(to_email) = any($1) group by 1`,
+      [[...new Set(filtered.map((r) => String(r.email).toLowerCase()))]],
+    ),
+  ]);
+  const certSet = new Set(certs.map((c) => `${c.user_id}|${c.program}`));
+  const doneBy = new Map(doneRows.map((d) => [`${d.program}|${d.user_id}`, d]));
+  const regMails = new Map(mailsByReg.map((m) => [String(m.k), m as MailSum]));
+  const addrMails = new Map(mailsByEmail.map((m) => [String(m.k), m as MailSum]));
+  const progress = (r: Record<string, any>) => {
+    const ids = lessonsOf.get(r.program);
+    if (!ids || !r.user_id) return null;
+    const d = doneBy.get(`${r.program}|${r.user_id}`);
+    return { done: Number(d?.n ?? 0), total: new Set(ids).size, last: d?.last ?? null, certified: certSet.has(`${r.user_id}|${r.program}`) };
+  };
+  /** E-mails d'une ligne : ceux de cette inscription, et ceux sans inscription envoyés à son adresse (le plus récent d'abord). */
+  const mailsOf = (r: Record<string, any>) => {
+    const a = regMails.get(String(r.id)), b = addrMails.get(String(r.email).toLowerCase());
+    const n = (a?.n ?? 0) + (b?.n ?? 0);
+    if (!n) return null;
+    const latest = !a ? b! : !b ? a : new Date(b.last_at) > new Date(a.last_at) ? b : a;
+    return { n, failed: Boolean(a?.failed || b?.failed), id: latest.last_id, at: latest.last_at };
   };
   return (
     <section className="cx-card">
@@ -336,7 +402,7 @@ async function Students({ q, status, lines }: { q: string; status: string; lines
           <Link key={k} href={`/admin?tab=etudiants${k ? `&status=${k}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}#etudiants`} aria-current={filter === k ? 'page' : undefined}>{label} <small>{fmt(Number(counts[k || 'total']))}</small></Link>
         ))}
       </nav>
-      {!(await setting('RESEND_API_KEY')) && <p className="price-alert">No Resend key configured: emails are stored but not sent.</p>}
+      {!resendKey && <p className="price-alert">No Resend key configured: emails are stored but not sent.</p>}
       <div className="cx-scroll">
         <table className="cx-table">
           <thead>
@@ -348,7 +414,7 @@ async function Students({ q, status, lines }: { q: string; status: string; lines
               // A mail about one registration (confirmation, relance) shows on that line only (23/11): it used to show on every
               // line of the address, so a payer's relance looked sent to their old unpaid attempt. Login and ticket mails
               // (no registration) still show on every line of the address.
-              const sent = mails.filter((m) => m.registration_id === r.id || (!m.registration_id && String(m.to_email).toLowerCase() === String(r.email).toLowerCase()));
+              const sent = mailsOf(r);
               return (
                 <tr key={r.id} id={i && i % STUDENTS_PAGE === 0 ? `etudiant-${i}` : undefined}>
                   <td>{dt(r.created_at)}</td>
@@ -372,10 +438,10 @@ async function Students({ q, status, lines }: { q: string; status: string; lines
                     ) : <small>—</small>}
                   </td>
                   <td>
-                    {sent.length ? (
+                    {sent ? (
                       <>
-                        <Link href={`/admin?tab=emails&id=${sent[0].id}`}>{sent.length} email{sent.length > 1 ? 's' : ''}</Link>
-                        {sent.some((m) => m.status === 'failed') ? <small className="cx-flag">⚑ sending failed</small> : <small>Last: {dt(sent[0].created_at)}</small>}
+                        <Link href={`/admin?tab=emails&id=${sent.id}`}>{sent.n} email{sent.n > 1 ? 's' : ''}</Link>
+                        {sent.failed ? <small className="cx-flag">⚑ sending failed</small> : <small>Last: {dt(sent.at)}</small>}
                       </>
                     ) : <small>—</small>}
                   </td>

@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Conversion from '@/components/private/Conversion';
 import SendCalendar from '@/components/private/SendCalendar';
 import SendProgress from '@/components/private/SendProgress';
@@ -23,9 +24,15 @@ export default function ConversionEmails({ params }: { params: Params }) {
         <label htmlFor="ce-tab-mails" role="tab">E-mails</label>
         <label htmlFor="ce-tab-prog" role="tab">Avancement</label>
       </div>
-      <div className="ce-panel ce-panel-conv"><Conversion params={params} /></div>
-      <div className="ce-panel ce-panel-mails"><SendCalendar params={params} /></div>
-      <div className="ce-panel ce-panel-prog"><SendProgress /></div>
+      {/* Chaque onglet arrive dès qu'il est prêt (03/12) : aucun n'attend les deux autres, ni le reste du Dashboard. */}
+      <div className="ce-panel ce-panel-conv"><Suspense fallback={<PanelWait />}><Conversion params={params} /></Suspense></div>
+      <div className="ce-panel ce-panel-mails"><Suspense fallback={<PanelWait />}><SendCalendar params={params} /></Suspense></div>
+      <div className="ce-panel ce-panel-prog"><Suspense fallback={<PanelWait />}><SendProgress /></Suspense></div>
     </div>
   );
+}
+
+/** La place d'un onglet pendant son chargement, à sa hauteur habituelle (la page ne saute pas à son arrivée). */
+function PanelWait() {
+  return <section className="cx-card adm-skel" aria-busy="true"><p className="help">Chargement…</p></section>;
 }

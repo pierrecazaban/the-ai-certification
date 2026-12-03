@@ -1,7 +1,9 @@
 import type { CSSProperties } from 'react';
 import { SchoolLogo } from '@/components/private/SchoolLogo';
 import { feedFreshness } from '@/lib/sendCalendar';
-import { progressGroup, sendProgress, type SchoolProgress } from '@/lib/sendProgress';
+import { progressGroup, type SchoolProgress } from '@/lib/sendProgress';
+import { dashProgress } from '@/lib/dashCache';
+import DashFresh from '@/components/private/DashFresh';
 
 // Dashboard › Avancement (01/12, à sa demande, d'après son image) : pour chaque école, la part de ses élèves qui ont déjà
 // reçu le mail, sur une jauge rouge → orange → jaune → vert ; un curseur rond porte le pourcentage et avance chaque jour
@@ -63,8 +65,9 @@ function Status({ s }: { s: SchoolProgress }) {
 }
 
 export default async function SendProgress() {
-  const [schools, fresh] = await Promise.all([
-    sendProgress().catch((e) => { console.error('[avancement]', e); return [] as SchoolProgress[]; }),
+  // Dernier calcul gardé (lib/dashCache.ts) : affiché tout de suite, rafraîchi en arrière-plan s'il a plus d'une minute.
+  const [{ data: schools, stale: cacheStale }, fresh] = await Promise.all([
+    dashProgress().catch((e) => { console.error('[avancement]', e); return { data: [] as SchoolProgress[], stale: false }; }),
     feedFreshness().catch(() => []),
   ]);
   const sent = schools.reduce((t, s) => t + s.sent, 0);
@@ -76,6 +79,7 @@ export default async function SendProgress() {
 
   return (
     <section className="cx-card av" id="avancement">
+      <DashFresh stale={cacheStale} />
       <div className="sc-head">
         <h2 className="av-title">Avancement par école</h2>
         <p className="sc-stats">

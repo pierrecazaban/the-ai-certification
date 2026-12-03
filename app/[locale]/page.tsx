@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { cache } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import Landing from '@/components/Landing';
 import AdminConsole from '@/components/private/AdminConsole';
@@ -33,16 +34,16 @@ type Private =
  * addresses take the same path.
  * Depuis le 01/12 le code d'un lien d'invitation change chaque jour : un lien périmé (jour passé, ancien code fixe)
  * mène aux conditions du programme ambassadeurs.
+ * Une seule fois par ouverture (03/12) : le titre de l'onglet et la page la partagent, session et lien lus ensemble.
  */
-async function privatePage(slug: string): Promise<Private> {
-  const user = await currentUser();
-  const inviter = await inviterByCode(slug);
+const privatePage = cache(async (slug: string): Promise<Private> => {
+  const [user, inviter] = await Promise.all([currentUser(), inviterByCode(slug)]);
   if (slug === PRIVATE_SLUGS.admin && user?.role === 'admin') return { kind: 'admin', user };
   if (slug === PRIVATE_SLUGS.ambassador && (user?.role === 'ambassador' || user?.role === 'admin')) return { kind: 'team', user };
   if (inviter) return { kind: 'join', code: slug, inviterName: inviter.first_name ?? '' };
   if (await inviteCodeExpired(slug)) return { kind: 'expired' };
   return null;
-}
+});
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const slug = (await params).locale;

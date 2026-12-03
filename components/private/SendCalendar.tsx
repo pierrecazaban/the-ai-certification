@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { SchoolLogo } from '@/components/private/SchoolLogo';
 import DayCards from '@/components/private/DayCards';
 import type { ReactNode } from 'react';
-import { calendarMonth, calendarMonthDetail, feedFreshness, plannedByDay, sendPlan, type CalendarDay, type DayDetail, type PlannedAccount, type PlanState } from '@/lib/sendCalendar';
+import { calendarMonth, calendarMonthDetail, feedFreshness, plannedByDay, type CalendarDay, type DayDetail, type PlannedAccount, type PlanState } from '@/lib/sendCalendar';
+import { dashMonthDetail, dashPlan } from '@/lib/dashCache';
+import DashFresh from '@/components/private/DashFresh';
 
 // /admin › Calendrier (28/11) : les e-mails « Dear Students » (« Chers étudiants ») envoyés chaque jour par Smart Mail, un
 // par élève, heure de Paris. Depuis le 29/11, rien d'autre n'est compté : ni rappels de paiement, ni connexions et mots de
@@ -58,13 +60,19 @@ export default async function SendCalendar({ params, between, around }: { params
   const dayHref = (d: string) => `/admin?mois=${month}&jour=${d}${keep}`;
   const closeHref = `/admin?mois=${month}${keep}`;
 
-  const [days, fresh, plan, detail] = await Promise.all([
+  // Programmation et détail du mois en cours : dernier calcul gardé (lib/dashCache.ts, 03/12), affiché tout de suite et
+  // rafraîchi en arrière-plan s'il a plus d'une minute. Un autre mois est calculé à la demande.
+  const current = month === today.slice(0, 7);
+  const [days, fresh, planned_, detailed] = await Promise.all([
     calendarMonth(month), feedFreshness(),
     // Envois programmés (28/11) : jamais bloquants pour le calendrier.
-    sendPlan().catch((e) => { console.error('[calendrier] programmation', e); return [] as PlannedAccount[]; }),
+    dashPlan().catch((e) => { console.error('[calendrier] programmation', e); return { data: [] as PlannedAccount[], stale: false }; }),
     // Détail de tous les jours du mois d'un coup (29/11) : les cartes s'ouvrent ensuite sans recharger la page.
-    calendarMonthDetail(month).catch((e) => { console.error('[calendrier] détail du mois', e); return new Map<string, DayDetail>(); }),
+    (current ? dashMonthDetail(month) : calendarMonthDetail(month).then((data) => ({ data, stale: false })))
+      .catch((e) => { console.error('[calendrier] détail du mois', e); return { data: new Map<string, DayDetail>(), stale: false }; }),
   ]);
+  const plan = planned_.data, detail = detailed.data;
+  const cacheStale = planned_.stale || detailed.stale;
   const planned = plannedByDay(plan);
   const plannedOf = (d: string) => (d >= today ? planned.get(d) ?? 0 : 0);
   const plannedMonth = days.reduce((s, d) => s + plannedOf(d.day), 0);
@@ -75,7 +83,8 @@ export default async function SendCalendar({ params, between, around }: { params
 
   const calendar = (
     <section className="cx-card sc" id="calendrier">
-      {/* En-tête du calendrier (29/11, « fusionne avec le calendrier ») : le mois entre deux flèches, les chiffres du mois en
+      <DashFresh stale={cacheStale} />
+      {/* En-tête du calendrier (29/11, « fusionne avec le calendrier »): le mois entre deux flèches, les chiffres du mois en
           texte à droite ; plus de gros boutons, de pastilles ni de tuiles. Le titre « E-mails » est porté par l'onglet. */}
       <div className="sc-head">
         <nav className="sc-month" aria-label="Mois">

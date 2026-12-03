@@ -502,6 +502,10 @@ a.cx-kpi:hover { border-color: var(--green-dark); }
 .adm-tab { display: contents; }
 .adm-tab[hidden] { display: none; }
 .adm-wait { padding: 24px 0; }
+/* Place d'un bloc du Dashboard pendant son chargement (03/12) : à peu près sa hauteur, pour que la page ne saute pas. */
+.adm-skel { min-height: 360px; }
+.adm-skel-tall { min-height: 560px; }
+.adm-skel .help { color: var(--muted); }
 .cx-card h2 { font-size: 20px; letter-spacing: -.3px; margin-bottom: 12px; }
 .cx-card h2 small { color: var(--muted); font-weight: 600; font-size: 15px; }
 .cx-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }

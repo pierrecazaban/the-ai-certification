@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
+import { warmDashboard } from '@/lib/dashCache';
 import { relancesKeyOk } from '@/lib/relances';
 import { saveSendFeed } from '@/lib/sendCalendar';
 
@@ -15,5 +16,7 @@ export async function POST(req: NextRequest) {
   if (!(await relancesKeyOk(req.headers.get('x-relances-key'), ip))) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   const body = await req.json().catch(() => ({}));
   const ok = await saveSendFeed(String(body?.source ?? ''), body?.accounts, body?.hours, body?.planning);
+  // Dashboard instantané (03/12) : ses blocs lourds sont refaits ici, après la réponse, avec les chiffres qui arrivent.
+  if (ok) after(() => warmDashboard().catch((err) => console.error('[dashboard] préchauffage', err)));
   return NextResponse.json({ ok }, { status: ok ? 200 : 400 });
 }
