@@ -378,11 +378,7 @@ export default function AmbLinkedInConnect({ mode, icon = false, fr = false }: {
             {busy === 'google' ? (fr ? 'Ouverture…' : 'Opening…') : fr ? 'Créer un compte avec Google' : 'Create an account with Google'}
           </button>
         )}
-        {mode === 'start' && (
-          <button type="button" className="lk-create-email" disabled={!!busy} onClick={() => void ouvrirFormulaire('email')}>
-            {busy === 'email' ? (fr ? 'Ouverture…' : 'Opening…') : fr ? 'Créer un compte avec une adresse e-mail' : 'or create one with an email address'}
-          </button>
-        )}
+        {/* Plus de « Créer un compte avec une adresse e-mail » (03/12, demande de Pierre) : connexion ou création avec Google. */}
       </div>
       {error && <p className="help" role="alert">{error}</p>}
     </div>

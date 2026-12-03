@@ -1,6 +1,6 @@
 import { ambassadorProspection } from '@/lib/prospection';
 import { contactLink, NETWORK_LABEL, type ContactNetwork } from '@/lib/contactNormalize';
-import { ambContactAction, ambStopAction } from '@/lib/prospectionActions';
+import { ambContactAction } from '@/lib/prospectionActions';
 import AmbLinkedInConnect from '@/components/private/AmbLinkedInConnect';
 
 // Espace ambassadeur (26/11) : prospecter avec son propre LinkedIn. L'ambassadeur donne son accord, se connecte à la
@@ -10,6 +10,8 @@ import AmbLinkedInConnect from '@/components/private/AmbLinkedInConnect';
 const day = (v: unknown) => (v ? new Date(String(v)).toLocaleString('en-GB', { timeZone: 'Europe/Paris', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
 // L'admin a la même carte dans sa vue ambassadeur, pour son propre compte, boutons actifs (02/12 : plus d'aperçu).
+// Plus de bouton « Stop and disconnect my LinkedIn » (03/12, demande de Pierre). L'admin peut toujours mettre un compte en
+// pause depuis /admin › Prospection.
 export default async function AmbProspection({ userId, msg }: { userId: string; msg?: string }) {
   const p = await ambassadorProspection(userId);
   if (!p.enabled && !p.account) return null;
@@ -35,7 +37,6 @@ export default async function AmbProspection({ userId, msg }: { userId: string; 
           <p className="help" style={{ marginTop: 0 }}>Your LinkedIn is not connected yet. Sign in to LinkedIn below to start.</p>
           {/* Jamais connecté (03/12) : les mêmes choix qu'au départ, création d'un compte comprise. */}
           <AmbLinkedInConnect mode="start" />
-          <StopButton />
         </>
       )}
 
@@ -43,7 +44,6 @@ export default async function AmbProspection({ userId, msg }: { userId: string; 
         <>
           <p className="price-alert" role="status">Paused: {acc?.reason || 'safety stop'}. Nothing runs in your name until you sign in to LinkedIn again.</p>
           <AmbLinkedInConnect mode="resume" />
-          <StopButton />
         </>
       )}
 
@@ -100,7 +100,6 @@ export default async function AmbProspection({ userId, msg }: { userId: string; 
               </ul>
             </>
           )}
-          {status === 'active' && <StopButton />}
         </>
       )}
     </div>
@@ -117,10 +116,3 @@ function ContactButton({ id, status, label, green = false }: { id: string; statu
   );
 }
 
-function StopButton() {
-  return (
-    <form action={ambStopAction} style={{ marginTop: 12 }}>
-      <button className="btn btn-sm btn-ghost" type="submit">Stop and disconnect my LinkedIn</button>
-    </form>
-  );
-}
