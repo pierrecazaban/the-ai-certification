@@ -4,7 +4,7 @@
 // son journal ; celles de la page du lien (/lk/<jeton>) n'ont que le jeton du lien.
 import { currentUser } from './auth';
 import { logAdmin } from './adminLog';
-import { ajouterListe, arreterParLien, connecterParLien, genererLien, ipParis, lignes, passer } from './ambLinks';
+import { ajouterListe, arreterParLien, connecterParLien, connecterSurPlace, genererLien, ipParis, lignes, passer } from './ambLinks';
 
 async function estAdmin(action: string, detail = '') {
   const user = await currentUser();
@@ -37,6 +37,12 @@ export async function lienPasserAction(id: string, oui: boolean) {
 export async function liensAjouterAction(texte: string) {
   if (!(await estAdmin('liensAjouterAction', `${String(texte ?? '').length} caractères`))) return null;
   return ajouterListe(String(texte ?? '').slice(0, 400_000));
+}
+
+/** Sur place, sur l'ordinateur de Pierre : le laissez-passer de la connexion en direct de cette ambassadrice. */
+export async function surPlaceConnecterAction(id: string) {
+  if (!(await estAdmin('surPlaceConnecterAction', id))) return { ok: false as const, error: 'admin' as const };
+  return connecterSurPlace(String(id));
 }
 
 // ---------------------------------------------------------------- page du lien

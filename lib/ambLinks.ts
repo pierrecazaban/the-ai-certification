@@ -190,26 +190,23 @@ export async function pageLien(token: string, vue: boolean) {
   };
 }
 
+type Ouverture = { ok: true; token: string; url: string; mode: 'google' | 'connect'; profil: LienProfil } | { ok: false; error: 'lien' | 'deja' | 'stopping' | 'key' };
+
 /**
  * Elle appuie sur « Continuer avec Google » (l'appui vaut accord, daté dans consent_at, comme dans l'espace ambassadeur) :
  * le compte de prospection est créé ou rouvert et un laissez-passer de 10 minutes est rendu, avec son profil.
  * Un compte déjà relié une fois (en pause ou arrêté) se reconnecte au lieu d'en créer un autre.
  */
-export async function connecterParLien(token: string): Promise<
-  { ok: true; token: string; url: string; mode: 'google' | 'connect'; profil: LienProfil } | { ok: false; error: 'lien' | 'deja' | 'stopping' | 'key' }
-> {
-  const r = await parJeton(token);
-  if (!r) return { ok: false, error: 'lien' };
+async function ouvrir(r: Record<string, unknown>): Promise<Ouverture> {
   const id = `amb-${String(r.id).toLowerCase()}`;
   const acc = await accountRow(id);
   if (acc?.status === 'active') return { ok: false, error: 'deja' };
   if (acc?.status === 'stop_requested') return { ok: false, error: 'stopping' };
-  const nom = String(r.nom);
   await sql(
     `insert into prospect_accounts (id, user_id, name, status, consent_at) values ($1, null, $2, 'connecting', now())
      on conflict (id) do update set status = case when prospect_accounts.status in ('stopped', 'connecting') then 'connecting' else prospect_accounts.status end,
        consent_at = now(), updated_at = now()`,
-    [id, nom]);
+    [id, String(r.nom)]);
   const pass = await liveToken(id);
   if (!pass) return { ok: false, error: 'key' };
   const an = new Date().getFullYear();
@@ -220,6 +217,36 @@ export async function connecterParLien(token: string): Promise<
     ...(r.titre ? { titre: String(r.titre) } : {}), ...(r.infos ? { infos: String(r.infos) } : {}),
   };
   return { ok: true, token: pass, url: LIVE_URL(), mode: acc?.linkedin_url ? 'connect' : 'google', profil };
+}
+
+/** Depuis la page de son lien. */
+export async function connecterParLien(token: string): Promise<Ouverture> {
+  const r = await parJeton(token);
+  if (!r) return { ok: false, error: 'lien' };
+  return ouvrir(r);
+}
+
+/**
+ * Sur place (03/12, demande de Pierre : « je peux appeler l'ambassadrice dans mon bureau une par une ») : elle se connecte
+ * sur l'ordinateur de Pierre, sans lien. Seulement la courante (ou une passée), comme pour générer un lien, et seulement
+ * s'il reste une IP pour elle sur le serveur de Paris.
+ */
+export async function connecterSurPlace(id: string): Promise<Ouverture | { ok: false; error: 'inconnue' | 'ordre' | 'ip' }> {
+  const liste = await lignes();
+  const l = liste.find((x) => x.id === id);
+  if (!l) return { ok: false, error: 'inconnue' };
+  if (l.etat === 'connectee') return { ok: false, error: 'deja' };
+  if (!l.courante && !l.passee) return { ok: false, error: 'ordre' };
+  const ip = await ipParis();
+  if (ip) {
+    const enAttente = liste.filter((x) => x.id !== id && x.lien && ['envoye', 'ouvert', 'en_cours'].includes(x.etat)).length;
+    if (ip.libres - enAttente <= 0) return { ok: false, error: 'ip' };
+  }
+  const [r] = await sql('select * from amb_links where id = $1', [id]);
+  if (!r) return { ok: false, error: 'inconnue' };
+  const o = await ouvrir(r);
+  if (o.ok) await log('compte', `${l.nom} (n°${l.rang}) se connecte sur place`);
+  return o;
 }
 
 /** Elle arrête depuis son lien : plus rien ne tourne à son nom et sa connexion est effacée du serveur de Paris. */

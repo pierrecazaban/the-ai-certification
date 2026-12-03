@@ -78,7 +78,17 @@ function lire(brut: unknown): Message | null {
 /** Type, clavier et remplissage automatique du champ posé par-dessus, d'après le champ de la page.
  *  Mot de passe : ce que dit la page d'abord (la fenêtre Google demande le mot de passe enregistré, current-password) ;
  *  sinon, pendant une inscription LinkedIn (02/12), le téléphone propose un nouveau mot de passe. */
-function attributs(c: Champ, creation = false): { type: string; inputMode?: 'numeric' | 'email' | 'tel' | 'text'; autoComplete: string } {
+function attributs(c: Champ, creation = false, partage = false): { type: string; inputMode?: 'numeric' | 'email' | 'tel' | 'text'; autoComplete: string; secret?: boolean } {
+  // Appareil partagé (03/12, connexion sur place sur l'ordinateur de Pierre) : le navigateur ne doit rien proposer (les
+  // adresses et mots de passe de Pierre) ni rien enregistrer (ceux de l'ambassadrice). Le mot de passe est un champ texte
+  // masqué (lk-secret) : sans type « password », aucun gestionnaire de mots de passe ne s'en saisit.
+  if (partage) {
+    if (c.type === 'password') return { type: 'text', inputMode: 'text', autoComplete: 'off', secret: true };
+    if (c.auto.includes('one-time-code') || c.type === 'number') return { type: 'text', inputMode: 'numeric', autoComplete: 'off' };
+    if (c.type === 'email' || c.auto.includes('username') || c.auto.includes('email')) return { type: 'text', inputMode: 'email', autoComplete: 'off' };
+    if (c.type === 'tel') return { type: 'tel', inputMode: 'tel', autoComplete: 'off' };
+    return { type: 'text', inputMode: 'text', autoComplete: 'off' };
+  }
   if (c.type === 'password') {
     const auto = c.auto.includes('current-password') ? 'current-password' : c.auto.includes('new-password') ? 'new-password' : creation ? 'new-password' : 'current-password';
     return { type: 'password', autoComplete: auto };
@@ -89,13 +99,14 @@ function attributs(c: Champ, creation = false): { type: string; inputMode?: 'num
   return { type: 'text', inputMode: 'text', autoComplete: 'off' };
 }
 
-export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry, creation = false, google = false, profil }: {
+export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry, creation = false, google = false, profil, partage = false }: {
   wsUrl: string;
   token: string;
   texts: LinkedInLiveTexts;
   creation?: boolean; // « Créer un compte LinkedIn » (02/12) : le serveur ouvre la page d'inscription au lieu de la connexion
   google?: boolean; // « Créer un compte avec Google » (02/12) : même inscription, le serveur ouvre directement la fenêtre Google
   profil?: ProfilCreation; // envoyé au serveur à chaque ouverture de la connexion (création seulement)
+  partage?: boolean; // appareil partagé (sur place, 03/12) : rien de proposé ni d'enregistré par le navigateur
 
   onConnected?: (nom: string) => void;
   onRetry?: () => void;
@@ -376,7 +387,7 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
       </div>
     );
   }
-  const a = champ ? attributs(champ, creation) : null;
+  const a = champ ? attributs(champ, creation, partage) : null;
   const texteAide = aide && !aideVue ? texts.aides?.[aide] : undefined;
   // Dans <body> directement : rien du site (en-tête, carte, animation d'un parent) ne peut le couper ni passer dessus.
   return createPortal(
@@ -396,8 +407,9 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
             <input
               key={champ.id}
               ref={champRef}
-              className="lk-input"
+              className={a.secret ? 'lk-input lk-secret' : 'lk-input'}
               type={a.type}
+              {...(partage ? { name: `lk-${champ.id}`, 'data-1p-ignore': 'true', 'data-lpignore': 'true', 'data-bwignore': 'true', 'data-form-type': 'other' } : {})}
               inputMode={a.inputMode}
               autoComplete={a.autoComplete}
               autoCapitalize="off"

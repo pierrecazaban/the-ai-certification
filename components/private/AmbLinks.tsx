@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { liensAjouterAction, liensEtatAction, lienGenererAction, lienPasserAction } from '@/lib/ambLinksActions';
 import type { LienEtat, LienLigne } from '@/lib/ambLinks';
 import { NetworkLogo } from '@/components/private/NetworkLogo';
+import AmbSurPlace from '@/components/private/AmbSurPlace';
 import './AmbLinks.css';
 
 // /admin › Prospection › Liens LinkedIn des ambassadrices (03/12, lib/ambLinks.ts) : Pierre génère le lien de la suivante,
@@ -43,7 +44,7 @@ function suivi(l: LienLigne) {
   return 'Pas encore de lien.';
 }
 
-export default function AmbLinks({ initiale }: { initiale: LienLigne[] }) {
+export default function AmbLinks({ initiale, surPlaceDemande = false }: { initiale: LienLigne[]; surPlaceDemande?: boolean }) {
   const [liste, setListe] = useState<LienLigne[]>(initiale);
   const [ip, setIp] = useState<{ reserve: number; libres: number } | null | undefined>(undefined);
   const [busy, setBusy] = useState('');
@@ -52,10 +53,23 @@ export default function AmbLinks({ initiale }: { initiale: LienLigne[] }) {
   const [texte, setTexte] = useState('');
   const [ajout, setAjout] = useState('');
   const [nouvelle, setNouvelle] = useState<LienLigne | null>(null); // la dernière connectée pendant que la page était ouverte
+  // Deux modes (03/12) : liens WhatsApp, ou « Sur place » (elle se connecte sur l'ordinateur de Pierre). L'adresse garde
+  // &surplace=1 : un rechargement de la page rouvre l'écran sur place.
+  const [surPlace, setSurPlace] = useState(surPlaceDemande);
+  const basculer = (oui: boolean) => {
+    setSurPlace(oui);
+    try {
+      const u = new URL(window.location.href);
+      if (oui) u.searchParams.set('surplace', '1'); else u.searchParams.delete('surplace');
+      window.history.replaceState(window.history.state, '', u.toString());
+    } catch { /* adresse inchangée */ }
+  };
   const avant = useRef(new Map(initiale.map((l) => [l.id, l.etat])));
   const section = useRef<HTMLElement>(null);
   // L'onglet Prospection est préchargé caché (onglets instantanés de l'admin) : on ne lit que s'il est affiché.
-  const affiche = () => document.visibilityState === 'visible' && !!section.current?.offsetParent;
+  const surPlaceRef = useRef(surPlace);
+  surPlaceRef.current = surPlace;
+  const affiche = () => document.visibilityState === 'visible' && (surPlaceRef.current || !!section.current?.offsetParent);
 
   const lire = useCallback(async () => {
     try {
@@ -124,6 +138,16 @@ export default function AmbLinks({ initiale }: { initiale: LienLigne[] }) {
   return (
     <section className="cx-card al" id="liens" ref={section}>
       <h2 className="pa-title"><NetworkLogo network="linkedin" size={30} />Liens LinkedIn des ambassadrices</h2>
+      {liste.length > 0 && (
+        <div className="al-modes">
+          <button type="button" className="btn btn-ghost al-surplace-btn" onClick={() => basculer(true)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M8 20h8M12 16v4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+            Mode sur place
+          </button>
+          <span className="al-sub">Elle vient dans ton bureau et se connecte sur ton ordinateur ; l’écran passe tout seul à la suivante.</span>
+        </div>
+      )}
+      {surPlace && <AmbSurPlace liste={liste} ip={ip} relire={lire} onFermer={() => { basculer(false); void lire(); }} />}
       {liste.length > 0 && (
         <p className="al-resume">
           <strong>{connectees} / {liste.length}</strong> connectée{connectees > 1 ? 's' : ''}

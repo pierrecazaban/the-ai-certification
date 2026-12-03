@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { Brand } from '@/components/Header';
-import { Orbit } from '@/components/private/AmbLinkedInGate';
+import { Orbit } from '@/components/private/LinkedInOrbit';
 import LienLinkedIn from '@/components/LienLinkedIn';
 import { pageLien } from '@/lib/ambLinks';
 import '@/components/private/LinkedInLive.css';

@@ -25,6 +25,8 @@
 }
 @keyframes lk-aide-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .lk-aide { animation: none; } }
+/* Mot de passe sur un appareil partagé (sur place, 03/12) : champ texte masqué, que le navigateur ne propose pas d'enregistrer. */
+.lk-secret { -webkit-text-security: disc; text-security: disc; }
 /* Le vrai champ posé sur le champ de la page : même place, même taille, contour pour qu'on le voie. */
 .lk-input {
   position: absolute; margin: 0; border: 0; border-radius: 4px; background: #fff; color: #111;
