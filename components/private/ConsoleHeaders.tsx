@@ -26,7 +26,7 @@ const team = `/${PRIVATE_SLUGS.ambassador}`;
 const pro = `/${PRIVATE_SLUGS.admin}`;
 
 /** /admin header. `view` marks where the admin is: the console itself, the student view or the ambassador view. */
-export function AdminHeader({ admin, tab, view = 'pro', actions }: { admin: User; tab?: string; view?: 'pro' | 'student' | 'ambassador'; actions?: ReactNode }) {
+export function AdminHeader({ admin, tab, view = 'pro', actions, xp }: { admin: User; tab?: string; view?: 'pro' | 'student' | 'ambassador'; actions?: ReactNode; xp?: ReactNode }) {
   const views = [
     { href: pro, label: 'Admin view', id: 'pro' },
     { href: '/space', label: 'Student view', id: 'student' },
@@ -45,6 +45,8 @@ export function AdminHeader({ admin, tab, view = 'pro', actions }: { admin: User
           admin arrivent déjà sur la vue ambassadeur via le manifeste (start_url) et homePath. */}
       <div className="container cx-header-row">
         <ConsoleBrand href={pro} badge="Admin" prefetch={false} />
+        {/* Barre d'XP (03/12) : en haut, entre le logo et les vues ; seulement dans la vue ambassadeur. */}
+        {xp}
         <div className="cx-who">
           <div className="cx-views">
             {actions}
@@ -79,7 +81,7 @@ export function AdminHeader({ admin, tab, view = 'pro', actions }: { admin: User
 }
 
 /** Ambassador space header; `tab` is the current section, or "course" while they try the student course. */
-export function TeamHeader({ user, tab, actions }: { user: User; tab: string; actions?: ReactNode }) {
+export function TeamHeader({ user, tab, actions, xp }: { user: User; tab: string; actions?: ReactNode; xp?: ReactNode }) {
   const course = { href: '/space', label: 'Try the course' };
   // Les deux vues côte à côte (22/11) : depuis le cours, « Ambassador space » ramène à l'espace ambassadeur.
   const space = { href: team, label: 'Ambassador space' };
@@ -87,6 +89,8 @@ export function TeamHeader({ user, tab, actions }: { user: User; tab: string; ac
     <header className="cx-header cx-header-admin cx-header-team">
       <div className="container cx-header-row">
         <ConsoleBrand href={team} badge="Ambassador" />
+        {/* Barre d'XP (03/12) : en haut, entre le logo et les vues (sur téléphone, sur sa ligne sous les vues). */}
+        {xp}
         <div className="cx-who">
           <div className="cx-views">
             {actions}

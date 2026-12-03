@@ -1,5 +1,7 @@
 import DeleteShortButton from '@/components/private/DeleteShortButton';
 import { gradeOf } from '@/lib/grades';
+import { ambassadorXp } from '@/lib/xp';
+import XpBar from '@/components/private/XpBar';
 import { AdminHeader, TeamHeader } from '@/components/private/ConsoleHeaders';
 import type { User } from '@/lib/auth';
 import { sql } from '@/lib/db';
@@ -61,7 +63,10 @@ export default async function TeamConsole({ user, params }: { user: User; params
   const tab = 'overview';
   const msg = MESSAGES[String(params.msg ?? '')];
   // Lien d'invitation du jour (01/12) : le code au bout du lien change chaque jour, celui d'hier ne marche plus.
-  const inviteUrl = `${BASE()}/${await inviteCodeOfDay(user.id)}`;
+  const [code, xp] = await Promise.all([inviteCodeOfDay(user.id), ambassadorXp(user.id)]);
+  const inviteUrl = `${BASE()}/${code}`;
+  // Barre d'XP (03/12, demande de Pierre) : en haut de l'espace, pour chaque ambassadeur ; l'admin voit la sienne.
+  const xpBar = <XpBar level={xp.level} xp={xp.xp} from={xp.from} to={xp.to} lines={xp.lines} />;
   // Page plein écran LinkedIn (26/11) : à chaque arrivée tant que le LinkedIn ne prospecte pas, sauf « Not now » (?ensuite=1).
   // Jamais au retour d'une action (?msg=…, virement, coordonnées bancaires…) : l'ambassadeur doit voir sa confirmation.
   // L'admin (26/11, « sur Ambassador view aussi ») y arrive lui aussi, dans les mêmes cas. Depuis le 02/12 ce n'est plus
@@ -74,10 +79,10 @@ export default async function TeamConsole({ user, params }: { user: User; params
       {user.role === 'admin' ? (
         <>
           {/* An admin looking at the ambassador space keeps the /admin header (no tab bar: one section only, 19/11). */}
-          <AdminHeader admin={user} view="ambassador" />
+          <AdminHeader admin={user} view="ambassador" xp={xpBar} />
         </>
       ) : (
-        <TeamHeader user={user} tab={tab} />
+        <TeamHeader user={user} tab={tab} xp={xpBar} />
       )}
       {gate ? (
         <AmbLinkedInGate userId={user.id} />
