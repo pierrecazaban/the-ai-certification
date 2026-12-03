@@ -209,14 +209,15 @@ async function Earnings({ userId, inviteUrl, preview }: { userId: string; invite
   const balances = await payoutBalances(userId);
   // Zero is shown in the ambassador's own currency (a US school earns in dollars), euros when nothing yet.
   const zero = money(0, balances[0]?.currency ?? 'EUR');
-  const sum = (k: 'available' | 'requested' | 'paid') =>
+  const sum = (k: 'available' | 'paid') =>
     balances.filter((b) => b[k] > 0).map((b) => money(b[k], b.currency)).join(' · ') || zero;
 
   return (
     <>
       <div className="cx-kpis">
         <div className="cx-kpi"><span>Available</span><strong>{sum('available')}</strong></div>
-        <div className="cx-kpi"><span>Payout requested</span><strong>{sum('requested')}</strong></div>
+        {/* Plus de tuile « Payout requested » (03/12, demande de Pierre : « enlève … payout requests ») : il n'y a plus de
+            bouton de retrait dans l'espace. */}
         <div className="cx-kpi"><span>Paid to you</span><strong>{sum('paid')}</strong></div>
         {/* Toujours là (29/11), aussi une fois le cadeau récupéré. */}
         <a className="cx-kpi gift-kpi" href="#gift">
