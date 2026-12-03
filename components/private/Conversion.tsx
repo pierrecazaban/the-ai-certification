@@ -22,7 +22,6 @@ const longDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString
 type PodiumKind = 'taux' | 'ventes';
 /** 1 830 € (chiffre d'affaires, sans centimes). */
 const eur = (cents: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(cents / 100).replace(/\u202f/g, '\u00a0');
-const BEST_SAMPLE = 1000;
 const SHOWN = Number.POSITIVE_INFINITY; // toutes les écoles toujours dépliées (29/11, à sa demande) ; plus de « Voir les N autres »
 
 const GRADE_TEXT: Record<Grade, string> = { A: 'Excellent', B: 'Bon', C: 'Moyen', D: 'Faible', E: 'Très faible' };
@@ -32,37 +31,6 @@ const gradeRule = (g: Grade) => {
   if (g === 'E') return `plus de ${n(GRADES[i - 1].perSale)} e-mails par vente, ou aucune vente`;
   return `1 vente pour ${n(GRADES[i - 1].perSale + 1)} à ${n(GRADES[i].perSale)} e-mails`;
 };
-
-type PodiumEntry = { s: SchoolConversion; value: string; sub: string };
-/** Podium de 3 écoles (29/11) : la 1re au centre et plus haute, la 2e à gauche, la 3e à droite ; logo, nom, chiffre. */
-function Podium({ title, total, entries }: { title: string; total: string; entries: PodiumEntry[] }) {
-  return (
-    <div className="cv-podium">
-      <h3>{title} <small>· {total}</small></h3>
-      {entries.length ? (
-        <ol>
-          {[0, 1, 2].map((i) => {
-            const e = entries[i];
-            return (
-              <li key={i} className={`cv-place p${i + 1}`}>
-                {e ? (
-                  <div className="cv-place-who">
-                    <SchoolLogo s={e.s} size={i === 0 ? 56 : 44} />
-                    <span className="cv-place-name" title={e.s.fullName || e.s.name}>{e.s.name}</span>
-                    <strong>{e.value}</strong>
-                    <small>{e.sub}</small>
-                  </div>
-                ) : <div className="cv-place-who cv-place-empty">—</div>}
-                {/* Marche mate or, argent ou bronze (29/11), le rang écrit dessus (1er, 2e, 3e). */}
-                <div className="cv-step" aria-hidden="true"><span className="cv-rank">{i + 1}<sup>{i === 0 ? 'er' : 'e'}</sup></span></div>
-              </li>
-            );
-          })}
-        </ol>
-      ) : <p className="help">Pas encore assez de données.</p>}
-    </div>
-  );
-}
 
 /** Planète de la ligne Total (29/11) : dégradés aux identifiants uniques (deux vues, tableau et liste, dans la même page). */
 function Planet({ uid: _uid }: { uid: string }) {
@@ -107,11 +75,6 @@ export default async function Conversion({ params, afterTop }: { params: Params;
   // Taux : les notes indicatives (trop peu d'e-mails) passent après les autres. Ventes : puis chiffre d'affaires.
   const byRate = (a: SchoolConversion, b: SchoolConversion) => Number(a.indicative) - Number(b.indicative) || (b.rate ?? 0) - (a.rate ?? 0) || b.mails - a.mails;
   const bySales = (a: SchoolConversion, b: SchoolConversion) => b.sales - a.sales || b.cents - a.cents || b.mails - a.mails;
-  // Podium du taux : les écoles d'au moins BEST_SAMPLE e-mails d'abord (2 ventes sur 450 e-mails ne disent pas grand-chose),
-  // jamais une note indicative ni une école sans vente. Podium des ventes : toutes les écoles qui ont vendu.
-  const ranked = contacted.filter((s) => !s.indicative && s.sales > 0).sort(byRate);
-  const rateTop = [...ranked.filter((s) => s.mails >= BEST_SAMPLE), ...ranked.filter((s) => s.mails < BEST_SAMPLE)].slice(0, 3);
-  const salesTop = c.schools.filter((s) => s.sales > 0).sort(bySales).slice(0, 3);
   const span = c.from === c.to ? longDay(c.from) : `du ${shortDay(c.from)} au ${shortDay(c.to)}`;
   const cols = 4;
 
@@ -128,16 +91,9 @@ export default async function Conversion({ params, afterTop }: { params: Params;
         <span className="cv-more-hide">Réduire</span>
       </label>
     );
+    // Plus de podium ni de ligne « Ventes · 431 ventes · 12 927 € » au-dessus du tableau (03/12, à sa demande) : le tableau seul.
     return (
       <div className={`cv-view cv-view-${kind}`}>
-          {sales ? (
-            <Podium title="Ventes" total={`${plural(c.sales, 'vente')} · ${eur(c.cents)}`}
-              entries={salesTop.map((s) => ({ s, value: n(s.sales), sub: `${s.sales > 1 ? 'ventes' : 'vente'} · ${eur(s.cents)}` }))} />
-          ) : (
-            <Podium title="Taux de conversion" total={c.mails ? `${pct(c.rate)} sur l’ensemble` : 'aucun e-mail pour l’instant'}
-              entries={rateTop.map((s) => ({ s, value: pct(s.rate), sub: `${plural(s.sales, 'vente')} · ${n(s.mails)} e-mails` }))} />
-          )}
-
           {rows.length ? (
             <>
               {/* Replié : les SHOWN premières écoles, les autres au dépliage (case à cocher, sans script). */}

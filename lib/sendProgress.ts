@@ -26,6 +26,7 @@ export type SchoolProgress = {
   collecting: boolean;
   state: ProgressState;
   stopped: boolean; // tous les comptes de l'école sont arrêtés ou fermés
+  held: boolean; // en reconnexion, en pause ou bloquée (Microsoft) : rangée en bas, juste avant les arrêtées (03/12)
   perDay: number; // rythme du compte programmé (0 s'il n'y en a pas)
   endsAt: number | null; // fin estimée de la liste au rythme actuel (ms), si moins de 2 ans
   message: string; // texte d'état Smart Mail du compte retenu (sans adresse)
@@ -95,16 +96,26 @@ export async function sendProgress(): Promise<SchoolProgress[]> {
     const best = states[0];
     const stopped = !states.length || states.every((x) => x.state === 'arrete');
     const done = remaining === 0 && sent > 0 && !collecting;
+    const state: ProgressState = done ? 'termine' : best?.state ?? 'arrete';
+    const message = best?.p.message ?? '';
+    // Mêmes règles que les étiquettes du widget (SendProgress.tsx) : « Bloqué par Microsoft », « Gmail à reconnecter »,
+    // « Reconnexion », « En pause ».
+    const held = !done && !stopped && state !== 'programme'
+      && (/Microsoft a bloqué|Google demande de se reconnecter|Gmail|reconnex/i.test(message) || state === 'reconnexion' || state === 'pause');
     out.push({
       key, name: g.name, fullName: g.fullName, sent, today, yesterday, remaining, total,
       pct: total ? (done ? 100 : Math.min(99.9, (sent / total) * 100)) : 0,
-      collecting, state: done ? 'termine' : best?.state ?? 'arrete', stopped: !done && stopped,
+      collecting, state, stopped: !done && stopped, held,
       perDay: best?.state === 'programme' ? (Number.isFinite(best.p.perDay) ? best.p.perDay : 0) : 0,
       endsAt: best?.state === 'programme' ? best.p.endsAt : null,
-      message: best?.p.message ?? '',
+      message,
       accounts: g.list.length,
     });
   }
-  // Les écoles qui avancent d'abord (de la plus avancée à la moins avancée), les écoles arrêtées à la fin.
-  return out.sort((a, b) => Number(a.stopped) - Number(b.stopped) || b.pct - a.pct || b.sent - a.sent);
+  // Les écoles qui avancent d'abord (de la plus avancée à la moins avancée), puis celles en reconnexion, en pause ou
+  // bloquées, et les arrêtées tout en bas (03/12).
+  return out.sort((a, b) => progressGroup(a) - progressGroup(b) || b.pct - a.pct || b.sent - a.sent);
 }
+
+/** 0 : avance (ou terminée) ; 1 : reconnexion, pause, bloquée ; 2 : arrêtée. */
+export const progressGroup = (s: Pick<SchoolProgress, 'stopped' | 'held'>) => (s.stopped ? 2 : s.held ? 1 : 0);

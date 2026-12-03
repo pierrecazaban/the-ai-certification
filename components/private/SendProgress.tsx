@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { SchoolLogo } from '@/components/private/SchoolLogo';
 import { feedFreshness } from '@/lib/sendCalendar';
-import { sendProgress, type SchoolProgress } from '@/lib/sendProgress';
+import { progressGroup, sendProgress, type SchoolProgress } from '@/lib/sendProgress';
 
 // Dashboard › Avancement (01/12, à sa demande, d'après son image) : pour chaque école, la part de ses élèves qui ont déjà
 // reçu le mail, sur une jauge rouge → orange → jaune → vert ; un curseur rond porte le pourcentage et avance chaque jour
@@ -71,7 +71,8 @@ export default async function SendProgress() {
   const remaining = schools.reduce((t, s) => t + s.remaining, 0);
   const today = schools.reduce((t, s) => t + s.today, 0);
   const stale = fresh.filter((f) => Date.now() - f.at.getTime() > 30 * 60_000);
-  const firstStopped = schools.findIndex((s) => s.stopped);
+  // Un trait avant chaque groupe du bas : reconnexion / pause / bloquées, puis arrêtées (03/12).
+  const groupStart = (i: number) => i > 0 && progressGroup(schools[i]) !== progressGroup(schools[i - 1]);
 
   return (
     <section className="cx-card av" id="avancement">
@@ -87,7 +88,7 @@ export default async function SendProgress() {
       {schools.length ? (
         <ol className="av-list">
           {schools.map((s, i) => (
-            <li key={s.key} className={`av-row${s.stopped ? ' stopped' : ''}${i === firstStopped && i > 0 ? ' first-stopped' : ''}`}>
+            <li key={s.key} className={`av-row${s.stopped ? ' stopped' : ''}${groupStart(i) ? ' group-start' : ''}`}>
               <div className="av-school">
                 <SchoolLogo s={s} />
                 <div className="av-name">
