@@ -7,6 +7,15 @@
 }
 .lk-screen { display: block; width: 100%; height: auto; cursor: default; }
 .lk-wait { display: grid; place-items: center; min-height: 320px; font-size: 14px; color: #475569; }
+/* Plein écran (02/12, demande de Pierre) : la page du serveur et rien d'autre, sur tout l'écran, au-dessus de tout le site.
+   Marges de sécurité de l'iPhone (encoche, barre du bas) en blanc, pour l'app installée comme pour Safari. */
+.lk-plein {
+  position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; gap: 0;
+  background: #fff; overscroll-behavior: none; text-align: left;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+.lk-plein .lk-frame { flex: 1 1 auto; min-height: 0; border: 0; border-radius: 0; }
+.lk-plein .lk-wait { min-height: 100%; }
 /* Le vrai champ posé sur le champ de la page : même place, même taille, contour pour qu'on le voie. */
 .lk-input {
   position: absolute; margin: 0; border: 0; border-radius: 4px; background: #fff; color: #111;

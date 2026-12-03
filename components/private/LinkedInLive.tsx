@@ -2,22 +2,27 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeEvent as ReactChange, KeyboardEvent as ReactKey, PointerEvent as ReactPointer } from 'react';
+import { createPortal } from 'react-dom';
 import './LinkedInLive.css';
 
 // Connexion LinkedIn en direct (26/11) : la vraie page de connexion de LinkedIn, ouverte sur le serveur des ambassadeurs
 // (prospection.2-25-7-244.sslip.io), s'affiche ici en direct. On touche et on tape comme sur linkedin.com : un clic est
 // envoyé à la page, et un vrai champ est posé exactement sur le champ actif de la page (clavier du téléphone, codes à
 // chiffres, gestionnaire de mots de passe de l'appareil). Le mot de passe ne passe que vers LinkedIn, jamais vers le site.
+// Plein écran (02/12, demande de Pierre : « que la page de connexion du serveur, rien autour, tout l'écran », iPhone et app
+// installée) : pendant l'ouverture et la connexion, la page du serveur couvre tout l'écran, à la taille exacte de l'écran,
+// sans ligne d'aide, ni cadre, ni bouton. Le retour arrière du navigateur (ou le geste de retour) annule. À la fin
+// (connecté, échec, fermé), le calque disparaît et le message s'affiche à sa place habituelle.
 
 export type LinkedInLiveTexts = {
   opening: string; // « Ouverture de LinkedIn… »
-  hint: string; // une ligne au-dessus de l'écran pendant la connexion
+  hint: string; // plus affiché depuis le plein écran (02/12)
   connected: string; // « Ton LinkedIn est connecté{nom}. » ({nom} devient « (Prénom Nom) » ou rien)
   failed: string; // message d'échec quand le serveur n'en donne pas
   closed: string; // « La connexion est fermée. »
   network: string; // « La connexion au serveur a été coupée. »
   retry: string; // « Réessayer »
-  cancel: string; // « Annuler »
+  cancel: string; // « Annuler » (plus affiché depuis le plein écran, 02/12 : le retour arrière annule)
   screen: string; // nom de l'écran pour les lecteurs d'écran : « Page de connexion LinkedIn »
 };
 
@@ -92,6 +97,7 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
   surConnexion.current = onConnected;
   const profilRef = useRef(profil);
   profilRef.current = profil;
+  const marque = useRef(`lk-${Math.random().toString(36).slice(2)}`); // l'entrée d'historique du plein écran
 
   const [etat, setEtat] = useState<Etat>('ouverture');
   const [message, setMessage] = useState('');
@@ -121,8 +127,12 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
     reprises.current = 0;
     let arrete = false;
     let minuterieReprise: ReturnType<typeof setTimeout> | null = null;
-    const largeur = Math.round(borne(cadre.current?.clientWidth || 800, 320, 1280));
-    const hauteur = Math.round(borne(window.innerHeight * 0.72, 480, 900));
+    // La page du serveur prend la taille de l'écran (le calque plein écran, marges de l'iPhone déduites) : même largeur,
+    // même proportions. Bornes du serveur de Paris : 320 à 1280 de large, 480 à 1000 de haut.
+    const vw = cadre.current?.clientWidth || window.innerWidth;
+    const vh = cadre.current?.clientHeight || window.innerHeight;
+    const largeur = Math.round(borne(vw, 320, 1280));
+    const hauteur = Math.round(borne((vh * largeur) / vw, 480, 1000));
     const dpr = Math.round(borne(window.devicePixelRatio || 1, 1, 3) * 4) / 4;
     const url = `${wsUrl}?t=${encodeURIComponent(token)}&w=${largeur}&h=${hauteur}&dpr=${dpr}${creation ? (google ? '&mode=google' : '&mode=creer') : ''}`;
 
@@ -272,7 +282,35 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
   };
 
   const recommencer = () => { if (onRetry) onRetry(); else window.location.reload(); };
-  const annuler = () => { envoyer({ t: 'fin' }); };
+
+  // Plein écran : la page du site ne défile plus dessous, et le retour arrière (bouton, geste de l'iPhone, touche Android)
+  // ferme la connexion au lieu de quitter l'espace. L'entrée d'historique ajoutée est retirée quand le calque se ferme.
+  const plein = etat === 'ouverture' || etat === 'ouvert';
+  const texteFerme = texts.closed;
+  useEffect(() => {
+    if (!plein) return;
+    const m = marque.current;
+    const racine = document.documentElement;
+    const avant = { html: racine.style.overflow, body: document.body.style.overflow };
+    racine.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    window.history.pushState({ ...(window.history.state ?? {}), lkLive: m }, '');
+    const retour = () => {
+      if ((window.history.state as { lkLive?: string } | null)?.lkLive === m) return;
+      envoyer({ t: 'fin' });
+      fin.current = true;
+      setChamp(null);
+      setMessage(texteFerme);
+      setEtat('ferme');
+    };
+    window.addEventListener('popstate', retour);
+    return () => {
+      window.removeEventListener('popstate', retour);
+      racine.style.overflow = avant.html;
+      document.body.style.overflow = avant.body;
+      if ((window.history.state as { lkLive?: string } | null)?.lkLive === m) window.history.back();
+    };
+  }, [plein, envoyer, texteFerme]);
 
   if (etat === 'connecte') {
     return (
@@ -290,9 +328,9 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
     );
   }
   const a = champ ? attributs(champ, creation) : null;
-  return (
-    <div className="lk-live">
-      <p className="lk-hint">{etat === 'ouverture' && !image ? texts.opening : texts.hint}</p>
+  // Dans <body> directement : rien du site (en-tête, carte, animation d'un parent) ne peut le couper ni passer dessus.
+  return createPortal(
+    <div className="lk-live lk-plein" role="dialog" aria-modal="true" aria-label={texts.screen}>
       <div
         ref={cadre}
         className="lk-frame"
@@ -331,7 +369,7 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
           />
         )}
       </div>
-      <div className="lk-actions"><button type="button" className="btn btn-sm btn-ghost lk-btn" onClick={annuler}>{texts.cancel}</button></div>
-    </div>
+    </div>,
+    document.body,
   );
 }
