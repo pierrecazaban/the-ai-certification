@@ -1,0 +1,232 @@
+import 'server-only';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { sql } from './db';
+import { setting } from './settings';
+import { siteUrl } from './site';
+import { log } from './outreach';
+import { accountRow, LIVE_URL, liveToken, requestStop } from './prospection';
+
+// Liens LinkedIn des ambassadrices (03/12, demande de Pierre : « je vais envoyer des liens WhatsApp de connexion en
+// commençant par la première ; dès qu'elle se connecte, à la deuxième, etc. Elle doit juste se connecter avec son compte
+// Google et le compte LinkedIn doit être directement créé et branché »).
+// Pierre colle la liste envoyée par les ambassadrices (/admin › Prospection), puis génère les liens un par un : le suivant
+// s'ouvre quand la précédente est connectée (ou qu'il l'a passée). Le lien /lk/<jeton> ouvre la même création de compte
+// avec Google que l'espace ambassadeur (fenêtre en direct du serveur de Paris, une IP par compte), avec son profil déjà
+// rempli (école, ville, années, titre, « Infos »). Aucun compte sur le site : le compte de prospection est amb-<id>.
+
+export type LienProfil = { ecole: string; ville: string; debut: number; fin: number; titre?: string; infos?: string };
+export type LienEtat = 'a_venir' | 'envoye' | 'ouvert' | 'en_cours' | 'connectee' | 'pause' | 'arretee';
+export type LienLigne = {
+  id: string; rang: number; nom: string; prenom: string; ecole: string; ville: string; diplome: string; titre: string;
+  lien: string | null; etat: LienEtat; passee: boolean; courante: boolean; peutGenerer: boolean;
+  lienLe: string | null; ouvertLe: string | null; connecteeLe: string | null; linkedin: string; raison: string;
+};
+
+const sansAccents = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const propre = (s: unknown, max: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+type Fiche = { nom: string; ecole: string; ville: string; diplome: string; debut: number | null; fin: number | null; titre: string; infos: string };
+
+/**
+ * La liste collée telle que les ambassadrices l'envoient : un bloc par personne (« ━━━ AMBASSADRICE n°1 ━━━ » puis des
+ * lignes « Clé : valeur »). Sans en-têtes, chaque « Prénom Nom : » commence un bloc. Une valeur peut continuer sur les
+ * lignes suivantes (« Infos » longues).
+ */
+export function lireListe(texte: string): Fiche[] {
+  const lignes = String(texte ?? '').replace(/\r/g, '').split('\n');
+  const blocs: string[][] = [];
+  let courant: string[] | null = null;
+  for (const l of lignes) {
+    const entete = /ambassad\w*\s*n\s*°?\s*\d+/i.test(l) && !l.includes(':');
+    const debut = /^\s*pr[ée]nom\s+nom\s*:/i.test(l) || /^\s*nom\s*:/i.test(l);
+    if (entete || (debut && (!courant || courant.some((x) => /^\s*(pr[ée]nom\s+)?nom\s*:/i.test(x))))) {
+      courant = [];
+      blocs.push(courant);
+      if (entete) continue;
+    }
+    if (courant) courant.push(l);
+  }
+  const fiches: Fiche[] = [];
+  for (const b of blocs) {
+    const champs: Record<string, string> = {};
+    let cle = '';
+    for (const l of b) {
+      const m = l.match(/^\s*([^:]{2,30}?)\s*:\s*(.*)$/);
+      const k = m ? sansAccents(m[1]).replace(/\s+/g, ' ') : '';
+      const connue = ['prenom nom', 'nom', 'ecole', 'ville', 'diplome', 'titre du profil', 'titre', 'infos', 'a propos'].includes(k);
+      if (m && connue) { cle = k; champs[cle] = m[2]; }
+      else if (cle && l.trim()) champs[cle] += `\n${l.trim()}`;
+    }
+    const nom = propre(champs['prenom nom'] ?? champs.nom, 120);
+    if (!nom) continue;
+    const dip = String(champs.diplome ?? '');
+    const annees = dip.match(/((?:19|20)\d{2})\s*(?:→|->|–|—|-|à|a)\s*((?:19|20)\d{2})/);
+    fiches.push({
+      nom,
+      ecole: propre(champs.ecole, 150),
+      ville: propre(champs.ville, 80),
+      diplome: propre(annees ? dip.slice(0, annees.index).replace(/[,\s]+$/, '') : dip, 150),
+      debut: annees ? Number(annees[1]) : null,
+      fin: annees ? Number(annees[2]) : null,
+      titre: propre(champs['titre du profil'] ?? champs.titre, 220),
+      infos: String(champs.infos ?? champs['a propos'] ?? '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 2600),
+    });
+  }
+  return fiches;
+}
+
+/** Ajoute les fiches à la fin de la liste, dans leur ordre ; une personne déjà dans la liste (même nom) n'est pas doublée. */
+export async function ajouterListe(texte: string) {
+  const fiches = lireListe(texte);
+  const deja = new Set((await sql('select nom from amb_links')).map((r) => sansAccents(String(r.nom)).replace(/[^a-z]/g, '')));
+  let ajoutees = 0;
+  let doublons = 0;
+  for (const f of fiches) {
+    const cle = sansAccents(f.nom).replace(/[^a-z]/g, '');
+    if (deja.has(cle)) { doublons++; continue; }
+    deja.add(cle);
+    await sql(
+      `insert into amb_links (id, rang, prenom, nom, ecole, ville, diplome, debut, fin, titre, infos)
+       values ($1, (select coalesce(max(rang), 0) + 1 from amb_links), $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [randomUUID(), f.nom.split(' ')[0], f.nom, f.ecole, f.ville, f.diplome, f.debut, f.fin, f.titre, f.infos]);
+    ajoutees++;
+  }
+  return { lues: fiches.length, ajoutees, doublons };
+}
+
+/** IP encore libres dans la réserve du serveur de Paris (un compte = une IP), ou null s'il ne répond pas. */
+export async function ipParis(): Promise<{ reserve: number; libres: number } | null> {
+  const key = await setting('CALLS_API_KEY');
+  if (!key) return null;
+  const base = LIVE_URL().replace(/^ws(s?):/, 'http$1:').replace(/\/direct\/?$/, '');
+  try {
+    const r = await fetch(`${base}/health`, { headers: { authorization: `Bearer ${key}` }, cache: 'no-store', signal: AbortSignal.timeout(4000) });
+    const d = r.ok ? await r.json() : null;
+    const ip = d?.ip;
+    return ip && Number.isFinite(ip.reserve) && Number.isFinite(ip.libres) ? { reserve: Number(ip.reserve), libres: Number(ip.libres) } : null;
+  } catch {
+    return null;
+  }
+}
+
+const lienDe = (token: string) => `${siteUrl()}/lk/${token}`;
+
+/** Toute la liste, dans l'ordre, avec l'état de chaque lien et la personne à qui envoyer le prochain. */
+export async function lignes(): Promise<LienLigne[]> {
+  const rows = await sql(
+    `select l.*, a.status, a.connected_at, a.consent_at, a.linkedin_url, a.reason
+       from amb_links l left join prospect_accounts a on a.id = 'amb-' || l.id::text order by l.rang`);
+  let courante = false;
+  return rows.map((r) => {
+    const st = String(r.status ?? '');
+    const connectee = !!r.connected_at;
+    const recent = r.consent_at && Date.now() - new Date(String(r.consent_at)).getTime() < 15 * 60_000;
+    const etat: LienEtat = st === 'stopped' || st === 'stop_requested' ? 'arretee'
+      : connectee && st === 'paused' ? 'pause'
+      : connectee ? 'connectee'
+      : st === 'connecting' && recent ? 'en_cours'
+      : r.opened_at ? 'ouvert'
+      : r.token ? 'envoye' : 'a_venir';
+    const passee = !!r.skipped_at && !connectee;
+    // La courante : la première qui n'est ni connectée, ni passée, ni arrêtée.
+    const estCourante = !courante && !connectee && !passee && etat !== 'arretee';
+    if (estCourante) courante = true;
+    return {
+      id: String(r.id), rang: Number(r.rang), nom: String(r.nom), prenom: String(r.prenom), ecole: String(r.ecole), ville: String(r.ville),
+      diplome: [String(r.diplome ?? ''), r.debut && r.fin ? `${r.debut} → ${r.fin}` : ''].filter(Boolean).join(', '),
+      titre: String(r.titre ?? ''), lien: r.token ? lienDe(String(r.token)) : null, etat, passee, courante: estCourante,
+      peutGenerer: !connectee && etat !== 'arretee' && (estCourante || passee || !!r.token),
+      lienLe: r.link_at ? String(new Date(String(r.link_at)).toISOString()) : null,
+      ouvertLe: r.opened_at ? String(new Date(String(r.opened_at)).toISOString()) : null,
+      connecteeLe: r.connected_at ? String(new Date(String(r.connected_at)).toISOString()) : null,
+      linkedin: String(r.linkedin_url ?? ''), raison: String(r.reason ?? ''),
+    };
+  });
+}
+
+/**
+ * Le lien d'une ambassadrice (nouveau à chaque appel : l'ancien ne marche plus). Seulement pour la courante, une passée,
+ * ou une qui en a déjà un. Refusé quand le serveur de Paris n'a plus d'IP pour elle (les liens envoyés et pas encore
+ * connectés en retiennent une chacun).
+ */
+export async function genererLien(id: string): Promise<{ ok: true; lien: string } | { ok: false; error: 'inconnue' | 'ordre' | 'ip' }> {
+  const liste = await lignes();
+  const l = liste.find((x) => x.id === id);
+  if (!l) return { ok: false, error: 'inconnue' };
+  if (!l.peutGenerer) return { ok: false, error: 'ordre' };
+  const ip = await ipParis();
+  if (ip) {
+    const enAttente = liste.filter((x) => x.id !== id && x.lien && ['envoye', 'ouvert', 'en_cours'].includes(x.etat)).length;
+    if (ip.libres - enAttente <= 0) return { ok: false, error: 'ip' };
+  }
+  const token = randomBytes(18).toString('base64url');
+  await sql(`update amb_links set token = $2, link_at = now(), opened_at = null, skipped_at = null where id = $1`, [id, token]);
+  await log('compte', `Lien LinkedIn n°${l.rang} généré pour ${l.nom}`);
+  return { ok: true, lien: lienDe(token) };
+}
+
+export async function passer(id: string, oui: boolean) {
+  await sql(`update amb_links set skipped_at = ${oui ? 'now()' : 'null'} where id = $1`, [id]);
+}
+
+// ---------------------------------------------------------------- côté ambassadrice (page /lk/<jeton>)
+
+async function parJeton(token: string) {
+  if (!/^[A-Za-z0-9_-]{20,40}$/.test(token)) return null;
+  const [r] = await sql('select * from amb_links where token = $1', [token]);
+  return r ?? null;
+}
+
+/** Ce que montre la page du lien. `vue` : une vraie ouverture (pas l'aperçu de WhatsApp), notée la première fois. */
+export async function pageLien(token: string, vue: boolean) {
+  const r = await parJeton(token);
+  if (!r) return null;
+  if (vue) await sql('update amb_links set opened_at = coalesce(opened_at, now()) where id = $1', [r.id]);
+  const acc = await accountRow(`amb-${r.id}`);
+  return {
+    prenom: String(r.prenom), nom: String(r.nom), ecole: String(r.ecole), titre: String(r.titre ?? ''),
+    diplome: [String(r.diplome ?? ''), r.debut && r.fin ? `${r.debut} → ${r.fin}` : ''].filter(Boolean).join(', '),
+    statut: acc?.status ?? 'none', raison: acc?.reason ?? '', linkedin: acc?.linkedin_url ?? '', dejaConnectee: !!acc?.connected_at,
+  };
+}
+
+/**
+ * Elle appuie sur « Continuer avec Google » (l'appui vaut accord, daté dans consent_at, comme dans l'espace ambassadeur) :
+ * le compte de prospection est créé ou rouvert et un laissez-passer de 10 minutes est rendu, avec son profil.
+ * Un compte déjà relié une fois (en pause ou arrêté) se reconnecte au lieu d'en créer un autre.
+ */
+export async function connecterParLien(token: string): Promise<
+  { ok: true; token: string; url: string; mode: 'google' | 'connect'; profil: LienProfil } | { ok: false; error: 'lien' | 'deja' | 'stopping' | 'key' }
+> {
+  const r = await parJeton(token);
+  if (!r) return { ok: false, error: 'lien' };
+  const id = `amb-${String(r.id).toLowerCase()}`;
+  const acc = await accountRow(id);
+  if (acc?.status === 'active') return { ok: false, error: 'deja' };
+  if (acc?.status === 'stop_requested') return { ok: false, error: 'stopping' };
+  const nom = String(r.nom);
+  await sql(
+    `insert into prospect_accounts (id, user_id, name, status, consent_at) values ($1, null, $2, 'connecting', now())
+     on conflict (id) do update set status = case when prospect_accounts.status in ('stopped', 'connecting') then 'connecting' else prospect_accounts.status end,
+       consent_at = now(), updated_at = now()`,
+    [id, nom]);
+  const pass = await liveToken(id);
+  if (!pass) return { ok: false, error: 'key' };
+  const an = new Date().getFullYear();
+  const debut = Number(r.debut) || an;
+  const fin = Number(r.fin) || Math.max(debut + 1, an + 1);
+  const profil: LienProfil = {
+    ecole: String(r.ecole), ville: String(r.ville), debut, fin,
+    ...(r.titre ? { titre: String(r.titre) } : {}), ...(r.infos ? { infos: String(r.infos) } : {}),
+  };
+  return { ok: true, token: pass, url: LIVE_URL(), mode: acc?.linkedin_url ? 'connect' : 'google', profil };
+}
+
+/** Elle arrête depuis son lien : plus rien ne tourne à son nom et sa connexion est effacée du serveur de Paris. */
+export async function arreterParLien(token: string) {
+  const r = await parJeton(token);
+  if (!r) return false;
+  await requestStop(String(r.id));
+  await log('compte', `${String(r.nom)} a arrêté la prospection depuis son lien`);
+  return true;
+}

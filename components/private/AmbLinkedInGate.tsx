@@ -9,7 +9,7 @@ import AmbLinkedInConnect from '@/components/private/AmbLinkedInConnect';
 // sous le titre dit ce que fait la connexion (l'appui vaut accord) : le compte prospecte d'AUTRES écoles, celles qui n'ont
 // pas encore d'ambassadeur (lib/prospection.ts), jamais la sienne (Pierre : « on a besoin que les gens ramènent d'autres écoles »).
 
-function Orbit() {
+export function Orbit() {
   return (
     <svg className="lk-gate-art" viewBox="0 0 500 240" aria-hidden="true" focusable="false">
       <ellipse cx="248" cy="136" rx="246" ry="62" transform="rotate(-15 248 136)" fill="none" stroke="#C9D6F0" strokeWidth="2.5" />

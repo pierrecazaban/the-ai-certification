@@ -42,7 +42,7 @@ const ERRORS_FR: Record<string, string> = {
   key: 'Le service de connexion n’est pas prêt. Réessaie plus tard.',
 };
 
-const TEXTS_FR = {
+export const TEXTS_FR = {
   opening: 'Ouverture de LinkedIn…',
   hint: 'C’est la vraie page de connexion LinkedIn. Tape ton e-mail, ton mot de passe et ton code comme d’habitude : ils ne vont qu’à LinkedIn.',
   connected: 'Ton LinkedIn est connecté{nom}. L’assistant commence à son prochain passage.',
@@ -95,7 +95,7 @@ const TEXTS_GOOGLE = {
   screen: 'LinkedIn sign-up with Google',
   aides: { ...TEXTS_CREATE.aides, google: 'Choose your Google account and sign in: your password goes to Google only.' },
 };
-const TEXTS_GOOGLE_FR = {
+export const TEXTS_GOOGLE_FR = {
   ...TEXTS_CREATE_FR,
   hint: 'Connecte-toi à ton compte Google dans la fenêtre Google (ton mot de passe ne va qu’à Google). Ensuite, le serveur remplit pour toi les étapes d’accueil de LinkedIn ; touche l’écran à tout moment pour reprendre la main.',
   screen: 'Inscription LinkedIn avec Google',
@@ -289,7 +289,7 @@ export function ProfilForm({ mode, fr, ecoles, busy, onSubmit, onBack }: {
   );
 }
 
-function GoogleLogo() {
+export function GoogleLogo() {
   return (
     <svg className="lk-g-logo" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
       <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />

@@ -8,12 +8,14 @@ import SchoolBase, { ContactsGiven, ProspectingAccounts } from '@/components/pri
 import ContactsView from '@/components/private/ContactsView';
 import { logoKey, NetworkLogo } from '@/components/private/NetworkLogo';
 import { linkedinsWithContacts } from '@/lib/prospection';
+import { lignes as liensAmbassadrices } from '@/lib/ambLinks';
+import AmbLinks from '@/components/private/AmbLinks';
 
 // /admin › Prospection: the LinkedIn plan the script on the Mac follows, and where every prospect stands.
 const when = (v: string | Date | null) => (v ? new Date(v).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 
 export default async function Outreach({ params }: { params: Record<string, string | string[] | undefined> }) {
-  const [allGiven, wanting, answers, structured] = await Promise.all([contacts(), leads(), leadCounts(), linkedinsWithContacts()]);
+  const [allGiven, wanting, answers, structured, liens] = await Promise.all([contacts(), leads(), leadCounts(), linkedinsWithContacts(), liensAmbassadrices()]);
   // Les contacts d'avant le 26/11 (relevés avant l'agent) : fondus dans « Contactés » de Contacts donnés (29/11).
   const given = allGiven.filter((p) => !structured.has(p.linkedin));
   const wantingTodo = wanting.filter((p) => !p.contacted_at);
@@ -25,6 +27,8 @@ export default async function Outreach({ params }: { params: Record<string, stri
   // droite, « En direct ». Les onglets basculent sans rechargement (boutons radio cachés) ; ContactsView garde l'adresse.
   return (
     <>
+    {/* Liens LinkedIn des ambassadrices (03/12) : tout en haut, le temps d'envoyer la liste. */}
+    <AmbLinks initiale={liens} />
     <div className="ft" id="contacts">
       <ContactsView />
       <input type="radio" name="pr-liste" value="donnes" id="prt-donnes" className="ft-radio" defaultChecked={!certif} autoComplete="off" />

@@ -699,6 +699,27 @@ create table if not exists invite_links (
   day date not null,
   created_at timestamptz not null default now(),
   unique (user_id, day)
+);
+-- Liens LinkedIn des ambassadrices (03/12, lib/ambLinks.ts) : Pierre colle la liste, puis envoie les liens un par un par
+-- WhatsApp. id = l identifiant du compte de prospection (amb- suivi de id), sans compte sur le site. rang = ordre de la
+-- liste. token = le bout du lien /lk/... (un nouveau lien remplace l ancien). skipped_at = passee par Pierre.
+create table if not exists amb_links (
+  id uuid primary key,
+  rang integer not null unique,
+  prenom text not null default '',
+  nom text not null default '',
+  ecole text not null default '',
+  ville text not null default '',
+  diplome text not null default '',
+  debut integer,
+  fin integer,
+  titre text not null default '',
+  infos text not null default '',
+  token text unique,
+  link_at timestamptz,
+  opened_at timestamptz,
+  skipped_at timestamptz,
+  created_at timestamptz not null default now()
 )
 `;
 

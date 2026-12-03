@@ -384,6 +384,12 @@ async function homeCityOf(userId: string | null) {
   return String(r?.city ?? '');
 }
 
+/** Compte né d'un lien LinkedIn (03/12, lib/ambLinks.ts), sans compte sur le site : la ville donnée dans sa fiche. */
+async function linkCityOf(accountId: string) {
+  const [r] = await sql(`select ville from amb_links where 'amb-' || id::text = $1`, [accountId]);
+  return String(r?.ville ?? '');
+}
+
 /**
  * Ramp-up of an ambassador's account (LinkedIn watches young automated accounts): 5 invitations a day the first week,
  * 10 the second, then 15 at most, 70 a week, no note, 10 searches a day. Pierre's account keeps the plan of /admin.
@@ -433,7 +439,7 @@ export async function accountPlan(accountId: unknown) {
   const [r] = await sql(`select count(*)::int as n from outreach_log where kind = 'repost' and at >= date_trunc('day', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris'`);
   const covered = await coverage();
   const coveredRows = covered.size ? await sql(`select id::text as id, name, key from prospect_schools where id = any($1::uuid[])`, [[...covered.keys()]]) : [];
-  const schools = paused ? [] : await assignedSchools(account, amb ? 3 : 6, amb ? await homeCityOf(acc?.user_id ?? null) : '');
+  const schools = paused ? [] : await assignedSchools(account, amb ? 3 : 6, amb ? (await homeCityOf(acc?.user_id ?? null)) || (await linkCityOf(account)) : '');
   const [ready] = await sql(`select count(*)::int as n from outreach_prospects where account = $1 and status = 'found'`, [account]);
   return {
     config: { ...config, ...lim, inviteNote: amb ? '' : config.inviteNote, repostPerDay: amb ? 0 : config.repostPerDay, paused },
@@ -455,7 +461,9 @@ export async function accountPlan(accountId: unknown) {
 export async function accountsForServer() {
   const config = await getConfig();
   const rows = await sql(
-    `select a.id, a.user_id::text as user_id, a.name, a.status, a.reason from prospect_accounts a
+    // Un compte né d'un lien (03/12) n'a pas de compte sur le site : son identifiant est celui de amb-<id>, que le serveur
+    // de Paris attend dans user_id (dossier du profil Chrome).
+    `select a.id, coalesce(a.user_id::text, substring(a.id from 5)) as user_id, a.name, a.status, a.reason from prospect_accounts a
       where a.id like 'amb-%' and a.status in ('connecting', 'active', 'paused', 'stop_requested') order by a.created_at`);
   return { accounts: rows, settings: { enabled: config.ambEnabled === true, maxBrowsers: 2, maxAccounts: config.ambMaxAccounts ?? 10 } };
 }
@@ -573,7 +581,8 @@ export async function adminSetAccount(id: string, action: 'pause' | 'resume') {
 export async function accountsOverview() {
   await ensurePierreAccount();
   return sql(`
-    select a.id, a.name, a.status, a.reason, a.linkedin_url, a.connected_at, a.last_pass_at, a.started_at, u.email,
+    select a.id, a.name, a.status, a.reason, a.linkedin_url, a.connected_at, a.last_pass_at, a.started_at,
+      coalesce(u.email, (select l.ecole from amb_links l where 'amb-' || l.id::text = a.id)) as email,
       (select count(*)::int from outreach_prospects p where p.account = a.id and p.invited_at >= date_trunc('day', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris') as invites_today,
       (select count(*)::int from outreach_prospects p where p.account = a.id and p.invited_at >= now() - interval '7 days') as invites_week,
       (select count(*)::int from outreach_prospects p where p.account = a.id and p.invited_at is not null) as invited,
