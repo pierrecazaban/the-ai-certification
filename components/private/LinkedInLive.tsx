@@ -42,7 +42,7 @@ const AIDES: readonly Aide[] = ['google', 'defi', 'code', 'telephone', 'accueil'
  * Infos de création d'un compte (02/12) : le serveur s'en sert pour les étapes d'accueil de LinkedIn (lieu, études, photo),
  * puis (03/12) pour compléter le profil : titre et section « Infos ».
  */
-export type ProfilCreation = { ecole: string; ville: string; debut: number; fin: number; photo?: string; titre?: string; infos?: string };
+export type ProfilCreation = { ecole: string; ville: string; debut: number; fin: number; photo?: string; titre?: string; infos?: string; accord?: boolean };
 
 type Champ = { type: string; auto: string; id: string; x: number; y: number; l: number; h: number; fs: number; pg: number; valeur: string };
 type Etat = 'ouverture' | 'ouvert' | 'connecte' | 'echec' | 'ferme' | 'coupure';

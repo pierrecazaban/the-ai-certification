@@ -34,7 +34,7 @@ export async function liensAjouterAction(texte: string) {
 }
 
 /** Sur place, sur l'ordinateur de Pierre : le laissez-passer de la connexion en direct de cette ambassadrice. */
-export async function surPlaceConnecterAction(id: string) {
+export async function surPlaceConnecterAction(id: string, accord: boolean) {
   if (!(await estAdmin('surPlaceConnecterAction', id))) return { ok: false as const, error: 'admin' as const };
-  return connecterSurPlace(String(id));
+  return connecterSurPlace(String(id), accord === true);
 }

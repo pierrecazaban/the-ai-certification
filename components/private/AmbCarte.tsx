@@ -22,6 +22,7 @@ const ERREURS: Record<string, string> = {
   stopping: 'Sa connexion précédente est encore en train d’être effacée. Réessaie dans une minute.',
   key: 'Le service de connexion n’est pas prêt. Réessaie dans quelques minutes.',
   admin: 'Session admin expirée : recharge la page.',
+  accord: 'Elle doit d’abord cocher la case de son accord.',
 };
 const OUPS = 'Un problème est survenu. Réessaie.';
 const SUIVANTE_APRES_MS = 6000;
@@ -60,6 +61,9 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
   const [photo, setPhoto] = useState('');
   const [erreurPhoto, setErreurPhoto] = useState('');
   const [survol, setSurvol] = useState(false);
+  // Son accord (03/12, demande de Pierre) : coché par elle avant « Continuer avec Google » ; il autorise le serveur à
+  // appuyer pour elle sur « Accepter et s'inscrire » de LinkedIn, puis à compléter son profil. Décoché à chaque carte.
+  const [accord, setAccord] = useState(false);
 
   // « C'est fait » quelques secondes, puis la carte de la suivante.
   useEffect(() => {
@@ -68,7 +72,7 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
     return () => clearTimeout(t);
   }, [fait]);
   // Une autre ambassadrice en cours (connectée par son lien, passée) : l'erreur de la précédente ne reste pas affichée.
-  useEffect(() => { setErreur(''); setPhoto(''); setErreurPhoto(''); }, [courante?.id]);
+  useEffect(() => { setErreur(''); setPhoto(''); setErreurPhoto(''); setAccord(false); }, [courante?.id]);
 
   const prendrePhoto = async (f: File | undefined) => {
     if (!f) return;
@@ -89,7 +93,7 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
     setErreur('');
     setBusy(true);
     try {
-      const r = await surPlaceConnecterAction(l.id);
+      const r = await surPlaceConnecterAction(l.id, accord);
       if (r.ok) { setCible(l); setPass({ token: r.token, url: r.url, mode: r.mode, profil: { ...r.profil, ...(photo ? { photo } : {}) } }); }
       else if (r.error === 'deja') await relire();
       else setErreur(ERREURS[r.error] ?? OUPS);
@@ -112,7 +116,7 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
           google={pass.mode === 'google'}
           profil={pass.mode === 'google' ? pass.profil : undefined}
           partage
-          onConnected={(nom) => { setFait({ nom }); setPass(null); setCible(null); setPhoto(''); void relire(); }}
+          onConnected={(nom) => { setFait({ nom }); setPass(null); setCible(null); setPhoto(''); setAccord(false); void relire(); }}
           // Un laissez-passer n'ouvre qu'une fois : « Réessayer » en demande un nouveau.
           onRetry={() => { const l = cible; setPass(null); void ouvrir(l); }}
         />
@@ -161,7 +165,17 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
       {photo && <p className="al-petits"><button type="button" onClick={() => setPhoto('')}>Retirer la photo</button></p>}
       {erreurPhoto && <p className="help" role="alert">{erreurPhoto}</p>}
       <div className="al-google">
-        <button type="button" className="btn btn-green lk-gate-btn lkl-btn" disabled={busy} onClick={() => void ouvrir(courante)}>
+        <label className="al-accord">
+          <input type="checkbox" checked={accord} onChange={(e) => { setAccord(e.target.checked); setErreur(''); }} />
+          <span>
+            J’accepte les <a href="https://www.linkedin.com/legal/user-agreement" target="_blank" rel="noopener noreferrer">Conditions d’utilisation</a>,
+            la <a href="https://www.linkedin.com/legal/privacy-policy" target="_blank" rel="noopener noreferrer">Politique de confidentialité</a> et
+            la <a href="https://www.linkedin.com/legal/cookie-policy" target="_blank" rel="noopener noreferrer">Politique relative aux cookies</a> de LinkedIn.
+            J’autorise The AI Certification à valider pour moi mon inscription (« Accepter et s’inscrire »), à compléter mon profil
+            (titre, infos, photo, bannière), puis à l’utiliser pour inviter et contacter des étudiants en mon nom.
+          </span>
+        </label>
+        <button type="button" className="btn btn-green lk-gate-btn lkl-btn" disabled={busy || !accord} onClick={() => void ouvrir(courante)}>
           <GoogleLogo />
           {busy ? 'Ouverture…' : 'Continuer avec Google'}
         </button>

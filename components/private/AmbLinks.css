@@ -39,3 +39,7 @@
 .al-photo-survol { border-color: var(--gold-mid); border-style: solid; background: #FBF6EA; }
 .al-carte .lkl-icone { overflow: hidden; }
 .al-carte .lkl-icone img { width: 100%; height: 100%; object-fit: cover; }
+/* Son accord (03/12) : case à cocher avant « Continuer avec Google ». */
+.al-accord { display: flex; gap: 10px; align-items: flex-start; max-width: 520px; font-size: 13.5px; line-height: 1.5; color: #2B3A5C; cursor: pointer; }
+.al-accord input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--navy); cursor: pointer; }
+.al-accord a { color: var(--navy); text-decoration: underline; }

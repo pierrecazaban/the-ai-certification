@@ -13,7 +13,7 @@ import { accountRow, LIVE_URL, liveToken } from './prospection';
 // précédente est connectée (ou passée). Aucun compte sur le site : le compte de prospection est amb-<id>.
 // Plus de lien à envoyer (03/12, demande de Pierre) : les colonnes token, link_at et opened_at de amb_links ne servent plus.
 
-export type LienProfil = { ecole: string; ville: string; debut: number; fin: number; titre?: string; infos?: string };
+export type LienProfil = { ecole: string; ville: string; debut: number; fin: number; titre?: string; infos?: string; accord?: boolean };
 export type LienEtat = 'a_venir' | 'en_cours' | 'connectee' | 'pause' | 'arretee';
 export type LienLigne = {
   // Pas de nom tiré de la liste de Pierre (03/12, à sa demande : orthographe pas sûre) : « n°X · école » jusqu'à la
@@ -180,7 +180,11 @@ async function ouvrir(r: Record<string, unknown>): Promise<Ouverture> {
  * sur l'ordinateur de Pierre. Seulement la courante (ou une passée), et seulement s'il reste une IP pour elle sur le
  * serveur de Paris.
  */
-export async function connecterSurPlace(id: string): Promise<Ouverture | { ok: false; error: 'inconnue' | 'ordre' | 'ip' }> {
+// Son accord (03/12, demande de Pierre) : case cochée par elle sur la carte avant « Continuer avec Google ». Sans accord,
+// rien ne s'ouvre ; avec, consent_at (daté par ouvrir) vaut accord donné, et Paris appuie pour elle sur « Accepter et
+// s'inscrire » une fois son compte Google choisi.
+export async function connecterSurPlace(id: string, accord: boolean): Promise<Ouverture | { ok: false; error: 'inconnue' | 'ordre' | 'ip' | 'accord' }> {
+  if (!accord) return { ok: false, error: 'accord' };
   const liste = await lignes();
   const l = liste.find((x) => x.id === id);
   if (!l) return { ok: false, error: 'inconnue' };
@@ -191,6 +195,6 @@ export async function connecterSurPlace(id: string): Promise<Ouverture | { ok: f
   const [r] = await sql('select * from amb_links where id = $1', [id]);
   if (!r) return { ok: false, error: 'inconnue' };
   const o = await ouvrir(r);
-  if (o.ok) await log('compte', `${l.libelle} se connecte sur place`);
-  return o;
+  if (o.ok) await log('compte', `${l.libelle} se connecte sur place (accord donné)`);
+  return o.ok ? { ...o, profil: { ...o.profil, accord: true } } : o;
 }
