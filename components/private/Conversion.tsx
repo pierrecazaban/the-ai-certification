@@ -75,8 +75,9 @@ export default async function Conversion({ params, afterTop }: { params: Params;
     <td className={`num cv-auj${v > 0 ? ' on' : ''}`} title={`${plural(v, 'vente')} aujourd’hui`}>{v > 0 ? (strong ? <strong>+{n(v)}</strong> : `+${n(v)}`) : '0'}</td>
   );
   const todayText = (sales: boolean, v: number) => (sales && v > 0 ? ` · +${n(v)} aujourd’hui` : '');
-  // Taux : les notes indicatives (trop peu d'e-mails) passent après les autres. Ventes : puis chiffre d'affaires.
-  const byRate = (a: SchoolConversion, b: SchoolConversion) => Number(a.indicative) - Number(b.indicative) || (b.rate ?? 0) - (a.rate ?? 0) || b.mails - a.mails;
+  // Taux (03/12, à sa demande : « l'EDHEC a un meilleur taux, elle doit être en haut ») : le meilleur taux d'abord, quel
+  // que soit le nombre d'e-mails ; à taux égal, la plus écrite. Ventes : puis chiffre d'affaires.
+  const byRate = (a: SchoolConversion, b: SchoolConversion) => (b.rate ?? 0) - (a.rate ?? 0) || b.mails - a.mails;
   const bySales = (a: SchoolConversion, b: SchoolConversion) => b.sales - a.sales || b.cents - a.cents || b.mails - a.mails;
   const span = c.from === c.to ? longDay(c.from) : `du ${shortDay(c.from)} au ${shortDay(c.to)}`;
   const cols = 4;
