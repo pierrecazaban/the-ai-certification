@@ -6,6 +6,7 @@ import {
 } from './prospection';
 import { addProspects, firstAlert, log, prospects, type ProspectIn } from './outreach';
 import { sendOutreachAlert } from './email';
+import { ajouterListe } from './ambLinks';
 
 // Routes du script de prospection et du service de Paris (26/11), à côté de celles d'avant (app/api/outreach/[action]).
 // Même clé (Authorization: Bearer CALLS_API_KEY), vérifiée par la route avant d'arriver ici. Rend null quand l'action
@@ -23,6 +24,7 @@ import { sendOutreachAlert } from './email';
 //   POST school-search {school_id, account, cursor, foundNew, exhausted}
 //   POST schools {schools:[…], source}
 //   POST account {id, user_id, status, linkedin_url, name, reason}
+//   POST amb-links {texte}                    → liste d'ambassadrices collée (lib/ambLinks.ts, comme dans /admin)
 
 export async function prospectionGet(action: string, req: NextRequest): Promise<NextResponse | null> {
   const q = req.nextUrl.searchParams;
@@ -70,6 +72,7 @@ export async function prospectionPost(action: string, body: Record<string, unkno
     const added = await addDiscoveredSchools(Array.isArray(body.schools) ? body.schools : [], String(body.source ?? 'découverte'));
     return NextResponse.json({ added });
   }
+  if (action === 'amb-links') return NextResponse.json(await ajouterListe(String(body.texte ?? '').slice(0, 400_000)));
   if (action === 'account') {
     const r = await setAccountStatus(body);
     if (!r.ok) await log('compte', `Mise à jour refusée pour ${String(body.id ?? '?')} : ${r.error}`);
