@@ -84,6 +84,19 @@ export async function ambConnectAction(consent: boolean): Promise<{ ok: true; to
   return r.ok ? { ok: true, token: r.token, url: r.url } : { ok: false, error: r.error };
 }
 
+/**
+ * Création d'un compte LinkedIn (02/12) : les écoles de l'ambassadeur et leur ville, pour préremplir le petit formulaire
+ * dont le serveur de Paris se sert pour les étapes d'accueil de LinkedIn (lieu, « Je suis étudiant »).
+ */
+export async function ambCreationInfoAction(): Promise<{ ecoles: { nom: string; ville: string }[] }> {
+  const user = await currentUser();
+  if (!user || !canProspect(user.role)) return { ecoles: [] };
+  const rows = await sql(
+    `select un.name, un.state from school_claims c join universities un on un.id = c.university_id where c.user_id = $1 order by c.claimed_at`,
+    [user.id]);
+  return { ecoles: rows.map((r) => ({ nom: String(r.name ?? '').trim(), ville: String(r.state ?? '').trim() })).filter((e) => e.nom) };
+}
+
 /** The ambassador stops: nothing more runs in their name and their LinkedIn connection is erased from the server. */
 export async function ambStopAction() {
   const user = await currentUser();

@@ -21,6 +21,9 @@ export type LinkedInLiveTexts = {
   screen: string; // nom de l'écran pour les lecteurs d'écran : « Page de connexion LinkedIn »
 };
 
+/** Infos de création d'un compte (02/12) : le serveur s'en sert pour les étapes d'accueil de LinkedIn (lieu, études, photo). */
+export type ProfilCreation = { ecole: string; ville: string; debut: number; fin: number; photo?: string };
+
 type Champ = { type: string; auto: string; id: string; x: number; y: number; l: number; h: number; fs: number; pg: number; valeur: string };
 type Etat = 'ouverture' | 'ouvert' | 'connecte' | 'echec' | 'ferme' | 'coupure';
 type Message =
@@ -64,12 +67,13 @@ function attributs(c: Champ, creation = false): { type: string; inputMode?: 'num
   return { type: 'text', inputMode: 'text', autoComplete: 'off' };
 }
 
-export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry, creation = false, google = false }: {
+export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry, creation = false, google = false, profil }: {
   wsUrl: string;
   token: string;
   texts: LinkedInLiveTexts;
   creation?: boolean; // « Créer un compte LinkedIn » (02/12) : le serveur ouvre la page d'inscription au lieu de la connexion
   google?: boolean; // « Créer un compte avec Google » (02/12) : même inscription, le serveur ouvre directement la fenêtre Google
+  profil?: ProfilCreation; // envoyé au serveur à chaque ouverture de la connexion (création seulement)
 
   onConnected?: (nom: string) => void;
   onRetry?: () => void;
@@ -86,6 +90,8 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
   const defileImage = useRef<number | null>(null);
   const surConnexion = useRef(onConnected);
   surConnexion.current = onConnected;
+  const profilRef = useRef(profil);
+  profilRef.current = profil;
 
   const [etat, setEtat] = useState<Etat>('ouverture');
   const [message, setMessage] = useState('');
@@ -123,6 +129,8 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
     const ouvrir = () => {
       const ws = new WebSocket(url);
       socket.current = ws;
+      // Infos de création (école, ville, années, photo) : renvoyées à chaque ouverture, une reprise compris.
+      ws.onopen = () => { const p = profilRef.current; if (creation && p) ws.send(JSON.stringify({ t: 'profil', ...p })); };
       ws.onmessage = (ev) => {
         const m = lire(ev.data);
         if (!m) return;

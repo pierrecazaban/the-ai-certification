@@ -54,3 +54,32 @@
   .lk-gate-art { margin-bottom: 22px; }
   .lk-gate-btn { min-height: 54px; padding: 0 28px 0 22px; font-size: 17px; }
 }
+/* Avant de créer un compte (02/12) : école, ville, années et photo, que le serveur reporte sur les étapes d'accueil de
+   LinkedIn. Carte blanche, texte à gauche, même sur la page plein écran (centrée). */
+.lk-profil {
+  position: relative; z-index: 1; display: grid; gap: 14px; width: 100%; max-width: 440px; padding: 22px 22px 18px; text-align: left;
+  background: #fff; border: 1px solid #d9dee7; border-radius: 16px; box-shadow: 0 10px 30px -18px rgba(16, 33, 74, .35);
+}
+.lk-profil-title { margin: 0; font-size: 20px; line-height: 1.25; color: var(--navy); }
+.lk-profil-intro { margin: -6px 0 2px; font-size: 14px; line-height: 1.45; color: #475569; }
+.lk-photo { position: relative; display: flex; align-items: center; gap: 14px; padding: 10px 12px; border: 1px dashed #b9c3d6; border-radius: 12px; cursor: pointer; }
+.lk-photo:hover { border-color: var(--navy); }
+.lk-photo:focus-within { outline: 2px solid var(--navy); outline-offset: 2px; }
+.lk-photo-rond { display: grid; place-items: center; width: 64px; height: 64px; flex: none; overflow: hidden; border-radius: 50%; background: #E9EFFD; color: #9aa8c4; }
+.lk-photo-rond svg { width: 40px; height: 40px; }
+.lk-photo-rond img { width: 100%; height: 100%; object-fit: cover; }
+.lk-photo-texte { display: grid; gap: 3px; }
+.lk-photo-btn { font-size: 15px; font-weight: 700; color: var(--navy); }
+.lk-photo-hint { font-size: 13px; line-height: 1.35; color: #64748b; }
+.lk-photo-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.lk-champ { display: grid; gap: 5px; font-size: 14px; font-weight: 600; color: #2B3A5C; }
+.lk-champ input, .lk-champ select {
+  width: 100%; min-height: 44px; padding: 0 12px; font: inherit; font-size: 16px; font-weight: 400; color: #111;
+  background: #fff; border: 1px solid #c4cbd8; border-radius: 10px; box-sizing: border-box;
+}
+.lk-champ input:focus, .lk-champ select:focus { outline: 2px solid var(--navy); outline-offset: 0; border-color: var(--navy); }
+.lk-annees { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.lk-profil-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; }
+.lk-profil .help { margin: 0; }
+.lk-gate-box .lk-start > .lk-profil { justify-self: center; }
+@media (max-width: 400px) { .lk-annees { grid-template-columns: 1fr; } }

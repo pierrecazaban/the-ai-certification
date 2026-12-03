@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { ambConnectAction } from '@/lib/prospectionActions';
-import LinkedInLive from '@/components/private/LinkedInLive';
+import { ambConnectAction, ambCreationInfoAction } from '@/lib/prospectionActions';
+import LinkedInLive, { type ProfilCreation } from '@/components/private/LinkedInLive';
 
 // L'accord de l'ambassadeur puis la vraie page de connexion LinkedIn, affichée en direct depuis le serveur de Paris
 // (26/11). Le laissez-passer signé vaut 10 minutes. Une fois connecté, la page se relit : la carte montre le compte actif.
@@ -53,13 +54,13 @@ const TEXTS_FR = {
 // compte qu'à la fin des étapes d'accueil. Le compte est créé depuis l'IP attribuée à l'ambassadeur (un compte = un proxy).
 const TEXTS_CREATE = {
   ...TEXTS,
-  hint: 'This is the real LinkedIn sign-up page. Create your account with your real name and your email: everything goes to LinkedIn only. Go through LinkedIn’s welcome steps to the end.',
+  hint: 'This is the real LinkedIn sign-up page. Create your account with your real name and your email: everything goes to LinkedIn only. Then the server fills in LinkedIn’s welcome steps for you; touch the screen at any time to take over.',
   connected: 'Your LinkedIn account is created and connected{nom}. The assistant starts with its next pass.',
   screen: 'LinkedIn sign-up page',
 };
 const TEXTS_CREATE_FR = {
   ...TEXTS_FR,
-  hint: 'C’est la vraie page d’inscription LinkedIn. Crée ton compte avec ton vrai nom et ton e-mail : tout va directement à LinkedIn. Va jusqu’au bout des étapes d’accueil de LinkedIn.',
+  hint: 'C’est la vraie page d’inscription LinkedIn. Crée ton compte avec ton vrai nom et ton e-mail : tout va directement à LinkedIn. Ensuite, le serveur remplit pour toi les étapes d’accueil de LinkedIn ; touche l’écran à tout moment pour reprendre la main.',
   connected: 'Ton compte LinkedIn est créé et connecté{nom}. L’assistant commence à son prochain passage.',
   screen: 'Page d’inscription LinkedIn',
 };
@@ -68,15 +69,146 @@ const TEXTS_CREATE_FR = {
 // La session Google est effacée du serveur à la fin de la connexion (server.mjs, oublierGoogle).
 const TEXTS_GOOGLE = {
   ...TEXTS_CREATE,
-  hint: 'Sign in to your Google account in the Google window (your password goes to Google only), then go through LinkedIn’s welcome steps to the end.',
+  hint: 'Sign in to your Google account in the Google window (your password goes to Google only). Then the server fills in LinkedIn’s welcome steps for you; touch the screen at any time to take over.',
   screen: 'LinkedIn sign-up with Google',
 };
 const TEXTS_GOOGLE_FR = {
   ...TEXTS_CREATE_FR,
-  hint: 'Connecte-toi à ton compte Google dans la fenêtre Google (ton mot de passe ne va qu’à Google), puis va jusqu’au bout des étapes d’accueil de LinkedIn.',
+  hint: 'Connecte-toi à ton compte Google dans la fenêtre Google (ton mot de passe ne va qu’à Google). Ensuite, le serveur remplit pour toi les étapes d’accueil de LinkedIn ; touche l’écran à tout moment pour reprendre la main.',
   screen: 'Inscription LinkedIn avec Google',
 };
 type Mode = 'connect' | 'email' | 'google';
+
+// Avant de créer un compte (02/12, demande de Pierre : « ça doit lui créer un compte directement » et « un champ d'image de
+// profil… tu la mets auto sur le compte ») : un petit formulaire prérempli avec l'école et sa ville. Le serveur de Paris
+// s'en sert pour les étapes d'accueil de LinkedIn qui n'ont pas de bouton « Passer » (lieu, « Je suis étudiant »), et pose
+// la photo sur le compte. Rien n'est enregistré sur le site : tout part au serveur avec la connexion en direct.
+const FORM = {
+  title: 'Your LinkedIn profile',
+  intro: 'LinkedIn asks for these when you sign up: the server fills them in for you. You can change everything later on LinkedIn.',
+  photo: 'Add my profile photo', photoChange: 'Change the photo', photoHint: 'Recommended: invitations with a photo are accepted far more often.',
+  photoBad: 'This photo could not be read. Choose a JPEG or PNG photo.', photoSmall: 'This photo is too small: choose one of at least 300 × 300 pixels.',
+  school: 'School', city: 'City', start: 'Start year', end: 'End year (expected)', year: 'Year',
+  years: 'The end year must come after the start year.', google: 'Continue with Google', email: 'Continue', back: 'Back',
+};
+const FORM_FR: typeof FORM = {
+  title: 'Ton profil LinkedIn',
+  intro: 'LinkedIn demande ces infos à l’inscription : le serveur les remplit pour toi. Tu pourras tout changer ensuite sur LinkedIn.',
+  photo: 'Ajouter ma photo de profil', photoChange: 'Changer la photo', photoHint: 'Recommandée : une invitation avec photo est bien plus souvent acceptée.',
+  photoBad: 'Cette photo n’a pas pu être lue. Choisis une photo JPEG ou PNG.', photoSmall: 'Cette photo est trop petite : choisis-en une d’au moins 300 × 300 pixels.',
+  school: 'École', city: 'Ville', start: 'Année d’entrée', end: 'Année de fin (prévue)', year: 'Année',
+  years: 'L’année de fin doit venir après l’année d’entrée.', google: 'Continuer avec Google', email: 'Continuer', back: 'Retour',
+};
+
+/** La photo choisie, recadrée en carré au centre (LinkedIn l'affiche dans un rond) et réduite : environ 100 à 200 Ko. */
+async function reduirePhoto(fichier: File): Promise<string | 'petite'> {
+  const url = URL.createObjectURL(fichier);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+    const cote = Math.min(img.naturalWidth, img.naturalHeight);
+    if (cote < 300) return 'petite';
+    const taille = Math.min(cote, 800);
+    const c = document.createElement('canvas');
+    c.width = taille; c.height = taille;
+    const ctx = c.getContext('2d');
+    if (!ctx) throw new Error('canvas');
+    ctx.drawImage(img, (img.naturalWidth - cote) / 2, (img.naturalHeight - cote) / 2, cote, cote, 0, 0, taille, taille);
+    return c.toDataURL('image/jpeg', 0.88);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export function ProfilForm({ mode, fr, ecoles, busy, onSubmit, onBack }: {
+  mode: 'google' | 'email'; fr: boolean; ecoles: { nom: string; ville: string }[]; busy: boolean;
+  onSubmit: (p: ProfilCreation) => void; onBack: () => void;
+}) {
+  const T = fr ? FORM_FR : FORM;
+  const an = new Date().getFullYear();
+  const [ecole, setEcole] = useState(ecoles[0]?.nom ?? '');
+  const [ville, setVille] = useState(ecoles[0]?.ville ?? '');
+  const [debut, setDebut] = useState('');
+  const [fin, setFin] = useState('');
+  const [photo, setPhoto] = useState('');
+  const [erreur, setErreur] = useState('');
+
+  const choisirEcole = (v: string) => {
+    setEcole(v);
+    const e = ecoles.find((x) => x.nom === v);
+    if (e && (!ville || ecoles.some((x) => x.ville === ville))) setVille(e.ville);
+  };
+  const choisirPhoto = async (ev: ChangeEvent<HTMLInputElement>) => {
+    const f = ev.target.files?.[0];
+    ev.target.value = '';
+    if (!f) return;
+    setErreur('');
+    try {
+      const r = await reduirePhoto(f);
+      if (r === 'petite') setErreur(T.photoSmall);
+      else setPhoto(r);
+    } catch {
+      setErreur(T.photoBad);
+    }
+  };
+  const envoyer = (ev: FormEvent) => {
+    ev.preventDefault();
+    if (Number(fin) < Number(debut)) { setErreur(T.years); return; }
+    onSubmit({ ecole: ecole.trim(), ville: ville.trim(), debut: Number(debut), fin: Number(fin), ...(photo ? { photo } : {}) });
+  };
+  const annees = (de: number, a: number) => Array.from({ length: a - de + 1 }, (_, i) => a - i);
+
+  return (
+    <form className="lk-profil" onSubmit={envoyer}>
+      <h2 className="lk-profil-title">{T.title}</h2>
+      <p className="lk-profil-intro">{T.intro}</p>
+      <label className="lk-photo">
+        <span className="lk-photo-rond" aria-hidden="true">
+          {photo ? <img src={photo} alt="" /> : (
+            <svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="9" r="4" fill="currentColor" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="currentColor" /></svg>
+          )}
+        </span>
+        <span className="lk-photo-texte">
+          <span className="lk-photo-btn">{photo ? T.photoChange : T.photo}</span>
+          <span className="lk-photo-hint">{T.photoHint}</span>
+        </span>
+        <input type="file" accept="image/jpeg,image/png,image/heic,image/heif,image/webp" onChange={choisirPhoto} className="lk-photo-input" />
+      </label>
+      <label className="lk-champ">
+        <span>{T.school}</span>
+        <input value={ecole} onChange={(e) => choisirEcole(e.target.value)} list="lk-ecoles" required maxLength={150} autoComplete="off" />
+        <datalist id="lk-ecoles">{ecoles.map((e) => <option key={e.nom} value={e.nom} />)}</datalist>
+      </label>
+      <label className="lk-champ">
+        <span>{T.city}</span>
+        <input value={ville} onChange={(e) => setVille(e.target.value)} required maxLength={80} autoComplete="address-level2" />
+      </label>
+      <div className="lk-annees">
+        <label className="lk-champ">
+          <span>{T.start}</span>
+          <select value={debut} onChange={(e) => setDebut(e.target.value)} required>
+            <option value="">{T.year}</option>
+            {annees(an - 8, an).map((a) => <option key={a} value={a}>{a}</option>)}
+          </select>
+        </label>
+        <label className="lk-champ">
+          <span>{T.end}</span>
+          <select value={fin} onChange={(e) => setFin(e.target.value)} required>
+            <option value="">{T.year}</option>
+            {annees(an - 1, an + 6).map((a) => <option key={a} value={a}>{a}</option>)}
+          </select>
+        </label>
+      </div>
+      {erreur && <p className="help" role="alert">{erreur}</p>}
+      <div className="lk-profil-btns">
+        <button type="submit" className={mode === 'google' ? 'btn btn-ghost lk-create-btn' : 'btn btn-green'} disabled={busy}>
+          {mode === 'google' && <GoogleLogo />}
+          {busy ? (fr ? 'Ouverture…' : 'Opening…') : mode === 'google' ? T.google : T.email}
+        </button>
+        <button type="button" className="lk-create-email" onClick={onBack} disabled={busy}>{T.back}</button>
+      </div>
+    </form>
+  );
+}
 
 function GoogleLogo() {
   return (
@@ -97,14 +229,27 @@ export default function AmbLinkedInConnect({ mode, icon = false, fr = false }: {
   const router = useRouter();
   const [busy, setBusy] = useState<'' | Mode>('');
   const [error, setError] = useState('');
-  const [pass, setPass] = useState<{ token: string; url: string; mode: Mode } | null>(null);
+  const [pass, setPass] = useState<{ token: string; url: string; mode: Mode; profil?: ProfilCreation } | null>(null);
+  const [form, setForm] = useState<'google' | 'email' | null>(null);
+  const [ecoles, setEcoles] = useState<{ nom: string; ville: string }[] | null>(null);
 
-  const start = async (m: Mode = 'connect') => {
+  // Créer un compte : d'abord le petit formulaire (écoles de l'ambassadeur lues une fois).
+  const ouvrirFormulaire = async (m: 'google' | 'email') => {
+    setError('');
+    if (ecoles === null) {
+      setBusy(m);
+      try { setEcoles((await ambCreationInfoAction()).ecoles); } catch { setEcoles([]); }
+      setBusy('');
+    }
+    setForm(m);
+  };
+
+  const start = async (m: Mode = 'connect', profil?: ProfilCreation) => {
     setError('');
     setBusy(m);
     try {
       const r = await ambConnectAction(true);
-      if (r.ok) setPass({ token: r.token, url: r.url, mode: m });
+      if (r.ok) { setPass({ token: r.token, url: r.url, mode: m, profil }); setForm(null); }
       else setError((fr ? ERRORS_FR : ERRORS)[r.error] ?? (fr ? 'Un problème est survenu. Réessaie.' : 'Something went wrong. Try again.'));
     } catch {
       setError(fr ? 'Un problème est survenu. Réessaie.' : 'Something went wrong. Try again.');
@@ -121,10 +266,19 @@ export default function AmbLinkedInConnect({ mode, icon = false, fr = false }: {
         texts={pass.mode === 'google' ? (fr ? TEXTS_GOOGLE_FR : TEXTS_GOOGLE) : pass.mode === 'email' ? (fr ? TEXTS_CREATE_FR : TEXTS_CREATE) : fr ? TEXTS_FR : TEXTS}
         creation={pass.mode !== 'connect'}
         google={pass.mode === 'google'}
+        profil={pass.mode !== 'connect' ? pass.profil : undefined}
         onConnected={() => router.refresh()}
-        // A pass opens only once: “Try again” asks the site for a new one (same choice: sign in, Google or email).
-        onRetry={() => { const m = pass.mode; setPass(null); void start(m); }}
+        // A pass opens only once: “Try again” asks the site for a new one (same choice and same profile info).
+        onRetry={() => { const { mode: m, profil } = pass; setPass(null); void start(m, profil); }}
       />
+    );
+  }
+  if (form) {
+    return (
+      <div className="lk-start">
+        <ProfilForm mode={form} fr={fr} ecoles={ecoles ?? []} busy={!!busy} onSubmit={(p) => void start(form, p)} onBack={() => { setForm(null); setError(''); }} />
+        {error && <p className="help" role="alert">{error}</p>}
+      </div>
     );
   }
   return (
@@ -140,13 +294,13 @@ export default function AmbLinkedInConnect({ mode, icon = false, fr = false }: {
           {busy === 'connect' ? (fr ? 'Ouverture…' : 'Opening…') : mode === 'start' ? 'Connect my LinkedIn' : fr ? 'Me reconnecter à LinkedIn' : 'Sign in to LinkedIn again'}
         </button>
         {mode === 'start' && (
-          <button type="button" className="btn btn-ghost lk-create-btn" disabled={!!busy} onClick={() => start('google')}>
+          <button type="button" className="btn btn-ghost lk-create-btn" disabled={!!busy} onClick={() => void ouvrirFormulaire('google')}>
             <GoogleLogo />
             {busy === 'google' ? (fr ? 'Ouverture…' : 'Opening…') : fr ? 'Créer un compte avec Google' : 'Create an account with Google'}
           </button>
         )}
         {mode === 'start' && (
-          <button type="button" className="lk-create-email" disabled={!!busy} onClick={() => start('email')}>
+          <button type="button" className="lk-create-email" disabled={!!busy} onClick={() => void ouvrirFormulaire('email')}>
             {busy === 'email' ? (fr ? 'Ouverture…' : 'Opening…') : fr ? 'Créer un compte avec une adresse e-mail' : 'or create one with an email address'}
           </button>
         )}
