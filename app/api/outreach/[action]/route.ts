@@ -51,9 +51,16 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     const history = body.history
       .filter((t: unknown) => t && typeof t === 'object' && typeof (t as { text?: unknown }).text === 'string')
       .map((t: { from?: string; text: string }) => ({ from: t.from === 'pierre' ? 'pierre' as const : 'student' as const, text: t.text }));
-    const result = await draftReply({ firstName: String(body.firstName ?? ''), school: String(body.school ?? ''), link: String(body.link ?? `${siteUrl()}/call`), base: siteUrl(), history });
-    if (result.declined && typeof body.linkedin === 'string') await setStatus(body.linkedin, 'declined');
+    // mode (03/12) : nudge = une ligne un jour après une demande restée sans réponse, remind = le rappel qu'un étudiant
+    // occupé a demandé. Rien d'autre qu'un texte : ni statut, ni alerte (l'agent n'envoie rien si needsHuman).
+    const mode = body.mode === 'nudge' || body.mode === 'remind' ? body.mode : 'reply';
+    const result = await draftReply({ firstName: String(body.firstName ?? ''), school: String(body.school ?? ''), link: String(body.link ?? `${siteUrl()}/call`), base: siteUrl(), history, mode });
     const who = `${body.name ?? ''} (${body.school ?? ''})`;
+    if (mode !== 'reply') {
+      await log(mode === 'nudge' ? 'relance auto' : 'rappel auto', `${who} : ${result.needsHuman ? 'rien envoyé' : `« ${result.reply.slice(0, 230)} »`}`);
+      return NextResponse.json(result);
+    }
+    if (result.declined && typeof body.linkedin === 'string') await setStatus(body.linkedin, 'declined');
     const last = history[history.length - 1]?.text ?? '';
     // Depuis le 26/11 l'agent relève lui-même les contacts (action analysis, avant la réponse) : agent >= 2 = rien en double ici.
     if (result.contact && !result.declined && typeof body.linkedin === 'string' && !(Number(body.agent) >= 2)) {
@@ -109,6 +116,10 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     // The script hands a conversation to Pierre (he is already talking to the student, or 3 automatic answers were sent).
     if (body.kind === 'à traiter') await sendOutreachAlert({ subject: 'Prospection : une réponse LinkedIn t’attend', lines: [body.text, 'L’agent n’a rien répondu : à toi de jouer sur LinkedIn.'] }).catch(() => {});
     // LinkedIn signed out or restricted: the script cannot do anything until Pierre signs in again. One e-mail a day.
+    // Claude ne répond plus (crédit épuisé, clé refusée…) : les réponses des étudiants ne sont plus lues (27–29/11). Une fois toutes les 6 h.
+    if (body.kind === 'erreur' && /Claude/.test(body.text) && (await firstAlert('alerte-claude', 6))) {
+      await sendOutreachAlert({ subject: 'Prospection : Claude ne répond plus', lines: [body.text, 'Tant que ce n’est pas réglé, les réponses des étudiants ne sont ni analysées ni traitées (contacts perdus). Vérifie le crédit et la clé dans la console Anthropic.'] }).catch(() => {});
+    }
     if (body.kind === 'erreur' && /déconnecté|restreint/i.test(body.text) && (await firstAlert('alerte-session', 24))) {
       await sendOutreachAlert({ subject: 'Prospection : LinkedIn est déconnecté', lines: [body.text, 'L’agent est à l’arrêt : plus d’invitations, de messages ni de réponses tant que la session n’est pas rétablie sur le serveur.'] }).catch(() => {});
     }

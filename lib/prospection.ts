@@ -684,9 +684,14 @@ export async function recordAnalysis(input: {
       [linkedin, shown]);
     const who = `${p.name} (${p.school})`;
     await log('contact', `${who} : ${shown}${fresh.some((c) => !c.ok) ? ' (à vérifier)' : ''}${isAmbAccount(account) ? ` · compte ${account}` : ''}`);
+    // Le premier message sur le canal donné, prêt à copier (03/12) : un contact ne doit pas attendre, c'est là que Pierre
+    // obtenait ses ambassadeurs à la main.
+    const first = String(p.name ?? '').trim().split(/\s+/)[0] || '';
+    const ready = `Salut${first ? ` ${first}` : ''} ! C’est Pierre de The AI Certification, on s’est parlé sur LinkedIn 🙂 Je t’explique vite fait le rôle d’ambassadeur${p.school ? ` à ${p.school}` : ''} : t’as 2 min pour un appel aujourd’hui ou demain ?`;
     await sendOutreachAlert({
       subject: `Prospection : ${p.name || 'un étudiant'} a donné son contact`, linkedin,
-      lines: [`${who} : ${shown}`, ...fresh.map((c) => `« ${c.quote || text.slice(0, 300)} »${c.ok ? '' : ` — à vérifier : ${c.why}`}`)],
+      lines: [`${who} : ${shown}`, ...fresh.map((c) => `« ${c.quote || text.slice(0, 300)} »${c.ok ? '' : ` — à vérifier : ${c.why}`}`),
+        ...(isAmbAccount(account) ? [] : [`Message prêt à copier sur ce canal :\n${ready}`, 'Ensuite, marque-le « Contacté » dans admin › Prospection.'])],
     }).catch(() => {});
   } else if (outcome === 'declined' && p.status !== 'contact') {
     await sql(`update outreach_prospects set status = 'declined', declined_at = coalesce(declined_at, now()) where linkedin = $1 and status <> 'contact'`, [linkedin]);
@@ -779,4 +784,39 @@ export type { OutreachConfig };
 /** Prospects that already have a contact in the register (their old single-contact line is not shown twice). */
 export async function linkedinsWithContacts() {
   return new Set((await sql('select distinct linkedin from prospect_contacts')).map((r) => String(r.linkedin)));
+}
+
+/**
+ * The evening report of Pierre's prospection (03/12, after four days without a contact that nobody saw coming): the day's
+ * numbers, the contacts still waiting for him, and a warning when students answer but no contact comes in for two days.
+ * Asked by the agent at its last passes of the day (≥ 22 h); the e-mail leaves once a day (prospectionApi, firstAlert).
+ */
+export async function dailyReport() {
+  const DAY = `date_trunc('day', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris'`;
+  const [p] = await sql(`select
+      count(*) filter (where invited_at >= ${DAY})::int as invites, count(*) filter (where accepted_at >= ${DAY})::int as accepted,
+      count(*) filter (where messaged_at >= ${DAY})::int as messaged, count(*) filter (where followed_up_at >= ${DAY})::int as followups
+    from outreach_prospects where account = 'pierre'`);
+  const [m] = await sql(`select
+      count(*) filter (where seen_at >= ${DAY})::int as read_today,
+      count(*) filter (where seen_at > now() - interval '48 hours')::int as read_48h,
+      count(*) filter (where outcome = 'error' and analyzed_at >= ${DAY})::int as errors
+    from prospect_messages where account = 'pierre'`);
+  const [c] = await sql(`select count(*) filter (where created_at >= ${DAY})::int as today, count(*) filter (where created_at > now() - interval '48 hours')::int as h48
+    from prospect_contacts where account = 'pierre'`);
+  const [l] = await sql(`select
+      count(*) filter (where kind = 'réponse auto')::int as replies, count(*) filter (where kind in ('relance auto', 'rappel auto'))::int as nudges,
+      count(*) filter (where kind = 'à traiter' and text like '[Pierre]%')::int as to_handle,
+      count(*) filter (where kind = 'erreur' and text like '[Pierre]%')::int as errors
+    from outreach_log where at >= ${DAY}`);
+  const waiting = await sql(
+    `select c.network, c.value, c.created_at, p.name, p.school from prospect_contacts c left join outreach_prospects p on p.linkedin = c.linkedin
+      where c.account = 'pierre' and c.status in ('new', 'verify') and c.created_at < now() - interval '20 hours' order by c.created_at limit 20`);
+  return {
+    invites: Number(p?.invites ?? 0), accepted: Number(p?.accepted ?? 0), messaged: Number(p?.messaged ?? 0), followups: Number(p?.followups ?? 0),
+    read: Number(m?.read_today ?? 0), read48: Number(m?.read_48h ?? 0), contacts: Number(c?.today ?? 0), contacts48: Number(c?.h48 ?? 0),
+    autoReplies: Number(l?.replies ?? 0), nudges: Number(l?.nudges ?? 0), toHandle: Number(l?.to_handle ?? 0),
+    errors: Number(l?.errors ?? 0) + Number(m?.errors ?? 0),
+    waiting: waiting.map((w) => ({ name: String(w.name ?? ''), school: String(w.school ?? ''), network: String(w.network), value: String(w.value), since: String(w.created_at) })),
+  };
 }

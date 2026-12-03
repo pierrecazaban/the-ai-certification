@@ -1,7 +1,7 @@
 import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
 import {
-  accountPlan, accountsForServer, addDiscoveredSchools, discoveryInput, isAccountId, markSeen, prospectIndex, reconcile,
+  accountPlan, accountsForServer, addDiscoveredSchools, dailyReport, discoveryInput, isAccountId, markSeen, prospectIndex, reconcile,
   recordAnalysis, recordSchoolSearch, recordUrn, setAccountStatus,
 } from './prospection';
 import { addProspects, firstAlert, log, prospects, type ProspectIn } from './outreach';
@@ -17,6 +17,7 @@ import { ajouterListe } from './ambLinks';
 //   GET  accounts?server=paris                → les comptes des ambassadeurs que le serveur de Paris fait tourner
 //   GET  discovery                            → noms déjà dans la base, noms vus ailleurs (pour la découverte du jour)
 //   GET  reconcile                            → messages vus sans décision depuis 2 h (alerte une fois par jour)
+//   GET  bilan                                → bilan du soir de la prospection de Pierre (e-mail une fois par jour)
 //   POST prospects {prospects, account}       → nouveaux prospects du compte (avec school_id)
 //   POST urn {account, linkedin, urn}         → identifiant interne LinkedIn du prospect (lien de la messagerie)
 //   POST seen {account, items:[{linkedin,msg}]}
@@ -48,6 +49,27 @@ export async function prospectionGet(action: string, req: NextRequest): Promise<
       }).catch(() => {});
     }
     return NextResponse.json({ pending: r.pending, seen: r.seen, analyzed: r.analyzed });
+  }
+  // Bilan du soir (03/12) : demandé par l'agent à ses derniers passages (≥ 22 h), parti une fois par jour.
+  if (action === 'bilan') {
+    const b = await dailyReport();
+    const silent = b.read48 > 0 && b.contacts48 === 0;
+    let sent = false;
+    if (await firstAlert('bilan', 20)) {
+      sent = true;
+      const ago = (iso: string) => { const h = Math.round((Date.now() - new Date(iso).getTime()) / 36e5); return h < 48 ? `${h} h` : `${Math.round(h / 24)} j`; };
+      await sendOutreachAlert({
+        subject: `Prospection du jour : ${b.contacts} contact${b.contacts > 1 ? 's' : ''}${b.waiting.length ? ` · ${b.waiting.length} à contacter` : ''}${silent ? ' · ⚠ aucun contact en 48 h' : ''}`,
+        lines: [
+          `Invitations ${b.invites} · acceptées ${b.accepted} · premiers messages ${b.messaged} · relances ${b.followups}`,
+          `Réponses d’étudiants lues ${b.read} · réponses auto ${b.autoReplies} · relances et rappels auto ${b.nudges}`,
+          `Contacts obtenus aujourd’hui : ${b.contacts}${b.toHandle ? ` · conversations pour toi : ${b.toHandle}` : ''}${b.errors ? ` · erreurs : ${b.errors}` : ''}`,
+          ...(silent ? [`⚠ ${b.read48} réponse(s) d’étudiants lue(s) en 48 h mais aucun contact : quelque chose bloque peut-être (analyse, réponses auto, messagerie).`] : []),
+          ...(b.waiting.length ? ['Contacts qui t’attendent (pas encore marqués « Contacté ») :', ...b.waiting.map((w) => `· ${w.name} (${w.school}) · ${w.network} : ${w.value} · depuis ${ago(w.since)}`)] : []),
+        ],
+      }).catch(() => {});
+    }
+    return NextResponse.json({ ...b, silent, sent });
   }
   return null;
 }
