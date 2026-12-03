@@ -21,7 +21,8 @@ export default async function AmbProspection({ userId, msg }: { userId: string; 
   return (
     <div className="cx-card" id="linkedin">
       <h2>Prospect with your LinkedIn</h2>
-      {msg === 'lk_stopped' && <p className="price-alert" role="status">Stopped. Your LinkedIn connection is being erased from our server.</p>}
+      {/* Plus de bandeau « Stopped… » (03/12) : le bouton Stop n'existe plus, et une ancienne adresse ?msg=lk_stopped le
+          remontrait à chaque rechargement, au-dessus des boutons de connexion. */}
 
       {(status === 'none' || status === 'stopped') && (
         <>
@@ -47,7 +48,14 @@ export default async function AmbProspection({ userId, msg }: { userId: string; 
         </>
       )}
 
-      {status === 'stop_requested' && <p className="help" style={{ marginTop: 0 }}>Stopping: your LinkedIn connection is being erased from our server.</p>}
+      {/* Arrêt en cours (03/12) : le serveur de Paris l'efface en une minute ; les boutons restent là (bug signalé par Pierre :
+          « plus les boutons de connexion »). Trop tôt, la connexion répond « Try again in a minute ». */}
+      {status === 'stop_requested' && (
+        <>
+          <p className="help" style={{ marginTop: 0 }}>Your previous LinkedIn connection is being erased from our server: you can connect again in a minute.</p>
+          {p.enabled ? <AmbLinkedInConnect mode="start" /> : <p className="help">Prospection with LinkedIn is paused for now.</p>}
+        </>
+      )}
 
       {(status === 'active' || status === 'paused') && p.stats && (
         <>
