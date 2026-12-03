@@ -33,7 +33,8 @@ export default async function AmbProspection({ userId, msg }: { userId: string; 
       {status === 'connecting' && (
         <>
           <p className="help" style={{ marginTop: 0 }}>Your LinkedIn is not connected yet. Sign in to LinkedIn below to start.</p>
-          <AmbLinkedInConnect mode="resume" />
+          {/* Jamais connecté (03/12) : les mêmes choix qu'au départ, création d'un compte comprise. */}
+          <AmbLinkedInConnect mode="start" />
           <StopButton />
         </>
       )}

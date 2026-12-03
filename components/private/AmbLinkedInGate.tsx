@@ -38,7 +38,10 @@ export default async function AmbLinkedInGate({ userId }: { userId: string }) {
   const p = await linkedInGate(userId);
   if (!p) return null;
   const status = p.account?.status ?? 'none';
-  const resume = status === 'connecting' || status === 'paused';
+  // « Me reconnecter » seulement pour un compte déjà connecté puis mis en pause. Un compte jamais connecté (« connecting » :
+  // bouton appuyé sans aller au bout) garde les trois choix, création de compte comprise (03/12, Pierre : « quand quelqu'un
+  // ajoute un nouveau compte LinkedIn »).
+  const resume = status === 'paused';
   const skip = '?ensuite=1';
   return (
     <main id="main" className="lk-gate" lang="fr">

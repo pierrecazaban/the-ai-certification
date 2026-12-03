@@ -13,6 +13,8 @@ import './LinkedInLive.css';
 // installée) : pendant l'ouverture et la connexion, la page du serveur couvre tout l'écran, à la taille exacte de l'écran,
 // sans ligne d'aide, ni cadre, ni bouton. Le retour arrière du navigateur (ou le geste de retour) annule. À la fin
 // (connecté, échec, fermé), le calque disparaît et le message s'affiche à sa place habituelle.
+// Ordi (03/12, Pierre : « pas responsive sur ordi ») : l'image est toujours ajustée à l'écran, entière et centrée, quelle que
+// soit la taille de la page du serveur (fenêtre plus large que 1280, page reprise depuis un autre appareil…).
 // Exception (03/12, point 5 du plan validé par Pierre) : une ligne passagère en haut de l'écran aux moments où la personne
 // doit agir ou attendre (code de LinkedIn, défi, écran laissé, profil en cours), voir Aide.
 
@@ -113,14 +115,18 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
   const profilRef = useRef(profil);
   profilRef.current = profil;
   const marque = useRef(`lk-${Math.random().toString(36).slice(2)}`); // l'entrée d'historique du plein écran
+  const retrait = useRef<Promise<void> | null>(null); // cette entrée en train d'être retirée (history.back)
 
   const [etat, setEtat] = useState<Etat>('ouverture');
   const [message, setMessage] = useState('');
   const [nom, setNom] = useState('');
   const [page, setPage] = useState<{ w: number; h: number } | null>(null);
   const [champ, setChamp] = useState<Champ | null>(null);
-  const [echelle, setEchelle] = useState(1);
+  const [boite, setBoite] = useState<{ w: number; h: number } | null>(null);
   const [image, setImage] = useState(false);
+  // La page du serveur, entière dans l'écran (comme object-fit: contain) : même échelle en largeur et en hauteur, centrée.
+  const echelle = page && boite ? Math.min(boite.w / page.w, boite.h / page.h) || 1 : 1;
+  const vue = page && boite ? { w: page.w * echelle, h: page.h * echelle, x: (boite.w - page.w * echelle) / 2, y: (boite.h - page.h * echelle) / 2 } : null;
   const [aide, setAide] = useState<Aide | null>(null);
   const [aideVue, setAideVue] = useState(false); // la ligne s'efface seule au bout de quelques secondes, ou au toucher
   const aideRef = useRef<Aide | null>(null);
@@ -180,8 +186,7 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
           setChamp(null);
           if (m.etat === 'connecte') {
             setNom(m.nom ?? '');
-            setEtat('connecte');
-            surConnexion.current?.(m.nom ?? '');
+            setEtat('connecte'); // onConnected : plus bas, une fois l'écran plein refermé
           } else {
             setMessage(m.message || (m.etat === 'echec' ? texts.failed : texts.closed));
             setEtat(m.etat);
@@ -215,16 +220,17 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
     };
   }, [wsUrl, token, texts.failed, texts.closed, creation, google]);
 
-  // Échelle entre la page du serveur et l'écran affiché ici.
+  // Taille de l'écran disponible (le calque plein écran) : l'échelle en découle. Suivie quand la fenêtre change de taille.
+  const plein = etat === 'ouverture' || etat === 'ouvert';
   useEffect(() => {
     const el = cadre.current;
-    if (!el || !page) return;
-    const maj = () => setEchelle(el.clientWidth / page.w || 1);
+    if (!el || !plein) return;
+    const maj = () => setBoite((b) => (b && b.w === el.clientWidth && b.h === el.clientHeight ? b : { w: el.clientWidth, h: el.clientHeight }));
     maj();
     const ro = new ResizeObserver(maj);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [page]);
+  }, [plein]);
 
   // Défilement (molette ou doigt) envoyé à la page une fois par image d'animation, en pixels de la page.
   const defiler = useCallback((dyEcran: number) => {
@@ -312,7 +318,6 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
 
   // Plein écran : la page du site ne défile plus dessous, et le retour arrière (bouton, geste de l'iPhone, touche Android)
   // ferme la connexion au lieu de quitter l'espace. L'entrée d'historique ajoutée est retirée quand le calque se ferme.
-  const plein = etat === 'ouverture' || etat === 'ouvert';
   const texteFerme = texts.closed;
   useEffect(() => {
     if (!plein) return;
@@ -335,9 +340,26 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
       window.removeEventListener('popstate', retour);
       racine.style.overflow = avant.html;
       document.body.style.overflow = avant.body;
-      if ((window.history.state as { lkLive?: string } | null)?.lkLive === m) window.history.back();
+      if ((window.history.state as { lkLive?: string } | null)?.lkLive === m) {
+        retrait.current = new Promise<void>((ok) => {
+          const fini = () => { window.removeEventListener('popstate', fini); clearTimeout(t); setTimeout(ok, 30); };
+          const t = setTimeout(fini, 800);
+          window.addEventListener('popstate', fini);
+        });
+        window.history.back();
+      }
     };
   }, [plein, envoyer, texteFerme]);
+
+  // Connecté : la page du site se relit (onConnected → router.refresh) seulement après le retour arrière qui retire l'entrée
+  // du plein écran (03/12). Lancées ensemble, la relecture était perdue : l'écran LinkedIn restait avec « Ton LinkedIn est
+  // connecté » au lieu de laisser place à l'espace, jusqu'au rechargement de la page.
+  useEffect(() => {
+    if (etat !== 'connecte') return;
+    let annule = false;
+    void (retrait.current ?? Promise.resolve()).then(() => { if (!annule) surConnexion.current?.(nom); });
+    return () => { annule = true; };
+  }, [etat]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (etat === 'connecte') {
     return (
@@ -368,34 +390,36 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
         onPointerCancel={() => { glisse.current = null; }}
         style={{ touchAction: 'none', userSelect: 'none', position: 'relative' }}
       >
-        <img ref={ecran} className="lk-screen" alt={texts.screen} draggable={false} style={{ display: image ? 'block' : 'none', width: '100%', height: 'auto' }} />
+        <div className="lk-page" style={vue ? { position: 'absolute', left: vue.x, top: vue.y, width: vue.w, height: vue.h } : { display: 'none' }}>
+          <img ref={ecran} className="lk-screen" alt={texts.screen} draggable={false} style={{ display: image ? 'block' : 'none', width: '100%', height: '100%' }} />
+          {champ && a && (
+            <input
+              key={champ.id}
+              ref={champRef}
+              className="lk-input"
+              type={a.type}
+              inputMode={a.inputMode}
+              autoComplete={a.autoComplete}
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              defaultValue={champ.valeur}
+              onChange={saisie}
+              onKeyDown={touche}
+              style={{
+                position: 'absolute',
+                left: champ.x * echelle,
+                top: champ.y * echelle,
+                width: Math.max(champ.l * echelle, 40),
+                height: Math.max(champ.h * echelle, 28),
+                fontSize: Math.max(16, champ.fs * echelle), // 16 px au moins : sinon Safari zoome sur iPhone
+                paddingLeft: champ.pg * echelle,
+                boxSizing: 'border-box',
+              }}
+            />
+          )}
+        </div>
         {!image && <div className="lk-wait" aria-busy="true">{texts.opening}</div>}
-        {champ && a && (
-          <input
-            key={champ.id}
-            ref={champRef}
-            className="lk-input"
-            type={a.type}
-            inputMode={a.inputMode}
-            autoComplete={a.autoComplete}
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            defaultValue={champ.valeur}
-            onChange={saisie}
-            onKeyDown={touche}
-            style={{
-              position: 'absolute',
-              left: champ.x * echelle,
-              top: champ.y * echelle,
-              width: Math.max(champ.l * echelle, 40),
-              height: Math.max(champ.h * echelle, 28),
-              fontSize: Math.max(16, champ.fs * echelle), // 16 px au moins : sinon Safari zoome sur iPhone
-              paddingLeft: champ.pg * echelle,
-              boxSizing: 'border-box',
-            }}
-          />
-        )}
       </div>
       {/* Par-dessus le haut de l'écran, quelques secondes ; un toucher l'efface (sans toucher la page dessous). */}
       {texteAide && (
