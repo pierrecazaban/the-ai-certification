@@ -28,7 +28,7 @@ export default async function Outreach({ params }: { params: Record<string, stri
   return (
     <>
     {/* Liens LinkedIn des ambassadrices (03/12) : tout en haut, le temps d'envoyer la liste. */}
-    <AmbLinks initiale={liens} surPlaceDemande={params.surplace === '1'} />
+    <AmbLinks initiale={liens} />
     <div className="ft" id="contacts">
       <ContactsView />
       <input type="radio" name="pr-liste" value="donnes" id="prt-donnes" className="ft-radio" defaultChecked={!certif} autoComplete="off" />

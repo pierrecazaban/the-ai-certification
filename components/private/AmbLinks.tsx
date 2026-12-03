@@ -4,12 +4,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { liensAjouterAction, liensEtatAction, lienGenererAction, lienPasserAction } from '@/lib/ambLinksActions';
 import type { LienEtat, LienLigne } from '@/lib/ambLinks';
 import { NetworkLogo } from '@/components/private/NetworkLogo';
-import AmbSurPlace from '@/components/private/AmbSurPlace';
+import AmbCarte from '@/components/private/AmbCarte';
 import './AmbLinks.css';
 
-// /admin › Prospection › Liens LinkedIn des ambassadrices (03/12, lib/ambLinks.ts) : Pierre génère le lien de la suivante,
-// l'envoie sur WhatsApp, et voit en direct (lecture toutes les 4 s) quand elle l'ouvre puis se connecte. Le lien suivant
-// s'ouvre dès qu'elle est connectée (ou qu'il l'a passée). Les numéros restent chez lui : WhatsApp s'ouvre sans destinataire.
+// /admin › Prospection › Liens LinkedIn des ambassadrices (03/12, lib/ambLinks.ts) : la carte de l'ambassadrice en cours.
+// Elle se connecte sur place (« Continuer avec Google », AmbCarte), ou Pierre lui envoie son lien sur WhatsApp et voit en
+// direct (lecture toutes les 4 s) quand elle l'ouvre puis se connecte. Connectée (ou passée) : la carte de la suivante.
+// Les numéros restent chez Pierre : WhatsApp s'ouvre sans destinataire.
 
 const ETATS: Record<LienEtat, { label: string; tone: string }> = {
   a_venir: { label: 'À venir', tone: 'muted' },
@@ -44,7 +45,7 @@ function suivi(l: LienLigne) {
   return 'Pas encore de lien.';
 }
 
-export default function AmbLinks({ initiale, surPlaceDemande = false }: { initiale: LienLigne[]; surPlaceDemande?: boolean }) {
+export default function AmbLinks({ initiale }: { initiale: LienLigne[] }) {
   const [liste, setListe] = useState<LienLigne[]>(initiale);
   const [ip, setIp] = useState<{ reserve: number; libres: number } | null | undefined>(undefined);
   const [busy, setBusy] = useState('');
@@ -53,23 +54,10 @@ export default function AmbLinks({ initiale, surPlaceDemande = false }: { initia
   const [texte, setTexte] = useState('');
   const [ajout, setAjout] = useState('');
   const [nouvelle, setNouvelle] = useState<LienLigne | null>(null); // la dernière connectée pendant que la page était ouverte
-  // Deux modes (03/12) : liens WhatsApp, ou « Sur place » (elle se connecte sur l'ordinateur de Pierre). L'adresse garde
-  // &surplace=1 : un rechargement de la page rouvre l'écran sur place.
-  const [surPlace, setSurPlace] = useState(surPlaceDemande);
-  const basculer = (oui: boolean) => {
-    setSurPlace(oui);
-    try {
-      const u = new URL(window.location.href);
-      if (oui) u.searchParams.set('surplace', '1'); else u.searchParams.delete('surplace');
-      window.history.replaceState(window.history.state, '', u.toString());
-    } catch { /* adresse inchangée */ }
-  };
   const avant = useRef(new Map(initiale.map((l) => [l.id, l.etat])));
   const section = useRef<HTMLElement>(null);
   // L'onglet Prospection est préchargé caché (onglets instantanés de l'admin) : on ne lit que s'il est affiché.
-  const surPlaceRef = useRef(surPlace);
-  surPlaceRef.current = surPlace;
-  const affiche = () => document.visibilityState === 'visible' && (surPlaceRef.current || !!section.current?.offsetParent);
+  const affiche = () => document.visibilityState === 'visible' && !!section.current?.offsetParent;
 
   const lire = useCallback(async () => {
     try {
@@ -139,16 +127,6 @@ export default function AmbLinks({ initiale, surPlaceDemande = false }: { initia
     <section className="cx-card al" id="liens" ref={section}>
       <h2 className="pa-title"><NetworkLogo network="linkedin" size={30} />Liens LinkedIn des ambassadrices</h2>
       {liste.length > 0 && (
-        <div className="al-modes">
-          <button type="button" className="btn btn-ghost al-surplace-btn" onClick={() => basculer(true)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M8 20h8M12 16v4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
-            Mode sur place
-          </button>
-          <span className="al-sub">Elle vient dans ton bureau et se connecte sur ton ordinateur ; l’écran passe tout seul à la suivante.</span>
-        </div>
-      )}
-      {surPlace && <AmbSurPlace liste={liste} ip={ip} relire={lire} onFermer={() => { basculer(false); void lire(); }} />}
-      {liste.length > 0 && (
         <p className="al-resume">
           <strong>{connectees} / {liste.length}</strong> connectée{connectees > 1 ? 's' : ''}
           <span aria-hidden="true"> · </span>
@@ -159,48 +137,45 @@ export default function AmbLinks({ initiale, surPlaceDemande = false }: { initia
       {nouvelle && (
         <p className="al-ok" role="status">
           <strong>{nouvelle.nom}</strong> est connectée{nouvelle.linkedin ? <> · <a href={nouvelle.linkedin} target="_blank" rel="noopener noreferrer">son profil</a></> : null}.
-          {courante ? ` Lien n°${courante.rang} prêt à générer.` : ''}
+          {courante ? ` Au tour de n°${courante.rang} · ${courante.nom}.` : ''}
           <button type="button" className="al-fermer" onClick={() => setNouvelle(null)} aria-label="Fermer">×</button>
         </p>
       )}
 
-      {courante ? (
-        <div className="al-courante">
-          <div className="al-qui">
-            <span className="al-rang">n°{courante.rang}</span>
-            <div>
-              <p className="al-nom">{courante.nom} <Badge l={courante} /></p>
-              <p className="al-sub">{[courante.ecole, courante.diplome].filter(Boolean).join(' · ')}</p>
-              {courante.titre && <p className="al-sub">{courante.titre}</p>}
+      {/* Deux façons (03/12) : elle se connecte ici, sur la carte (« Continuer avec Google »), ou Pierre lui envoie son lien. */}
+      {liste.length > 0 && (
+        <AmbCarte
+          courante={courante}
+          restePassees={passees.length}
+          relire={lire}
+          bas={courante && (
+            <div className="al-bas">
+              {courante.etat !== 'a_venir' && <p className="al-suivi">{suivi(courante)}</p>}
+              {courante.lien ? (
+                <>
+                  <div className="al-lien">
+                    <input readOnly value={courante.lien} onFocus={(e) => e.currentTarget.select()} aria-label={`Lien de ${courante.nom}`} />
+                    <button type="button" className="btn btn-ghost" onClick={() => void copier(courante, 'lien')}>{copie === `${courante.id}-lien` ? 'Copié' : 'Copier le lien'}</button>
+                    <a className="btn btn-ghost al-wa" href={`https://wa.me/?text=${encodeURIComponent(message(courante))}`} target="_blank" rel="noopener noreferrer">
+                      <NetworkLogo network="whatsapp" size={20} />WhatsApp
+                    </a>
+                  </div>
+                  <p className="al-petits">
+                    <button type="button" onClick={() => void copier(courante, 'message')}>{copie === `${courante.id}-message` ? 'Message copié' : 'Copier le message avec le lien'}</button>
+                    <button type="button" onClick={() => void generer(courante)} disabled={!!busy}>Nouveau lien</button>
+                    <button type="button" onClick={() => void passerOuReprendre(courante, true)} disabled={!!busy}>Passer à la suivante</button>
+                  </p>
+                </>
+              ) : (
+                <p className="al-petits">
+                  <button type="button" onClick={() => void generer(courante)} disabled={!!busy}>{busy === courante.id ? 'Création du lien…' : 'Ou lui envoyer un lien WhatsApp'}</button>
+                  <button type="button" onClick={() => void passerOuReprendre(courante, true)} disabled={!!busy}>Passer à la suivante</button>
+                </p>
+              )}
             </div>
-          </div>
-          <p className="al-suivi">{suivi(courante)}</p>
-          {courante.lien ? (
-            <>
-              <div className="al-lien">
-                <input readOnly value={courante.lien} onFocus={(e) => e.currentTarget.select()} aria-label={`Lien de ${courante.nom}`} />
-                <button type="button" className="btn btn-green" onClick={() => void copier(courante, 'lien')}>{copie === `${courante.id}-lien` ? 'Copié' : 'Copier le lien'}</button>
-                <a className="btn btn-ghost al-wa" href={`https://wa.me/?text=${encodeURIComponent(message(courante))}`} target="_blank" rel="noopener noreferrer">
-                  <NetworkLogo network="whatsapp" size={20} />WhatsApp
-                </a>
-              </div>
-              <p className="al-petits">
-                <button type="button" onClick={() => void copier(courante, 'message')}>{copie === `${courante.id}-message` ? 'Message copié' : 'Copier le message avec le lien'}</button>
-                <button type="button" onClick={() => void generer(courante)} disabled={!!busy}>Nouveau lien</button>
-                <button type="button" onClick={() => void passerOuReprendre(courante, true)} disabled={!!busy}>Passer à la suivante</button>
-              </p>
-            </>
-          ) : (
-            <p>
-              <button type="button" className="btn btn-green" disabled={!!busy} onClick={() => void generer(courante)}>
-                {busy === courante.id ? 'Création…' : `Générer le lien n°${courante.rang}`}
-              </button>
-            </p>
           )}
-        </div>
-      ) : liste.length > 0 ? (
-        <p className="al-suivi">{passees.length ? 'Toutes les autres sont connectées. Reste celles passées, plus bas.' : 'Toute la liste est connectée.'}</p>
-      ) : null}
+        />
+      )}
       {erreur && <p className="help al-erreur" role="alert">{erreur}</p>}
 
       {passees.length > 0 && (
