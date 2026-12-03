@@ -1,10 +1,9 @@
 'use server';
 
-// Liens LinkedIn des ambassadrices (03/12, lib/ambLinks.ts). Celles de l'admin vérifient la session et sont écrites dans
-// son journal ; celles de la page du lien (/lk/<jeton>) n'ont que le jeton du lien.
+// Connexion LinkedIn des ambassadrices (03/12, lib/ambLinks.ts) : réservées à l'admin, écrites dans son journal.
 import { currentUser } from './auth';
 import { logAdmin } from './adminLog';
-import { ajouterListe, arreterParLien, connecterParLien, connecterSurPlace, genererLien, ipParis, lignes, passer } from './ambLinks';
+import { ajouterListe, connecterSurPlace, ipParis, lignes, passer } from './ambLinks';
 
 async function estAdmin(action: string, detail = '') {
   const user = await currentUser();
@@ -23,11 +22,6 @@ export async function liensEtatAction() {
   return { liste, ip };
 }
 
-export async function lienGenererAction(id: string) {
-  if (!(await estAdmin('lienGenererAction', id))) return { ok: false as const, error: 'admin' as const };
-  return genererLien(String(id));
-}
-
 export async function lienPasserAction(id: string, oui: boolean) {
   if (!(await estAdmin('lienPasserAction', `${id} ${oui ? 'passée' : 'reprise'}`))) return false;
   await passer(String(id), oui === true);
@@ -43,14 +37,4 @@ export async function liensAjouterAction(texte: string) {
 export async function surPlaceConnecterAction(id: string) {
   if (!(await estAdmin('surPlaceConnecterAction', id))) return { ok: false as const, error: 'admin' as const };
   return connecterSurPlace(String(id));
-}
-
-// ---------------------------------------------------------------- page du lien
-
-export async function lienConnecterAction(token: string) {
-  return connecterParLien(String(token ?? ''));
-}
-
-export async function lienArreterAction(token: string) {
-  return arreterParLien(String(token ?? ''));
 }

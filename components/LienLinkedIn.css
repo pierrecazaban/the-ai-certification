@@ -1,5 +1,5 @@
-/* Page du lien LinkedIn d'une ambassadrice (03/12, app/lk/[token]) : même fond que la page plein écran de l'espace
-   ambassadeur, une carte sobre avec son profil, un seul bouton. */
+/* Carte de l'ambassadrice en cours (03/12, components/private/AmbCarte.tsx ; d'abord faite pour la page de son lien,
+   retirée le 03/12) : une carte sobre avec son profil, un seul bouton, puis « C'est fait ». */
 .lkl .lk-gate-box h1 { margin-bottom: 14px; }
 .lkl .lead { margin-bottom: 22px; }
 .lkl-carte {

@@ -12,7 +12,8 @@ import '@/components/LienLinkedIn.css';
 // afficher la carte et continuer avec Google, puis la suivante, etc. ») : elle vient dans le bureau de Pierre, appuie sur
 // « Continuer avec Google » et tape elle-même son compte Google (fenêtre en direct du serveur de Paris, session Google
 // effacée à la fin). Le navigateur de Pierre ne propose ni n'enregistre rien (LinkedInLive partage). Connectée : « C'est
-// fait » quelques secondes, puis la carte de la suivante. `bas` : l'autre façon, le lien à envoyer sur WhatsApp.
+// fait » quelques secondes, puis la carte de la suivante. `bas` : « Passer à la suivante ». Pas de phrase sous le bouton
+// (03/12, demande de Pierre : il explique lui-même, sur place).
 
 const ERREURS: Record<string, string> = {
   ordre: 'Ce n’est pas son tour dans la liste : la précédente doit d’abord être connectée (ou passée).',
@@ -129,11 +130,6 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
           {busy ? 'Ouverture…' : 'Continuer avec Google'}
         </button>
         {erreur && <p className="help" role="alert">{erreur}</p>}
-        <p className="lkl-accord">
-          Ton mot de passe ne va qu’à Google et rien n’est gardé sur cet ordinateur. En continuant, tu acceptes que ton compte
-          LinkedIn serve à la prospection de The AI Certification : il invite pour toi des étudiants d’autres écoles, doucement
-          au début. Tu peux tout arrêter à tout moment.
-        </p>
       </div>
       {bas}
     </div>
