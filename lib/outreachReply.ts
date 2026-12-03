@@ -23,15 +23,8 @@ const PIERRE_INSTA = 'pierre.cazaban_';
 const CHANNEL = /snap|insta|whats ?app|num[ée]ro|t[ée]l[ée]phone|mail|appel|visio|cr[ée]neau|lien|ajout/i;
 /** The reply asks something about a channel (Snap, Insta, WhatsApp, number, call…). */
 export function hasAsk(text: string) { return text.includes('?') && CHANNEL.test(text); }
-/** Pierre's ask, added when the model forgot it. */
-export function askLine(vous: boolean) {
-  return vous ? 'Le plus simple c’est WhatsApp : vous me laissez votre numéro ?' : 'T’as Snap ou Insta ? Je t’ajoute et je t’explique en 2 min';
-}
-/** The student writes « vous » (and not « tu ») in their last messages. */
-function usesVous(history: Turn[]) {
-  const theirs = history.filter((t) => t.from === 'student').slice(-3).map((t) => t.text).join(' ');
-  return /\b(vous|votre|vos)\b/i.test(theirs) && !/\b(tu|ton|ta|tes|toi)\b|\bt[’']/i.test(theirs);
-}
+/** Pierre's ask, added when the model forgot it (always « tu », like the lines that worked). */
+export const ASK_LINE = 'T’as Snap ou Insta ? Je t’ajoute et je t’explique en 2 min';
 
 const PROGRAMME = `# The ambassador programme (what Pierre is recruiting for)
 - One ambassador per school. The ambassador represents The AI Certification on their campus: tells students, associations and the BDE about the AI certification.
@@ -46,7 +39,6 @@ export async function draftReply(input: { firstName: string; school: string; lin
   const apiKey = await setting('ANTHROPIC_API_KEY');
   if (!apiKey) return { reply: '', needsHuman: true, declined: false, reason: 'Clé Claude absente', contact: '', ...none };
   const mode: ReplyMode = input.mode === 'nudge' || input.mode === 'remind' ? input.mode : 'reply';
-  const vous = usesVous(input.history);
 
   const client = new Anthropic({ apiKey });
   const conversation = input.history.slice(-12).map((t) => `${t.from === 'pierre' ? 'Pierre' : input.firstName || 'Étudiant'} : ${t.text.slice(0, 1500)}`).join('\n');
@@ -96,7 +88,7 @@ The student asked to be contacted again later (exams, busy) and that day has com
 You are not the chat bubble here. You write LinkedIn replies in the name of Pierre Cazaban, co-founder of The AI Certification, to a student he contacted to become the ambassador of their school (${input.school}).
 
 ## How Pierre writes (copy it: this is what got him his contacts)
-- French, "tu" (use "vous" only when the student writes "vous"). A 22-year-old founder typing on his phone to another student: 1 or 2 short sentences, everyday spoken French ("t’as", "ça te dit", "pas de souci", "carrément", "vite fait", "top"), plain words ("certif", "asso"). Plain text, no list, one emoji at most and usually none. Sign nothing.
+- French, always "tu", even when the student writes "vous" (students between them; never mix "tu" and "vous" in a reply). A 22-year-old founder typing on his phone to another student: 1 or 2 short sentences, everyday spoken French ("t’as", "ça te dit", "pas de souci", "carrément", "vite fait", "top"), plain words ("certif", "asso"). Plain text, no list, one emoji at most and usually none. Sign nothing.
 - Never marketing or customer service: no "Avec plaisir", "N’hésite pas", "Je serais ravi", "Concrètement", "En effet", no exclamation in every sentence, no restating their question, no summary of the whole programme, never a paragraph.
 - Real lines of Pierre that got contacts: « Salut Malo, souhaites-tu m’ajouter sur snap c’est plus simple » · « Si je peux t’ajouter sur Instagram ou Snapchat c’est d’autant plus simple » · « Top, je t’écris sur Insta très vite Valentin ».
 - What did not work: long explanations (three detailed answers in a row, still no contact), ending without a next step (« Ok parfait on se tient au jus »), « t’es dispo pour que je t’appelle maintenant ? ».
@@ -138,7 +130,7 @@ The goal is the student's Snap, Insta or WhatsApp, so Pierre carries on there. E
     // The one rule the code checks itself: an answer to a student who did not say no, gave no contact and is not busy
     // ends with the ask (or the booking link). Missing → Pierre's line is added.
     if (reply && !needsHuman && !declined && !contact && nextStep !== 'wait' && !reply.includes(input.link) && !hasAsk(reply)) {
-      reply = `${reply.replace(/\s+$/, '')} ${askLine(vous)}`;
+      reply = `${reply.replace(/\s+$/, '')} ${ASK_LINE}`;
       nextStep = 'ask_contact';
     }
     if (nextStep === 'booking' && !reply.includes(input.link)) nextStep = hasAsk(reply) ? 'ask_contact' : 'none';
