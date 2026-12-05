@@ -495,7 +495,8 @@ export async function setAccountStatus(input: { id?: unknown; user_id?: unknown;
     const url = normaliseLinkedin(String(input.linkedin_url ?? ''));
     if (!url) return { ok: false, error: 'profil LinkedIn manquant' };
     // The same LinkedIn profile cannot run for two ambassadors (or for Pierre).
-    const [twin] = await sql(`select id from prospect_accounts where linkedin_url = $1 and id <> $2 and status not in ('stopped')`, [url, id]);
+    // Un compte en cours d'arrêt (05/12) ne retient plus le profil : la même personne peut le relier à son nouveau compte.
+    const [twin] = await sql(`select id from prospect_accounts where linkedin_url = $1 and id <> $2 and status not in ('stopped', 'stop_requested')`, [url, id]);
     if (twin) return { ok: false, error: 'ce profil LinkedIn est déjà relié à un autre compte' };
     // nouveau (03/12) : le serveur de Paris a vu les étapes d'accueil de LinkedIn, donc un compte créé à l'instant (un compte
     // existant relié par « Créer un compte avec Google » n'en a pas) : il démarre plus doucement (ambassadorLimits).
@@ -516,6 +517,16 @@ export async function setAccountStatus(input: { id?: unknown; user_id?: unknown;
     await sql(`update prospect_accounts set status = 'paused', reason = $2, updated_at = now() where id = $1`, [id, reason || 'arrêt de sécurité']);
     await log('compte', `Prospection de ${acc.name || id} mise en pause : ${reason || 'arrêt de sécurité'}`);
     await sendOutreachAlert({ subject: `Prospection : le compte LinkedIn de ${acc.name || 'un ambassadeur'} est en pause`, lines: [reason || 'Arrêt de sécurité.', 'Rien ne repart tant que l’ambassadeur ne s’est pas reconnecté.'] }).catch(() => {});
+    return { ok: true };
+  }
+  // 05/12 : arrêt demandé par le script, sur décision de Pierre (Amélie : compte remplacé par une nouvelle connexion de la
+  // même personne). Le service de Paris efface ensuite la connexion et l'IP, puis répond « stopped », comme pour un arrêt
+  // demandé par l'ambassadeur.
+  if (status === 'stop_requested') {
+    if (!['connecting', 'active', 'paused'].includes(acc.status)) return { ok: false, error: `compte ${acc.status}` };
+    await sql(`update prospect_accounts set status = 'stop_requested', reason = $2, updated_at = now() where id = $1`, [id, reason || 'arrêt demandé']);
+    await sql(`update prospect_schools set assigned_to = null, assigned_at = null where assigned_to = $1`, [id]);
+    await log('compte', `${acc.name || id} : arrêt demandé (${reason || 'sans motif'})`);
     return { ok: true };
   }
   if (status === 'stopped') {
