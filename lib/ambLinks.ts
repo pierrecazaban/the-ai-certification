@@ -217,12 +217,17 @@ const JETON_RE = /^[A-Za-z0-9_-]{30,60}$/;
 const empreinte = (jeton: string) => createHash('sha256').update(jeton).digest('hex');
 const NOUVELLES_PAR_HEURE = 30; // fiches créées par la page en une heure, au plus (un lien qui circule trop vite)
 
-/** La fiche de ce navigateur, seulement si son compte n'a encore jamais été relié (un nouvel essai de la même connexion). */
+/**
+ * La fiche de ce navigateur : un nouvel essai d'une connexion pas encore aboutie, ou (05/12, demande de Pierre) la
+ * reconnexion d'un compte relié puis mis en pause (LinkedIn l'a déconnecté). Le même compte = le même profil Chrome à
+ * Paris = la même IP : une nouvelle fiche donnerait une autre IP à son LinkedIn, et serait refusée (profil déjà relié).
+ */
 async function ficheAReprendre(jeton: string | undefined) {
   if (!jeton || !JETON_RE.test(jeton)) return null;
   const [r] = await sql(
     `select l.* from amb_links l left join prospect_accounts a on a.id = 'amb-' || l.id::text
-      where l.token = $1 and l.origine = 'page' and a.connected_at is null and coalesce(a.status, '') <> 'stop_requested'`,
+      where l.token = $1 and l.origine = 'page' and (a.connected_at is null or a.status = 'paused')
+        and coalesce(a.status, '') <> 'stop_requested'`,
     [empreinte(jeton)]);
   return (r as Record<string, unknown>) ?? null;
 }

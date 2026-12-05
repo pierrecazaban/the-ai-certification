@@ -398,8 +398,12 @@ function ambassadorLimits(startedAt: string | null, linkedinCreatedAt: string | 
   // Compte LinkedIn né depuis l'espace ambassadeur (03/12) : LinkedIn surveille bien plus un compte du jour qu'un compte
   // existant. Rien les 3 premiers jours, 2 par jour jusqu'à la fin de la 1re semaine, 5 la 2e, 10 la 3e, puis comme les
   // autres. `gentle` : le panneau de l'ambassadeur l'explique.
-  if (linkedinCreatedAt) {
-    const age = (Date.now() - new Date(linkedinCreatedAt).getTime()) / DAY;
+  // 05/12 : tout compte relié à partir du 05/12 démarre aussi en douceur, même un compte LinkedIn qui existait déjà
+  // (Amélie : compte tout récent relié comme « existant », avertissement de LinkedIn le soir même). Les comptes reliés
+  // avant (Jaspreet) gardent leur rythme, à la demande de Pierre.
+  const debutDoux = linkedinCreatedAt ?? (startedAt && new Date(startedAt).getTime() >= Date.parse('2026-12-05T00:00:00Z') ? startedAt : null);
+  if (debutDoux) {
+    const age = (Date.now() - new Date(debutDoux).getTime()) / DAY;
     if (age < 21) {
       return {
         invitesPerDay: age < 3 ? 0 : age < 7 ? 2 : age < 14 ? 5 : 10,

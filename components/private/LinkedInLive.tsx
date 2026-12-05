@@ -35,8 +35,8 @@ export type LinkedInLiveTexts = {
  * Moments signalés par le serveur de Paris (03/12) : vérification de LinkedIn (défi, code, téléphone), fenêtre Google,
  * étapes d'accueil faites par le serveur, écran qu'il laisse à la personne, profil en cours de remplissage.
  */
-export type Aide = 'google' | 'google_auto' | 'defi' | 'code' | 'telephone' | 'accueil' | 'a_toi' | 'profil' | 'proton';
-const AIDES: readonly Aide[] = ['google', 'google_auto', 'defi', 'code', 'telephone', 'accueil', 'a_toi', 'profil', 'proton'];
+export type Aide = 'google' | 'google_auto' | 'defi' | 'code' | 'telephone' | 'accueil' | 'a_toi' | 'profil' | 'proton' | 'proton_auto' | 'proton_verif' | 'proton_linkedin';
+const AIDES: readonly Aide[] = ['google', 'google_auto', 'defi', 'code', 'telephone', 'accueil', 'a_toi', 'profil', 'proton', 'proton_auto', 'proton_verif', 'proton_linkedin'];
 type Onglet = 'proton' | 'linkedin';
 
 /**
@@ -52,7 +52,8 @@ type Message =
   | { t: 'etat'; etat: 'ouvert' | 'connecte' | 'echec' | 'ferme'; message?: string; nom?: string }
   | { t: 'clavier'; champ: Champ | null }
   | { t: 'aide'; cle: Aide | null }
-  | { t: 'onglet'; ou: Onglet };
+  | { t: 'onglet'; ou: Onglet }
+  | { t: 'proton'; adresse: string; pret: boolean };
 
 const borne = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
@@ -75,6 +76,7 @@ function lire(brut: unknown): Message | null {
   }
   if (o.t === 'aide') return { t: 'aide', cle: AIDES.includes(o.cle as Aide) ? (o.cle as Aide) : null };
   if (o.t === 'onglet' && (o.ou === 'proton' || o.ou === 'linkedin')) return { t: 'onglet', ou: o.ou };
+  if ((o.t === 'proton_adresse' || o.t === 'proton_pret') && typeof o.adresse === 'string') return { t: 'proton', adresse: o.adresse.slice(0, 80), pret: o.t === 'proton_pret' };
   return null;
 }
 
@@ -102,7 +104,7 @@ function attributs(c: Champ, creation = false, partage = false): { type: string;
   return { type: 'text', inputMode: 'text', autoComplete: 'off' };
 }
 
-export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry, creation = false, google = false, proton = false, profil, partage = false, identifiants }: {
+export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry, creation = false, google = false, proton = false, protonIds, onProton, profil, partage = false, identifiants }: {
   wsUrl: string;
   token: string;
   texts: LinkedInLiveTexts;
@@ -112,6 +114,11 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
   // même navigateur (même IP que la prospection), puis elle s'inscrit sur LinkedIn avec cette adresse ; deux onglets
   // au-dessus de l'écran pour passer de l'un à l'autre (lire le code que LinkedIn envoie à sa boîte Proton).
   proton?: boolean;
+  // Prénom, nom et mot de passe de sa boîte (05/12, Pierre : « elle met son nom et prénom et ça lui crée un compte en
+  // prenom.nom.tac@proton.me ») : le serveur de Paris remplit l'inscription Proton ; les vérifications restent à elle.
+  // Envoyés au serveur seulement, jamais au site. Le mot de passe est montré en haut de l'écran pour qu'elle le note.
+  protonIds?: { prenom: string; nom: string; mdp: string };
+  onProton?: (adresse: string, pret: boolean) => void; // l'adresse retenue (…tac2 si le nom était pris), puis boîte ouverte
   profil?: ProfilCreation; // envoyé au serveur à chaque ouverture de la connexion (création seulement)
   partage?: boolean; // appareil partagé (sur place, 03/12) : rien de proposé ni d'enregistré par le navigateur
   // Son adresse et son mot de passe Gmail (03/12, sur place, avec son accord) : envoyés au serveur de Paris seulement, qui
@@ -128,7 +135,8 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
   const fin = useRef(false); // un état final est arrivé du serveur : pas de reconnexion
   const reprises = useRef(0);
   const enAttente = useRef<{ s: string; minuterie: ReturnType<typeof setTimeout> } | null>(null);
-  const glisse = useRef<{ id: number; x: number; y: number; dernierY: number; defile: boolean } | null>(null);
+  // `deplace` : glisser à la souris (onglet Proton, 05/12 : la pièce du puzzle), au lieu de faire défiler.
+  const glisse = useRef<{ id: number; x: number; y: number; dernierY: number; defile: boolean; souris?: boolean; deplace?: boolean; p0?: { x: number; y: number } | null; envoi?: number } | null>(null);
   const defileCumul = useRef(0);
   const defileImage = useRef<number | null>(null);
   const surConnexion = useRef(onConnected);
@@ -137,6 +145,10 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
   profilRef.current = profil;
   const identifiantsRef = useRef(identifiants);
   identifiantsRef.current = identifiants;
+  const protonIdsRef = useRef(protonIds);
+  protonIdsRef.current = protonIds;
+  const surProton = useRef(onProton);
+  surProton.current = onProton;
   const marque = useRef(`lk-${Math.random().toString(36).slice(2)}`); // l'entrée d'historique du plein écran
   const retrait = useRef<Promise<void> | null>(null); // cette entrée en train d'être retirée (history.back)
 
@@ -154,6 +166,7 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
   const [aideVue, setAideVue] = useState(false); // la ligne s'efface seule au bout de quelques secondes, ou au toucher
   const aideRef = useRef<Aide | null>(null);
   const [onglet, setOnglet] = useState<Onglet>('proton');
+  const [boiteProton, setBoiteProton] = useState<{ adresse: string; pret: boolean } | null>(null);
 
   const envoyerBrut = useCallback((m: Record<string, unknown>) => {
     const ws = socket.current;
@@ -193,6 +206,8 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
         if (creation && p) ws.send(JSON.stringify({ t: 'profil', ...p }));
         const ids = identifiantsRef.current;
         if (creation && google && ids?.email && ids.mdp) ws.send(JSON.stringify({ t: 'identifiants', email: ids.email, mdp: ids.mdp }));
+        const pi = protonIdsRef.current;
+        if (proton && pi?.prenom && pi.nom && pi.mdp) ws.send(JSON.stringify({ t: 'proton_identite', prenom: pi.prenom, nom: pi.nom, mdp: pi.mdp }));
       };
       ws.onmessage = (ev) => {
         const m = lire(ev.data);
@@ -210,6 +225,9 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
           if (aideRef.current !== m.cle) { aideRef.current = m.cle; setAide(m.cle); setAideVue(false); }
         } else if (m.t === 'onglet') {
           setOnglet(m.ou);
+        } else if (m.t === 'proton') {
+          setBoiteProton({ adresse: m.adresse, pret: m.pret });
+          surProton.current?.(m.adresse, m.pret);
         } else if (m.etat === 'ouvert') {
           setEtat('ouvert');
         } else {
@@ -307,11 +325,24 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
   // Doigt ou souris : un appui sans glisser est un clic, un glissé fait défiler la page.
   const appui = (e: ReactPointer<HTMLDivElement>) => {
     if (etat !== 'ouvert' || e.target === champRef.current) return;
-    glisse.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dernierY: e.clientY, defile: false };
+    glisse.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dernierY: e.clientY, defile: false, souris: proton && e.pointerType === 'mouse', p0: point(e) };
   };
   const bouge = (e: ReactPointer<HTMLDivElement>) => {
     const g = glisse.current;
     if (!g || g.id !== e.pointerId) return;
+    if (g.souris) {
+      // Souris, mode Proton : appui, déplacement, relâché sur la page du serveur (puzzle de vérification). La molette défile.
+      if (!g.deplace && Math.hypot(e.clientX - g.x, e.clientY - g.y) > 4 && g.p0) {
+        const p = point(e);
+        if (!p) return;
+        g.deplace = true; g.envoi = Date.now();
+        envoyer({ t: 'glisser', e: 'debut', x0: g.p0.x, y0: g.p0.y, x: p.x, y: p.y });
+      } else if (g.deplace && Date.now() - (g.envoi ?? 0) >= 30) {
+        const p = point(e);
+        if (p) { g.envoi = Date.now(); envoyer({ t: 'glisser', e: 'bouge', x: p.x, y: p.y }); }
+      }
+      return;
+    }
     if (!g.defile && Math.hypot(e.clientX - g.x, e.clientY - g.y) > 8) g.defile = true;
     if (g.defile) {
       const dy = g.dernierY - e.clientY;
@@ -322,6 +353,11 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
   const relache = (e: ReactPointer<HTMLDivElement>) => {
     const g = glisse.current;
     glisse.current = null;
+    if (g && g.id === e.pointerId && g.deplace) {
+      const p = point(e) ?? g.p0;
+      if (p) envoyer({ t: 'glisser', e: 'fin', x: p.x, y: p.y });
+      return;
+    }
     if (!g || g.id !== e.pointerId || g.defile || etat !== 'ouvert') return;
     const p = point(e);
     if (p) envoyer({ t: 'clic', x: p.x, y: p.y });
@@ -421,6 +457,13 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
             </button>
           ))}
         </div>
+      )}
+      {proton && protonIds && (
+        <p className="lk-boite" role="status">
+          <span>Ta boîte : <strong>{boiteProton?.adresse || 'en préparation…'}</strong>{boiteProton?.pret ? ' (créée)' : ''}</span>
+          <span>Mot de passe : <strong className="lk-boite-mdp">{protonIds.mdp}</strong></span>
+          <span className="lk-boite-note">Note-les.</span>
+        </p>
       )}
       <div
         ref={cadre}

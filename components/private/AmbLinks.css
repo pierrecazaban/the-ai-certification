@@ -31,6 +31,9 @@
 .al-carte-rang { margin: 0 0 2px !important; font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--gold-mid); }
 .al-google { display: grid; gap: 10px; justify-items: start; }
 .al-google .lkl-accord { margin: 0; max-width: 520px; }
+/* Boîte Proton (05/12) : prénom et nom, sous le bouton Google, séparés par un filet. */
+.al-proton { display: grid; gap: 10px; justify-items: start; width: 100%; max-width: 520px; margin-top: 6px; padding-top: 14px; border-top: 1px solid #e3e8f0; }
+.al-proton-titre { margin: 0; font-size: 14px; font-weight: 600; color: #0f1b33; }
 .al-zone .lk-live { width: 100%; max-width: 520px; }
 .al-fait { justify-items: start; text-align: left; }
 /* Cadre de la photo de profil (03/12) : le même que dans l'espace ambassadeur, sur la largeur de la carte ; glisser une photo
