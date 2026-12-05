@@ -28,8 +28,6 @@
   border-bottom: 1px solid #e4dcc4; color: #0f1b33; font-size: 13px; line-height: 1.4;
 }
 .lk-boite strong { font-weight: 600; user-select: all; -webkit-user-select: all; }
-.lk-boite-mdp { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.02em; }
-.lk-boite-note { color: #8a6d1f; }
 /* Ligne d'aide passagère (03/12) : en haut de l'écran, sous l'encoche ; un toucher l'efface. */
 .lk-aide {
   position: absolute; left: 10px; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 2;

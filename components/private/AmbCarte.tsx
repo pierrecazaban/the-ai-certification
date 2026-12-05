@@ -27,19 +27,18 @@ const ERREURS: Record<string, string> = {
 const OUPS = 'Un problème est survenu. Réessaie.';
 const SUIVANTE_APRES_MS = 6000;
 
-type Pass = { token: string; url: string; mode: 'google' | 'connect' | 'proton'; profil: ProfilCreation; identifiants?: { email: string; mdp: string }; protonIds?: { prenom: string; nom: string; mdp: string } };
+type ProtonIds = { prenom: string; nom: string; mdp: string; adresse?: string };
+// Ses réponses pour LinkedIn (05/12) : préremplies d'après sa liste, corrigées par elle ; envoyées au serveur de Paris avec le profil.
+type InfosLinkedIn = { ecole: string; ville: string; codePostal: string; debut: number; fin: number };
+type Pass = { token: string; url: string; mode: 'google' | 'connect' | 'proton'; profil: ProfilCreation; identifiants?: { email: string; mdp: string }; protonIds?: ProtonIds; infos?: InfosLinkedIn };
 
 // Adresse Proton (05/12, Pierre : « prenom.nom.tac@proton.me ») : même règle que le serveur de Paris (nomProton), qui
 // prend …tac2, …tac3 si le nom est déjà pris.
 const morceau = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 const adresseProton = (prenom: string, nom: string) => `${`${morceau(prenom)}.${morceau(nom)}`.slice(0, 34).replace(/[.-]+$/, '')}.tac@proton.me`;
-// Mot de passe de sa boîte : tiré au sort ici, envoyé au serveur de Paris seulement, montré à elle pour qu'elle le note.
-function motDePasse() {
-  const a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const r = crypto.getRandomValues(new Uint32Array(16));
-  const c = Array.from(r, (v) => a[v % a.length]).join('');
-  return `${c.slice(0, 4)}-${c.slice(4, 8)}-${c.slice(8, 12)}-${c.slice(12)}`;
-}
+// Son mot de passe (05/12, choix de Pierre : « un seul pour tout ») : le même pour Proton et LinkedIn, choisi par elle.
+const MDP_MIN = 10;
+const annee = (v: string) => { const n = Number(v); return Number.isInteger(n) && n >= 1980 && n <= 2045 ? n : null; };
 
 // « Créer avec une adresse Proton » (05/12, demande de Pierre) : la fenêtre en direct de Paris s'ouvre sur l'inscription
 // Proton (onglet « Boîte Proton »), dans le navigateur et avec l'IP du proxy qui serviront à sa prospection ; elle crée
@@ -54,7 +53,8 @@ const TEXTS_PROTON_FR = {
     proton: 'Ta boîte Proton : le code de LinkedIn arrivera ici. Reviens ensuite à l’onglet « Inscription LinkedIn ».',
     proton_auto: 'Le serveur crée ta boîte Proton. S’il y a une vérification, c’est à toi de la faire.',
     proton_verif: 'Proton vérifie que tu n’es pas un robot : fais le puzzle (fais glisser la pièce) ou choisis « E-mail » pour recevoir un code.',
-    proton_linkedin: 'Inscris-toi sur LinkedIn avec ton adresse Proton (affichée en haut) et choisis un mot de passe. Le code de LinkedIn arrive dans l’onglet « Boîte Proton ».',
+    proton_linkedin: 'Termine ton inscription LinkedIn avec ton adresse Proton (affichée en haut) et ton mot de passe. Le code de LinkedIn arrive dans l’onglet « Boîte Proton ».',
+    li_auto: 'Le serveur remplit ton inscription LinkedIn. Puzzle, code ou téléphone : c’est toi qui les fais.',
   },
 };
 
@@ -70,6 +70,21 @@ function Carte({ l, photo = '' }: { l: LienLigne; photo?: string }) {
         <p className="lkl-ecole">{[l.ecole, l.diplome].filter(Boolean).join(' · ')}</p>
       </div>
     </div>
+  );
+}
+
+// Un champ de la carte (05/12) : jamais proposé ni enregistré par le navigateur de Pierre (appareil partagé, sur place).
+function Champ({ nom, libelle, valeur, changer, secret = false, chiffres = false, large = false }: {
+  nom: string; libelle: string; valeur: string; changer: (v: string) => void; secret?: boolean; chiffres?: boolean; large?: boolean;
+}) {
+  return (
+    <label className={large ? 'al-large' : undefined}>
+      <span>{libelle}</span>
+      <input type="text" className={secret ? 'lk-secret' : undefined} name={nom} inputMode={chiffres ? 'numeric' : undefined}
+        autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+        data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other"
+        value={valeur} onChange={(e) => changer(e.target.value)} />
+    </label>
   );
 }
 
@@ -102,7 +117,14 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
   // recrée pas, elle est ouverte dans le même navigateur).
   const [prenom, setPrenom] = useState('');
   const [nomFamille, setNomFamille] = useState('');
-  const [protonCree, setProtonCree] = useState(false);
+  const [mdpChoisi, setMdpChoisi] = useState('');
+  const [mdpBis, setMdpBis] = useState('');
+  const [ecole, setEcole] = useState('');
+  const [ville, setVille] = useState('');
+  const [codePostal, setCodePostal] = useState('');
+  const [debut, setDebut] = useState('');
+  const [fin, setFin] = useState('');
+  const [adresseCreee, setAdresseCreee] = useState(''); // sa boîte, créée par un essai précédent : un « Réessayer » ne la recrée pas
 
   // « C'est fait » quelques secondes, puis la carte de la suivante.
   useEffect(() => {
@@ -111,7 +133,12 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
     return () => clearTimeout(t);
   }, [fait]);
   // Une autre ambassadrice en cours (connectée par son lien, passée) : l'erreur de la précédente ne reste pas affichée.
-  useEffect(() => { setErreur(''); setPhoto(''); setErreurPhoto(''); setAccord(false); setGmail(''); setMdp(''); setPrenom(''); setNomFamille(''); setProtonCree(false); }, [courante?.id]);
+  useEffect(() => {
+    setErreur(''); setPhoto(''); setErreurPhoto(''); setAccord(false); setGmail(''); setMdp('');
+    setPrenom(''); setNomFamille(''); setMdpChoisi(''); setMdpBis(''); setAdresseCreee(''); setCodePostal('');
+    setEcole(courante?.ecole ?? ''); setVille(courante?.ville ?? '');
+    setDebut(courante?.debut ? String(courante.debut) : ''); setFin(courante?.fin ? String(courante.fin) : '');
+  }, [courante?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const prendrePhoto = async (f: File | undefined) => {
     if (!f) return;
@@ -128,13 +155,13 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
   const choisir = (ev: ChangeEvent<HTMLInputElement>) => { const f = ev.target.files?.[0]; ev.target.value = ''; void prendrePhoto(f); };
   const deposer = (ev: DragEvent<HTMLElement>) => { ev.preventDefault(); setSurvol(false); void prendrePhoto(ev.dataTransfer.files?.[0]); };
 
-  const ouvrir = async (l: LienLigne, proton = false, protonIds?: Pass['protonIds']) => {
+  const ouvrir = async (l: LienLigne, proton = false, protonIds?: ProtonIds, infos?: InfosLinkedIn) => {
     setErreur('');
     setBusy(true);
     try {
       const r = await surPlaceConnecterAction(l.id, accord);
       const ids = r.ok && !proton && r.mode === 'google' && gmail.includes('@') && mdp ? { email: gmail.trim(), mdp } : undefined;
-      if (r.ok) { setCible(l); setPass({ token: r.token, url: r.url, mode: proton ? 'proton' : r.mode, profil: { ...r.profil, ...(photo ? { photo } : {}) }, identifiants: ids, protonIds }); setMdp(''); }
+      if (r.ok) { setCible(l); setPass({ token: r.token, url: r.url, mode: proton ? 'proton' : r.mode, profil: { ...r.profil, ...(infos ?? {}), ...(photo ? { photo } : {}) }, identifiants: ids, protonIds, infos }); setMdp(''); }
       else if (r.error === 'deja') await relire();
       else setErreur(ERREURS[r.error] ?? OUPS);
     } catch {
@@ -158,11 +185,11 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
           profil={pass.mode === 'google' || pass.mode === 'proton' ? pass.profil : undefined}
           partage
           identifiants={pass.mode === 'google' ? pass.identifiants : undefined}
-          protonIds={pass.mode === 'proton' && !protonCree ? pass.protonIds : undefined}
-          onProton={(_adresse, pret) => { if (pret) setProtonCree(true); }}
-          onConnected={(nom) => { setFait({ nom }); setPass(null); setCible(null); setPhoto(''); setAccord(false); setGmail(''); setMdp(''); setPrenom(''); setNomFamille(''); setProtonCree(false); void relire(); }}
+          protonIds={pass.mode === 'proton' && pass.protonIds ? { ...pass.protonIds, ...(adresseCreee ? { adresse: adresseCreee } : {}) } : undefined}
+          onProton={(adresse, pret) => { if (pret && adresse) setAdresseCreee(adresse); }}
+          onConnected={(nom) => { setFait({ nom }); setPass(null); setCible(null); setPhoto(''); setAccord(false); setGmail(''); setMdp(''); setPrenom(''); setNomFamille(''); setMdpChoisi(''); setMdpBis(''); setAdresseCreee(''); void relire(); }}
           // Un laissez-passer n'ouvre qu'une fois : « Réessayer » en demande un nouveau.
-          onRetry={() => { const l = cible; const { mode: m, protonIds } = pass; setPass(null); void ouvrir(l, m === 'proton', protonIds); }}
+          onRetry={() => { const l = cible; const { mode: m, protonIds, infos } = pass; setPass(null); void ouvrir(l, m === 'proton', protonIds, infos); }}
         />
         <p className="al-petits"><button type="button" onClick={() => { setPass(null); setCible(null); void relire(); }}>Retour à sa carte</button></p>
       </div>
@@ -185,6 +212,14 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
       </div>
     );
   }
+
+  // Ce qui manque encore pour lancer Proton + LinkedIn (une ligne, la première chose à corriger).
+  const probleme = !morceau(prenom) || !morceau(nomFamille) ? 'Tape ton prénom et ton nom.'
+    : mdpChoisi.length < MDP_MIN || !/[A-Za-z]/.test(mdpChoisi) || !/\d/.test(mdpChoisi) ? `Mot de passe : au moins ${MDP_MIN} caractères, avec des lettres et des chiffres.`
+    : mdpBis !== mdpChoisi ? 'Les deux mots de passe ne sont pas identiques.'
+    : !ecole.trim() || !ville.trim() ? 'Ton école et ta ville sont nécessaires pour LinkedIn.'
+    : !annee(debut) || !annee(fin) || (annee(fin) as number) < (annee(debut) as number) ? 'Vérifie tes années de début et de fin.'
+    : '';
 
   if (!courante) {
     return <p className="al-suivi">{restePassees ? 'Toutes les autres sont connectées. Reste celles passées, plus bas.' : 'Toute la liste est connectée.'}</p>;
@@ -230,7 +265,7 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
             J’accepte les <a href="https://www.linkedin.com/legal/user-agreement" target="_blank" rel="noopener noreferrer">Conditions d’utilisation</a>,
             la <a href="https://www.linkedin.com/legal/privacy-policy" target="_blank" rel="noopener noreferrer">Politique de confidentialité</a> et
             la <a href="https://www.linkedin.com/legal/cookie-policy" target="_blank" rel="noopener noreferrer">Politique relative aux cookies</a> de LinkedIn.
-            J’autorise The AI Certification à me connecter à Google avec l’adresse et le mot de passe tapés ici, ou à créer ma boîte Proton à mon prénom et mon nom, à valider pour moi
+            J’autorise The AI Certification à me connecter à Google avec l’adresse et le mot de passe tapés ici, ou à créer ma boîte Proton et à remplir mon inscription LinkedIn avec les réponses tapées ici, à valider pour moi
             mon inscription (« Confirmer », « Accepter et s’inscrire »), à compléter mon profil
             (titre, infos, photo, bannière), puis à l’utiliser pour inviter et contacter des étudiants en mon nom.
           </span>
@@ -240,26 +275,29 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
           {busy ? 'Ouverture…' : 'Continuer avec Google'}
         </button>
         <div className="al-proton">
-          <p className="al-proton-titre">Ou avec une nouvelle adresse Proton</p>
-          <div className="al-gmail">
-            <label>
-              <span>Mon prénom</span>
-              <input type="text" name="al-p1" autoComplete="off" autoCorrect="off" spellCheck={false}
-                data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other"
-                value={prenom} onChange={(e) => setPrenom(e.target.value)} />
-            </label>
-            <label>
-              <span>Mon nom</span>
-              <input type="text" name="al-p2" autoComplete="off" autoCorrect="off" spellCheck={false}
-                data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other"
-                value={nomFamille} onChange={(e) => setNomFamille(e.target.value)} />
-            </label>
+          <p className="al-proton-titre">Ou : nouvelle adresse Proton, puis LinkedIn, remplis pour toi</p>
+          <div className="al-gmail al-duo">
+            <Champ nom="al-p1" libelle="Mon prénom" valeur={prenom} changer={setPrenom} />
+            <Champ nom="al-p2" libelle="Mon nom" valeur={nomFamille} changer={setNomFamille} />
+            <Champ nom="al-p3" libelle="Mot de passe souhaité" valeur={mdpChoisi} changer={setMdpChoisi} secret />
+            <Champ nom="al-p4" libelle="Retape-le" valeur={mdpBis} changer={setMdpBis} secret />
           </div>
-          {morceau(prenom) && morceau(nomFamille) && <p className="al-sub">Ta boîte sera <strong>{adresseProton(prenom, nomFamille)}</strong>. Le serveur la crée pour toi ; s’il y a une vérification (puzzle, code), c’est toi qui la fais. Puis tu t’inscris sur LinkedIn avec cette adresse.</p>}
-          <button type="button" className="btn btn-ghost lk-gate-btn lkl-btn" disabled={busy || !accord || !morceau(prenom) || !morceau(nomFamille)}
-            onClick={() => void ouvrir(courante, true, { prenom: prenom.trim(), nom: nomFamille.trim(), mdp: motDePasse() })}>
+          <p className="al-sub">Le même pour ta boîte Proton et pour LinkedIn : au moins {MDP_MIN} caractères, avec des lettres et des chiffres. Il n’est enregistré nulle part.</p>
+          <p className="al-proton-titre al-proton-sous">Pour ton profil LinkedIn</p>
+          <div className="al-gmail al-duo">
+            <Champ nom="al-p5" libelle="Mon école" valeur={ecole} changer={setEcole} large />
+            <Champ nom="al-p6" libelle="Ville" valeur={ville} changer={setVille} />
+            <Champ nom="al-p7" libelle="Code postal (facultatif)" valeur={codePostal} changer={setCodePostal} chiffres />
+            <Champ nom="al-p8" libelle="Année de début" valeur={debut} changer={setDebut} chiffres />
+            <Champ nom="al-p9" libelle="Année de fin (prévue)" valeur={fin} changer={setFin} chiffres />
+          </div>
+          {morceau(prenom) && morceau(nomFamille) && <p className="al-sub">Ta boîte sera <strong>{adresseProton(prenom, nomFamille)}</strong>. Le serveur la crée, puis remplit ton inscription LinkedIn avec cette adresse (statut : étudiante). Puzzle, code ou téléphone : c’est toi qui les fais.</p>}
+          {probleme && <p className="al-sub al-manque">{probleme}</p>}
+          <button type="button" className="btn btn-ghost lk-gate-btn lkl-btn" disabled={busy || !accord || !!probleme}
+            onClick={() => void ouvrir(courante, true, { prenom: prenom.trim(), nom: nomFamille.trim(), mdp: mdpChoisi },
+              { ecole: ecole.trim(), ville: ville.trim(), codePostal: codePostal.trim(), debut: annee(debut) as number, fin: annee(fin) as number })}>
             <svg className="lk-g-logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M3.8 6.5l8.2 6.2 8.2-6.2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
-            {busy ? 'Ouverture…' : 'Créer ma boîte Proton'}
+            {busy ? 'Ouverture…' : 'Créer ma boîte Proton et mon LinkedIn'}
           </button>
         </div>
         {erreur && <p className="help" role="alert">{erreur}</p>}

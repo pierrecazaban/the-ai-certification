@@ -20,6 +20,7 @@ export type LienLigne = {
   // connexion, puis le nom de son compte LinkedIn, créé avec Google (nomGoogle).
   id: string; rang: number; libelle: string; nomGoogle: string; ecole: string; ville: string; diplome: string; titre: string;
   etat: LienEtat; passee: boolean; courante: boolean; connecteeLe: string | null; linkedin: string; raison: string;
+  debut: number | null; fin: number | null; // années d'études de sa liste (05/12 : préremplies sur la carte, inscription Proton + LinkedIn)
 };
 
 const sansAccents = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -139,6 +140,7 @@ export async function lignes(): Promise<LienLigne[]> {
       titre: String(r.titre ?? ''), etat, passee, courante: estCourante,
       connecteeLe: r.connected_at ? String(new Date(String(r.connected_at)).toISOString()) : null,
       linkedin: String(r.linkedin_url ?? ''), raison: String(r.reason ?? ''),
+      debut: Number(r.debut) || null, fin: Number(r.fin) || null,
     };
   });
 }

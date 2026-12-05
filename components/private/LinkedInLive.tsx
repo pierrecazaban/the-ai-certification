@@ -35,15 +35,15 @@ export type LinkedInLiveTexts = {
  * Moments signalés par le serveur de Paris (03/12) : vérification de LinkedIn (défi, code, téléphone), fenêtre Google,
  * étapes d'accueil faites par le serveur, écran qu'il laisse à la personne, profil en cours de remplissage.
  */
-export type Aide = 'google' | 'google_auto' | 'defi' | 'code' | 'telephone' | 'accueil' | 'a_toi' | 'profil' | 'proton' | 'proton_auto' | 'proton_verif' | 'proton_linkedin';
-const AIDES: readonly Aide[] = ['google', 'google_auto', 'defi', 'code', 'telephone', 'accueil', 'a_toi', 'profil', 'proton', 'proton_auto', 'proton_verif', 'proton_linkedin'];
+export type Aide = 'google' | 'google_auto' | 'defi' | 'code' | 'telephone' | 'accueil' | 'a_toi' | 'profil' | 'proton' | 'proton_auto' | 'proton_verif' | 'proton_linkedin' | 'li_auto';
+const AIDES: readonly Aide[] = ['google', 'google_auto', 'defi', 'code', 'telephone', 'accueil', 'a_toi', 'profil', 'proton', 'proton_auto', 'proton_verif', 'proton_linkedin', 'li_auto'];
 type Onglet = 'proton' | 'linkedin';
 
 /**
  * Infos de création d'un compte (02/12) : le serveur s'en sert pour les étapes d'accueil de LinkedIn (lieu, études, photo),
  * puis (03/12) pour compléter le profil : titre et section « Infos ».
  */
-export type ProfilCreation = { ecole: string; ville: string; debut: number; fin: number; photo?: string; titre?: string; infos?: string; accord?: boolean };
+export type ProfilCreation = { ecole: string; ville: string; debut: number; fin: number; photo?: string; titre?: string; infos?: string; accord?: boolean; codePostal?: string };
 
 type Champ = { type: string; auto: string; id: string; x: number; y: number; l: number; h: number; fs: number; pg: number; valeur: string };
 type Etat = 'ouverture' | 'ouvert' | 'connecte' | 'echec' | 'ferme' | 'coupure';
@@ -114,10 +114,11 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
   // même navigateur (même IP que la prospection), puis elle s'inscrit sur LinkedIn avec cette adresse ; deux onglets
   // au-dessus de l'écran pour passer de l'un à l'autre (lire le code que LinkedIn envoie à sa boîte Proton).
   proton?: boolean;
-  // Prénom, nom et mot de passe de sa boîte (05/12, Pierre : « elle met son nom et prénom et ça lui crée un compte en
-  // prenom.nom.tac@proton.me ») : le serveur de Paris remplit l'inscription Proton ; les vérifications restent à elle.
-  // Envoyés au serveur seulement, jamais au site. Le mot de passe est montré en haut de l'écran pour qu'elle le note.
-  protonIds?: { prenom: string; nom: string; mdp: string };
+  // Prénom, nom et mot de passe choisi par elle (05/12, Pierre : « prenom.nom.tac@proton.me », puis « toutes ces questions …
+  // pour que ça lui crée Proton puis LinkedIn ») : le serveur de Paris remplit l'inscription Proton, puis celle de LinkedIn
+  // avec la même adresse et le même mot de passe ; puzzles, codes et téléphone restent à elle. Envoyés au serveur seulement,
+  // jamais au site. `adresse` : sa boîte, déjà créée lors d'un essai précédent (le serveur passe directement à LinkedIn).
+  protonIds?: { prenom: string; nom: string; mdp: string; adresse?: string };
   onProton?: (adresse: string, pret: boolean) => void; // l'adresse retenue (…tac2 si le nom était pris), puis boîte ouverte
   profil?: ProfilCreation; // envoyé au serveur à chaque ouverture de la connexion (création seulement)
   partage?: boolean; // appareil partagé (sur place, 03/12) : rien de proposé ni d'enregistré par le navigateur
@@ -207,7 +208,7 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
         const ids = identifiantsRef.current;
         if (creation && google && ids?.email && ids.mdp) ws.send(JSON.stringify({ t: 'identifiants', email: ids.email, mdp: ids.mdp }));
         const pi = protonIdsRef.current;
-        if (proton && pi?.prenom && pi.nom && pi.mdp) ws.send(JSON.stringify({ t: 'proton_identite', prenom: pi.prenom, nom: pi.nom, mdp: pi.mdp }));
+        if (proton && pi?.prenom && pi.nom && pi.mdp) ws.send(JSON.stringify({ t: 'proton_identite', prenom: pi.prenom, nom: pi.nom, mdp: pi.mdp, ...(pi.adresse ? { adresse: pi.adresse } : {}) }));
       };
       ws.onmessage = (ev) => {
         const m = lire(ev.data);
@@ -460,9 +461,8 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
       )}
       {proton && protonIds && (
         <p className="lk-boite" role="status">
-          <span>Ta boîte : <strong>{boiteProton?.adresse || 'en préparation…'}</strong>{boiteProton?.pret ? ' (créée)' : ''}</span>
-          <span>Mot de passe : <strong className="lk-boite-mdp">{protonIds.mdp}</strong></span>
-          <span className="lk-boite-note">Note-les.</span>
+          <span>Ta boîte : <strong>{boiteProton?.adresse || protonIds.adresse || 'en préparation…'}</strong>{boiteProton?.pret || protonIds.adresse ? ' (créée)' : ''}</span>
+          <span>Mot de passe : celui que tu as choisi, pour Proton et LinkedIn</span>
         </p>
       )}
       <div
