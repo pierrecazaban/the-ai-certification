@@ -529,6 +529,11 @@ create table if not exists prospect_accounts (
 -- Compte LinkedIn créé depuis l’espace ambassadeur (03/12) : la date de sa création, pour un démarrage plus lent qu’un
 -- compte existant (lib/prospection.ts, ambassadorLimits). Vide pour un compte qui existait déjà.
 alter table prospect_accounts add column if not exists linkedin_created_at timestamptz;
+-- Photo du compte LinkedIn (05/12, admin Prospection) : relevée par Paris sur la page de profil du compte, petite image
+-- JPEG en data URL, avec le nom que LinkedIn affiche. Vide tant que Paris ne la pas encore relevée.
+alter table prospect_accounts add column if not exists photo text not null default '';
+alter table prospect_accounts add column if not exists photo_at timestamptz;
+alter table prospect_accounts add column if not exists linkedin_name text not null default '';
 -- Chaque prospect appartient au compte qui l’a trouvé (jamais contacté par un autre) et à son école de la base.
 alter table outreach_prospects add column if not exists account text not null default 'pierre';
 alter table outreach_prospects add column if not exists school_id uuid;

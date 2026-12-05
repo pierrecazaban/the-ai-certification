@@ -20,6 +20,23 @@ const CONTACT_STATUS: Record<string, { label: string; tone: string }> = {
   new: { label: 'Nouveau', tone: 'ok' }, verify: { label: 'À vérifier', tone: 'warn' }, contacted: { label: 'Écrit', tone: 'muted' }, invalid: { label: 'Invalide', tone: 'muted' },
 };
 
+type AccountView = Awaited<ReturnType<typeof accountsOverview>>[number];
+/** Nom complet (05/12, à sa demande) : celui du compte sur le site ou de la liste des ambassadrices, sinon celui que LinkedIn
+ *  affiche, sinon le nom gardé à la connexion. Un nom avec prénom et nom de famille passe avant un prénom seul. */
+function accountName(a: AccountView) {
+  if (a.id === 'pierre') return 'Pierre Cazaban';
+  const names = [a.full_name, a.linkedin_name, a.name].map((v) => String(v ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  return names.find((n) => n.includes(' ')) ?? names[0] ?? 'Ambassadeur';
+}
+/** Photo ronde : la sienne pour Pierre, la photo LinkedIn relevée par Paris (05/12), sinon l'initiale (29/11). */
+function AccountAvatar({ a }: { a: AccountView }) {
+  const src = a.id === 'pierre' ? '/equipe/pierre.jpg'
+    : a.has_photo ? `/api/admin/photo-compte?id=${encodeURIComponent(String(a.id))}&v=${Number(a.photo_v) || 0}` : null;
+  // eslint-disable-next-line @next/next/no-img-element
+  if (src) return <img className="pa-avatar" src={src} alt="" width={36} height={36} loading="lazy" decoding="async" />;
+  return <span className="pa-avatar pa-initial" aria-hidden="true">{(accountName(a)[0] ?? 'A').toUpperCase()}</span>;
+}
+
 /** « Comptes qui prospectent » (29/11 : tout en bas de l'onglet, juste au-dessus du tableau de bord, sans texte d'aide). */
 export async function ProspectingAccounts({ params }: { params: Record<string, string | string[] | undefined> }) {
   const accounts = await accountsOverview();
@@ -39,14 +56,11 @@ export async function ProspectingAccounts({ params }: { params: Record<string, s
               return (
                 <tr key={String(a.id)}>
                   <td>
-                    {/* Photo ronde (Pierre) ou initiale (29/11). */}
+                    {/* Photo ronde (Pierre, photo LinkedIn du compte) ou initiale. */}
                     <div className="pa-who">
-                      {a.id === 'pierre'
-                        // eslint-disable-next-line @next/next/no-img-element
-                        ? <img className="pa-avatar" src="/equipe/pierre.jpg" alt="" width={36} height={36} loading="lazy" decoding="async" />
-                        : <span className="pa-avatar pa-initial" aria-hidden="true">{(String(a.name || 'A').trim()[0] ?? 'A').toUpperCase()}</span>}
+                      <AccountAvatar a={a} />
                       <div>
-                        <a href={toggleHref(String(a.id))} aria-expanded={picked?.id === a.id}><strong>{a.id === 'pierre' ? 'Pierre Cazaban' : String(a.name || 'Ambassadeur')}</strong></a>
+                        <a href={toggleHref(String(a.id))} aria-expanded={picked?.id === a.id}><strong>{accountName(a)}</strong></a>
                         <small className="pa-sub">{a.id === 'pierre' ? 'ton compte' : String(a.email ?? '')}</small>
                       </div>
                     </div>
@@ -78,13 +92,10 @@ export async function ProspectingAccounts({ params }: { params: Record<string, s
           const st = ACCOUNT_STATUS[String(a.status)] ?? { label: String(a.status), tone: 'muted' };
           return (
             <li key={String(a.id)}>
-              {a.id === 'pierre'
-                // eslint-disable-next-line @next/next/no-img-element
-                ? <img className="pa-avatar" src="/equipe/pierre.jpg" alt="" width={36} height={36} loading="lazy" decoding="async" />
-                : <span className="pa-avatar pa-initial" aria-hidden="true">{(String(a.name || 'A').trim()[0] ?? 'A').toUpperCase()}</span>}
+              <AccountAvatar a={a} />
               <div className="pa-list-main">
                 <div className="pa-list-top">
-                  <a href={toggleHref(String(a.id))} aria-expanded={picked?.id === a.id}><strong>{a.id === 'pierre' ? 'Pierre Cazaban' : String(a.name || 'Ambassadeur')}</strong></a>
+                  <a href={toggleHref(String(a.id))} aria-expanded={picked?.id === a.id}><strong>{accountName(a)}</strong></a>
                   <span className={`cx-badge tone-${st.tone}`}>{st.label}</span>
                 </div>
                 <small>{Number(a.invites_today)} invit. aujourd’hui · {Number(a.accepted)}/{Number(a.invited)} acceptées · {Number(a.contacts)} contact{Number(a.contacts) > 1 ? 's' : ''} · {when(a.last_pass_at)}</small>
@@ -93,7 +104,7 @@ export async function ProspectingAccounts({ params }: { params: Record<string, s
           );
         })}
       </ul>
-      {picked && <AccountDetail id={String(picked.id)} name={picked.id === 'pierre' ? 'Pierre Cazaban' : String(picked.name || 'Ambassadeur')} />}
+      {picked && <AccountDetail id={String(picked.id)} name={accountName(picked)} />}
     </section>
   );
 }

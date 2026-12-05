@@ -587,6 +587,10 @@ export async function accountsOverview() {
   return sql(`
     select a.id, a.name, a.status, a.reason, a.linkedin_url, a.connected_at, a.last_pass_at, a.started_at,
       coalesce(u.email, (select l.ecole from amb_links l where 'amb-' || l.id::text = a.id)) as email,
+      -- Nom complet (05/12) : celui de son compte sur le site, sinon celui de la liste des ambassadrices, puis celui de LinkedIn
+      coalesce(nullif(trim(concat_ws(' ', nullif(trim(u.first_name), ''), nullif(trim(u.last_name), ''))), ''),
+        (select nullif(trim(concat_ws(' ', nullif(trim(l.prenom), ''), nullif(trim(l.nom), ''))), '') from amb_links l where 'amb-' || l.id::text = a.id)) as full_name,
+      a.linkedin_name, a.photo <> '' as has_photo, coalesce(extract(epoch from a.photo_at)::bigint, 0) as photo_v,
       (select count(*)::int from outreach_prospects p where p.account = a.id and p.invited_at >= date_trunc('day', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris') as invites_today,
       (select count(*)::int from outreach_prospects p where p.account = a.id and p.invited_at >= now() - interval '7 days') as invites_week,
       (select count(*)::int from outreach_prospects p where p.account = a.id and p.invited_at is not null) as invited,
@@ -621,6 +625,32 @@ export async function recordUrn(accountId: unknown, linkedinUrl: unknown, urn: u
         and not exists (select 1 from outreach_prospects o where o.urn = $2 and o.linkedin <> $1) returning linkedin`,
     [linkedin, u, accountOr(accountId)]);
   return rows.length > 0;
+}
+
+/**
+ * Photo et nom LinkedIn d'un compte d'ambassadeur (05/12, admin › Prospection) : relevés par Paris sur la page de profil du
+ * compte, au plus une fois par semaine. Seulement une petite image JPEG (data URL) ; une photo absente ne fait rien.
+ */
+const PHOTO_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
+export async function recordAccountPhoto(accountId: unknown, photo: unknown, name: unknown) {
+  if (!isAccountId(accountId) || !isAmbAccount(accountId)) return false;
+  const p = typeof photo === 'string' && photo.length <= 150_000 && PHOTO_RE.test(photo) ? photo : '';
+  const n = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (!p && !n) return false;
+  const rows = await sql(
+    `update prospect_accounts set photo = case when $2 <> '' then $2 else photo end,
+        photo_at = case when $2 <> '' then now() else photo_at end,
+        linkedin_name = case when $3 <> '' then $3 else linkedin_name end
+      where id = $1 returning id`, [accountId, p, n]);
+  return rows.length > 0;
+}
+
+/** La photo d'un compte pour l'admin : les octets JPEG, ou null. */
+export async function accountPhoto(accountId: string) {
+  if (!isAccountId(accountId)) return null;
+  const [r] = await sql(`select photo from prospect_accounts where id = $1`, [accountId]);
+  const s = String(r?.photo ?? '');
+  return PHOTO_RE.test(s) ? Buffer.from(s.slice(s.indexOf(',') + 1), 'base64') : null;
 }
 
 // ---------------------------------------------------------------- registre des messages et contacts

@@ -1,7 +1,7 @@
 import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
 import {
-  accountPlan, accountsForServer, addDiscoveredSchools, dailyReport, discoveryInput, isAccountId, markSeen, prospectIndex, reconcile,
+  accountPlan, accountsForServer, addDiscoveredSchools, recordAccountPhoto, dailyReport, discoveryInput, isAccountId, markSeen, prospectIndex, reconcile,
   recordAnalysis, recordSchoolSearch, recordUrn, setAccountStatus,
 } from './prospection';
 import { addProspects, firstAlert, log, prospects, type ProspectIn } from './outreach';
@@ -22,6 +22,7 @@ import { ajouterListe } from './ambLinks';
 //   POST urn {account, linkedin, urn}         → identifiant interne LinkedIn du prospect (lien de la messagerie)
 //   POST seen {account, items:[{linkedin,msg}]}
 //   POST analysis {linkedin, account, msg, outcome, contacts, text, fromImage, note}
+//   POST photo {account, photo, name}           → photo (JPEG en data URL) et nom LinkedIn du compte, pour /admin (05/12)
 //   POST school-search {school_id, account, cursor, foundNew, exhausted}
 //   POST schools {schools:[…], source}
 //   POST account {id, user_id, status, linkedin_url, name, reason}
@@ -81,6 +82,7 @@ export async function prospectionPost(action: string, body: Record<string, unkno
     return NextResponse.json({ added: await addProspects(list, account) });
   }
   if (action === 'urn') return NextResponse.json({ ok: await recordUrn(body.account, body.linkedin, body.urn) });
+  if (action === 'photo') return NextResponse.json({ ok: await recordAccountPhoto(body.account, body.photo, body.name) });
   if (action === 'seen') return NextResponse.json({ added: await markSeen(body.account, body.items) });
   if (action === 'analysis') {
     const r = await recordAnalysis(body);
