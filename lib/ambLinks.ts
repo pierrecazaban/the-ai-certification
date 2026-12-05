@@ -203,59 +203,43 @@ export async function connecterSurPlace(id: string, accord: boolean): Promise<Ou
 
 // ─── Page publique /linkedin (05/12) ─────────────────────────────────────────────────────────────────────────────────
 // Demande de Pierre : « une page en /linkedin qui permet aux personnes de connecter juste leur LinkedIn pour la
-// prospection, sans connecter leur mail école ». Ni compte sur le site, ni Smart Mail : au premier appui sur un bouton,
-// une fiche amb_links (origine 'page', rang négatif : jamais dans la file de Pierre) et son compte de prospection
-// amb-<id> sont créés, comme pour les ambassadrices connectées sur place. Un jeton aléatoire reste dans un cookie de son
-// navigateur (seule son empreinte est en base, colonne token) : elle revient, se reconnecte ou arrête tout depuis la page.
-// Même limite que sur place : une IP libre sur le serveur de Paris par compte.
+// prospection, sans connecter leur mail école ». Ni compte sur le site, ni Smart Mail : à l'appui sur « Connect my
+// LinkedIn », une fiche amb_links (origine 'page', rang négatif : jamais dans la file de Pierre) et son compte de
+// prospection amb-<id> sont créés, comme pour les ambassadrices connectées sur place. Même limite : une IP libre à Paris.
+// 05/12 (Pierre) : une fois connectée, une coche et c'est tout ; un rechargement revient au début et repropose de connecter
+// un LinkedIn, tandis que la session déjà reliée continue de vivre à Paris et que ses passages tournent sans interruption.
+// Donc chaque connexion réussie a son propre compte : le cookie PAGE_COOKIE (jeton, empreinte sha256 en base, colonne
+// token) ne sert qu'à reprendre la même fiche pour réessayer une connexion qui n'a jamais abouti (aucune fiche orpheline).
+// La page ne montre jamais l'état d'un compte et ne permet pas de l'arrêter (l'admin le fait dans /admin › Prospection).
 
 export const PAGE_COOKIE = 'lk_page';
 const JETON_RE = /^[A-Za-z0-9_-]{30,60}$/;
 const empreinte = (jeton: string) => createHash('sha256').update(jeton).digest('hex');
 const NOUVELLES_PAR_HEURE = 30; // fiches créées par la page en une heure, au plus (un lien qui circule trop vite)
 
-async function parJeton(jeton: string | undefined) {
+/** La fiche de ce navigateur, seulement si son compte n'a encore jamais été relié (un nouvel essai de la même connexion). */
+async function ficheAReprendre(jeton: string | undefined) {
   if (!jeton || !JETON_RE.test(jeton)) return null;
-  const [r] = await sql(`select * from amb_links where token = $1 and origine = 'page'`, [empreinte(jeton)]);
+  const [r] = await sql(
+    `select l.* from amb_links l left join prospect_accounts a on a.id = 'amb-' || l.id::text
+      where l.token = $1 and l.origine = 'page' and a.connected_at is null and coalesce(a.status, '') <> 'stop_requested'`,
+    [empreinte(jeton)]);
   return (r as Record<string, unknown>) ?? null;
 }
 
-export type PageStatut = 'aucun' | 'connecting' | 'active' | 'paused' | 'stopped' | 'stop_requested';
-export type PageEtat = { statut: PageStatut; nom: string; linkedin: string; raison: string; dejaReliee: boolean };
-
-/** Où en est la personne de ce navigateur (rien si elle n'a encore jamais appuyé sur un bouton). */
-export async function pageEtat(jeton: string | undefined): Promise<PageEtat> {
-  const r = await parJeton(jeton);
-  const acc = r ? await accountRow(`amb-${String(r.id).toLowerCase()}`) : null;
-  if (!acc) return { statut: 'aucun', nom: '', linkedin: '', raison: '', dejaReliee: false };
-  const connue = ['connecting', 'active', 'paused', 'stopped', 'stop_requested'].includes(acc.status);
-  return {
-    statut: connue ? (acc.status as PageStatut) : 'aucun',
-    nom: acc.connected_at ? String(acc.name ?? '') : '', linkedin: String(acc.linkedin_url ?? ''), raison: String(acc.reason ?? ''),
-    dejaReliee: !!acc.connected_at,
-  };
-}
-
-export type PageProfil = { ecole?: string; ville?: string; debut?: number; fin?: number; titre?: string; infos?: string };
-// `jeton` : rendu dès que sa fiche vient d'être créée, même si la connexion ne s'ouvre pas (le cookie la retrouve au prochain essai).
+// `jeton` : rendu dès qu'une fiche vient d'être créée, même si la connexion ne s'ouvre pas (le cookie la retrouve à l'essai suivant).
 type PageOuverture = ({ ok: true; token: string; url: string } | { ok: false; error: 'deja' | 'stopping' | 'key' | 'ip' | 'trop' }) & { jeton?: string };
 
 /**
- * Elle appuie sur « Connect my LinkedIn » ou crée son compte avec Google (l'appui vaut accord, daté dans consent_at,
- * comme dans l'espace ambassadeur) : sa fiche est créée la première fois (`jeton` rendu, à poser dans le cookie), son
- * profil de création y est gardé (école et ville servent aussi à choisir les écoles prospectées près de chez elle), puis
- * le laissez-passer de 10 minutes de la connexion en direct est rendu.
+ * Elle appuie sur « Connect my LinkedIn » (l'appui vaut accord, daté dans consent_at, comme dans l'espace ambassadeur) :
+ * sa fiche et son compte sont créés (ou repris pour un nouvel essai), puis le laissez-passer de 10 minutes de la connexion
+ * en direct est rendu.
  */
-export async function pageOuvrir(jeton: string | undefined, profil: PageProfil | null): Promise<PageOuverture> {
-  let r = await parJeton(jeton);
-  const acc = r ? await accountRow(`amb-${String(r.id).toLowerCase()}`) : null;
-  if (acc?.status === 'active') return { ok: false, error: 'deja' };
-  if (acc?.status === 'stop_requested') return { ok: false, error: 'stopping' };
-  // Un compte = une IP : sans IP libre à Paris, rien ne s'ouvre (un compte déjà relié garde la sienne).
-  if (!acc?.linkedin_url) {
-    const ip = await ipParis();
-    if (ip && ip.libres <= 0) return { ok: false, error: 'ip' };
-  }
+export async function pageOuvrir(jeton: string | undefined): Promise<PageOuverture> {
+  // Un compte = une IP : sans IP libre à Paris, rien ne s'ouvre.
+  const ip = await ipParis();
+  if (ip && ip.libres <= 0) return { ok: false, error: 'ip' };
+  let r = await ficheAReprendre(jeton);
   let nouveau: string | undefined;
   if (!r) {
     const [c] = await sql(`select count(*)::int as n from amb_links where origine = 'page' and created_at > now() - interval '1 hour'`);
@@ -268,30 +252,9 @@ export async function pageOuvrir(jeton: string | undefined, profil: PageProfil |
       [id, empreinte(nouveau)]);
     [r] = await sql('select * from amb_links where id = $1', [id]);
   }
-  if (profil) {
-    const an = new Date().getFullYear();
-    const annee = (v: unknown) => (Number.isInteger(v) && Number(v) >= an - 15 && Number(v) <= an + 10 ? Number(v) : null);
-    await sql(
-      `update amb_links set ecole = $2, ville = $3, debut = $4, fin = $5, titre = $6, infos = $7 where id = $1`,
-      [r!.id, propre(profil.ecole, 150), propre(profil.ville, 80), annee(profil.debut), annee(profil.fin), propre(profil.titre, 220),
-        String(profil.infos ?? '').trim().slice(0, 2600)]);
-    [r] = await sql('select * from amb_links where id = $1', [r!.id]);
-  }
   const o = await ouvrir(r!);
   const j = nouveau ? { jeton: nouveau } : {};
   if (!o.ok) return { ok: false, error: o.error, ...j };
   await log('compte', `${libelleDe(r!)} se connecte depuis la page /linkedin`);
   return { ok: true, token: o.token, url: o.url, ...j };
-}
-
-/** Elle arrête tout depuis la page : plus rien ne part en son nom, sa connexion LinkedIn est effacée du serveur de Paris. */
-export async function pageArreter(jeton: string | undefined) {
-  const r = await parJeton(jeton);
-  if (!r) return false;
-  const id = `amb-${String(r.id).toLowerCase()}`;
-  await sql(`update prospect_accounts set status = 'stop_requested', reason = 'arrêt demandé sur la page /linkedin', updated_at = now()
-              where id = $1 and status in ('connecting', 'active', 'paused')`, [id]);
-  await sql(`update prospect_schools set assigned_to = null, assigned_at = null where assigned_to = $1`, [id]);
-  await log('compte', `${libelleDe(r)} arrête la prospection depuis la page /linkedin`);
-  return true;
 }

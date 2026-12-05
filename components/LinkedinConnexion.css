@@ -1,0 +1,16 @@
+/* Page /linkedin (05/12) : la coche de réussite, façon LinkedIn (rond bleu LinkedIn, coche blanche tracée), sobre : le rond
+   apparaît, une onde pâle s'éloigne une fois, puis la coche se trace. Aucun rebond. */
+.lkc { display: grid; place-items: center; min-height: 46vh; }
+.lkc-coche { width: 132px; height: 132px; overflow: visible; }
+.lkc-rond { fill: #0A66C2; transform-box: fill-box; transform-origin: center; animation: lkc-rond .42s cubic-bezier(.2, .7, .3, 1) both; }
+.lkc-onde { fill: none; stroke: #0A66C2; stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center;
+  animation: lkc-onde .9s cubic-bezier(.2, .7, .3, 1) .28s both; }
+.lkc-trait { fill: none; stroke: #fff; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 60; stroke-dashoffset: 60; animation: lkc-trait .42s cubic-bezier(.45, 0, .2, 1) .32s forwards; }
+@keyframes lkc-rond { from { opacity: 0; transform: scale(.72); } }
+@keyframes lkc-onde { 0% { opacity: .45; transform: scale(1); } 100% { opacity: 0; transform: scale(1.45); } }
+@keyframes lkc-trait { to { stroke-dashoffset: 0; } }
+/* Dit aux lecteurs d'écran, invisible à l'écran. */
+.lkc-texte { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 640px) { .lkc-coche { width: 112px; height: 112px; } }
+@media (prefers-reduced-motion: reduce) { .lkc-rond, .lkc-onde, .lkc-trait { animation: none; } .lkc-trait { stroke-dashoffset: 0; } }

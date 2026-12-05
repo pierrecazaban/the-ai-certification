@@ -313,12 +313,15 @@ export function GoogleLogo() {
 // (consent_at) et ouvre tout de suite la connexion LinkedIn. L'admin s'en sert comme un ambassadeur (02/12 : plus d'aperçu).
 // `icon` (page plein écran, 29/11) : le logo LinkedIn dans le bouton, comme sur la maquette de Pierre. `fr` : textes en
 // français, sauf « Connect my LinkedIn ».
-// Page publique /linkedin (05/12) : mêmes boutons et même connexion en direct, mais sans compte sur le site. `ouvrirAction`
+// Page publique /linkedin (05/12) : même bouton et même connexion en direct, mais sans compte sur le site. `ouvrirAction`
 // et `infoAction` remplacent alors les actions de l'ambassadeur (lib/linkedinPageActions.ts) ; la photo reste ici.
+// `creation={false}` : pas de « Créer un compte avec Google ». `onConnected` : la page montre elle-même la réussite (une
+// coche), au lieu de se relire ; la fenêtre en direct n'écrit alors rien à la fin.
 type Ouvrir = (m: Mode, profil?: Omit<ProfilCreation, 'photo'> | null) => Promise<{ ok: true; token: string; url: string } | { ok: false; error: string }>;
 
-export default function AmbLinkedInConnect({ mode, icon = false, fr = false, ouvrirAction, infoAction }: {
+export default function AmbLinkedInConnect({ mode, icon = false, fr = false, ouvrirAction, infoAction, creation = true, onConnected }: {
   mode: 'start' | 'resume'; icon?: boolean; fr?: boolean; ouvrirAction?: Ouvrir; infoAction?: () => Promise<{ ecoles: { nom: string; ville: string }[] }>;
+  creation?: boolean; onConnected?: (nom: string) => void;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<'' | Mode>('');
@@ -354,15 +357,16 @@ export default function AmbLinkedInConnect({ mode, icon = false, fr = false, ouv
   };
 
   if (pass) {
+    const textes = pass.mode === 'google' ? (fr ? TEXTS_GOOGLE_FR : TEXTS_GOOGLE) : pass.mode === 'email' ? (fr ? TEXTS_CREATE_FR : TEXTS_CREATE) : fr ? TEXTS_FR : TEXTS;
     return (
       <LinkedInLive
         wsUrl={pass.url}
         token={pass.token}
-        texts={pass.mode === 'google' ? (fr ? TEXTS_GOOGLE_FR : TEXTS_GOOGLE) : pass.mode === 'email' ? (fr ? TEXTS_CREATE_FR : TEXTS_CREATE) : fr ? TEXTS_FR : TEXTS}
+        texts={onConnected ? { ...textes, connected: '' } : textes}
         creation={pass.mode !== 'connect'}
         google={pass.mode === 'google'}
         profil={pass.mode !== 'connect' ? pass.profil : undefined}
-        onConnected={() => { oublierProfilCreation(); router.refresh(); }}
+        onConnected={(nom) => { oublierProfilCreation(); if (onConnected) onConnected(nom); else router.refresh(); }}
         // A pass opens only once: “Try again” asks the site for a new one (same choice and same profile info).
         onRetry={() => { const { mode: m, profil } = pass; setPass(null); void start(m, profil); }}
       />
@@ -388,7 +392,7 @@ export default function AmbLinkedInConnect({ mode, icon = false, fr = false, ouv
           )}
           {busy === 'connect' ? (fr ? 'Ouverture…' : 'Opening…') : mode === 'start' ? 'Connect my LinkedIn' : fr ? 'Me reconnecter à LinkedIn' : 'Sign in to LinkedIn again'}
         </button>
-        {mode === 'start' && (
+        {mode === 'start' && creation && (
           <button type="button" className="btn btn-ghost lk-create-btn" disabled={!!busy} onClick={() => void ouvrirFormulaire('google')}>
             <GoogleLogo />
             {busy === 'google' ? (fr ? 'Ouverture…' : 'Opening…') : fr ? 'Créer un compte avec Google' : 'Create an account with Google'}
