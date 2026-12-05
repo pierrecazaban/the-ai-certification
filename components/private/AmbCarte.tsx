@@ -27,7 +27,21 @@ const ERREURS: Record<string, string> = {
 const OUPS = 'Un problème est survenu. Réessaie.';
 const SUIVANTE_APRES_MS = 6000;
 
-type Pass = { token: string; url: string; mode: 'google' | 'connect'; profil: ProfilCreation; identifiants?: { email: string; mdp: string } };
+type Pass = { token: string; url: string; mode: 'google' | 'connect' | 'proton'; profil: ProfilCreation; identifiants?: { email: string; mdp: string } };
+
+// « Créer avec une adresse Proton » (05/12, demande de Pierre) : la fenêtre en direct de Paris s'ouvre sur l'inscription
+// Proton (onglet « Boîte Proton »), dans le navigateur et avec l'IP du proxy qui serviront à sa prospection ; elle crée
+// elle-même sa boîte, puis s'inscrit sur LinkedIn avec cette adresse (onglet « Inscription LinkedIn »). Le serveur ne
+// remplit rien chez Proton ; ensuite, il fait les étapes d'accueil de LinkedIn comme avec Google.
+const TEXTS_PROTON_FR = {
+  ...TEXTS_GOOGLE_FR,
+  opening: 'Ouverture de Proton…',
+  screen: 'Inscription Proton puis LinkedIn',
+  aides: {
+    ...TEXTS_GOOGLE_FR.aides,
+    proton: 'Crée ta boîte Proton gratuite. Ensuite, onglet « Inscription LinkedIn » : inscris-toi avec cette adresse. Le code de LinkedIn arrivera ici.',
+  },
+};
 
 // Aucun nom tiré de la liste de Pierre (03/12, orthographe pas sûre) : le numéro, le titre et l'école. Son nom exact
 // vient de son compte Google, affiché une fois connectée.
@@ -94,13 +108,13 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
   const choisir = (ev: ChangeEvent<HTMLInputElement>) => { const f = ev.target.files?.[0]; ev.target.value = ''; void prendrePhoto(f); };
   const deposer = (ev: DragEvent<HTMLElement>) => { ev.preventDefault(); setSurvol(false); void prendrePhoto(ev.dataTransfer.files?.[0]); };
 
-  const ouvrir = async (l: LienLigne) => {
+  const ouvrir = async (l: LienLigne, proton = false) => {
     setErreur('');
     setBusy(true);
     try {
       const r = await surPlaceConnecterAction(l.id, accord);
-      const ids = r.ok && r.mode === 'google' && gmail.includes('@') && mdp ? { email: gmail.trim(), mdp } : undefined;
-      if (r.ok) { setCible(l); setPass({ token: r.token, url: r.url, mode: r.mode, profil: { ...r.profil, ...(photo ? { photo } : {}) }, identifiants: ids }); setMdp(''); }
+      const ids = r.ok && !proton && r.mode === 'google' && gmail.includes('@') && mdp ? { email: gmail.trim(), mdp } : undefined;
+      if (r.ok) { setCible(l); setPass({ token: r.token, url: r.url, mode: proton ? 'proton' : r.mode, profil: { ...r.profil, ...(photo ? { photo } : {}) }, identifiants: ids }); setMdp(''); }
       else if (r.error === 'deja') await relire();
       else setErreur(ERREURS[r.error] ?? OUPS);
     } catch {
@@ -117,15 +131,16 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
         <LinkedInLive
           wsUrl={pass.url}
           token={pass.token}
-          texts={pass.mode === 'google' ? TEXTS_GOOGLE_FR : TEXTS_FR}
-          creation={pass.mode === 'google'}
+          texts={pass.mode === 'proton' ? TEXTS_PROTON_FR : pass.mode === 'google' ? TEXTS_GOOGLE_FR : TEXTS_FR}
+          creation={pass.mode === 'google' || pass.mode === 'proton'}
           google={pass.mode === 'google'}
-          profil={pass.mode === 'google' ? pass.profil : undefined}
+          proton={pass.mode === 'proton'}
+          profil={pass.mode === 'google' || pass.mode === 'proton' ? pass.profil : undefined}
           partage
           identifiants={pass.mode === 'google' ? pass.identifiants : undefined}
           onConnected={(nom) => { setFait({ nom }); setPass(null); setCible(null); setPhoto(''); setAccord(false); setGmail(''); setMdp(''); void relire(); }}
           // Un laissez-passer n'ouvre qu'une fois : « Réessayer » en demande un nouveau.
-          onRetry={() => { const l = cible; setPass(null); void ouvrir(l); }}
+          onRetry={() => { const l = cible; const proton = pass.mode === 'proton'; setPass(null); void ouvrir(l, proton); }}
         />
         <p className="al-petits"><button type="button" onClick={() => { setPass(null); setCible(null); void relire(); }}>Retour à sa carte</button></p>
       </div>
@@ -201,6 +216,10 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
         <button type="button" className="btn btn-green lk-gate-btn lkl-btn" disabled={busy || !accord} onClick={() => void ouvrir(courante)}>
           <GoogleLogo />
           {busy ? 'Ouverture…' : 'Continuer avec Google'}
+        </button>
+        <button type="button" className="btn btn-ghost lk-gate-btn lkl-btn" disabled={busy || !accord} onClick={() => void ouvrir(courante, true)}>
+          <svg className="lk-g-logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M3.8 6.5l8.2 6.2 8.2-6.2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
+          {busy ? 'Ouverture…' : 'Créer avec une adresse Proton'}
         </button>
         {erreur && <p className="help" role="alert">{erreur}</p>}
       </div>

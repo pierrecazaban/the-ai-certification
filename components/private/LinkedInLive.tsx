@@ -35,8 +35,9 @@ export type LinkedInLiveTexts = {
  * Moments signalés par le serveur de Paris (03/12) : vérification de LinkedIn (défi, code, téléphone), fenêtre Google,
  * étapes d'accueil faites par le serveur, écran qu'il laisse à la personne, profil en cours de remplissage.
  */
-export type Aide = 'google' | 'google_auto' | 'defi' | 'code' | 'telephone' | 'accueil' | 'a_toi' | 'profil';
-const AIDES: readonly Aide[] = ['google', 'google_auto', 'defi', 'code', 'telephone', 'accueil', 'a_toi', 'profil'];
+export type Aide = 'google' | 'google_auto' | 'defi' | 'code' | 'telephone' | 'accueil' | 'a_toi' | 'profil' | 'proton';
+const AIDES: readonly Aide[] = ['google', 'google_auto', 'defi', 'code', 'telephone', 'accueil', 'a_toi', 'profil', 'proton'];
+type Onglet = 'proton' | 'linkedin';
 
 /**
  * Infos de création d'un compte (02/12) : le serveur s'en sert pour les étapes d'accueil de LinkedIn (lieu, études, photo),
@@ -50,7 +51,8 @@ type Message =
   | { t: 'image'; d: string; w: number; h: number }
   | { t: 'etat'; etat: 'ouvert' | 'connecte' | 'echec' | 'ferme'; message?: string; nom?: string }
   | { t: 'clavier'; champ: Champ | null }
-  | { t: 'aide'; cle: Aide | null };
+  | { t: 'aide'; cle: Aide | null }
+  | { t: 'onglet'; ou: Onglet };
 
 const borne = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
@@ -72,6 +74,7 @@ function lire(brut: unknown): Message | null {
     }
   }
   if (o.t === 'aide') return { t: 'aide', cle: AIDES.includes(o.cle as Aide) ? (o.cle as Aide) : null };
+  if (o.t === 'onglet' && (o.ou === 'proton' || o.ou === 'linkedin')) return { t: 'onglet', ou: o.ou };
   return null;
 }
 
@@ -99,12 +102,16 @@ function attributs(c: Champ, creation = false, partage = false): { type: string;
   return { type: 'text', inputMode: 'text', autoComplete: 'off' };
 }
 
-export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry, creation = false, google = false, profil, partage = false, identifiants }: {
+export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry, creation = false, google = false, proton = false, profil, partage = false, identifiants }: {
   wsUrl: string;
   token: string;
   texts: LinkedInLiveTexts;
   creation?: boolean; // « Créer un compte LinkedIn » (02/12) : le serveur ouvre la page d'inscription au lieu de la connexion
   google?: boolean; // « Créer un compte avec Google » (02/12) : même inscription, le serveur ouvre directement la fenêtre Google
+  // « Créer avec une adresse Proton » (05/12, sur place) : le serveur ouvre l'inscription Proton dans un second onglet du
+  // même navigateur (même IP que la prospection), puis elle s'inscrit sur LinkedIn avec cette adresse ; deux onglets
+  // au-dessus de l'écran pour passer de l'un à l'autre (lire le code que LinkedIn envoie à sa boîte Proton).
+  proton?: boolean;
   profil?: ProfilCreation; // envoyé au serveur à chaque ouverture de la connexion (création seulement)
   partage?: boolean; // appareil partagé (sur place, 03/12) : rien de proposé ni d'enregistré par le navigateur
   // Son adresse et son mot de passe Gmail (03/12, sur place, avec son accord) : envoyés au serveur de Paris seulement, qui
@@ -146,6 +153,7 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
   const [aide, setAide] = useState<Aide | null>(null);
   const [aideVue, setAideVue] = useState(false); // la ligne s'efface seule au bout de quelques secondes, ou au toucher
   const aideRef = useRef<Aide | null>(null);
+  const [onglet, setOnglet] = useState<Onglet>('proton');
 
   const envoyerBrut = useCallback((m: Record<string, unknown>) => {
     const ws = socket.current;
@@ -174,7 +182,7 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
     const largeur = Math.round(borne(vw, 320, 1280));
     const hauteur = Math.round(borne((vh * largeur) / vw, 480, 1000));
     const dpr = Math.round(borne(window.devicePixelRatio || 1, 1, 3) * 4) / 4;
-    const url = `${wsUrl}?t=${encodeURIComponent(token)}&w=${largeur}&h=${hauteur}&dpr=${dpr}${creation ? (google ? '&mode=google' : '&mode=creer') : ''}`;
+    const url = `${wsUrl}?t=${encodeURIComponent(token)}&w=${largeur}&h=${hauteur}&dpr=${dpr}${creation ? (proton ? '&mode=proton' : google ? '&mode=google' : '&mode=creer') : ''}`;
 
     const ouvrir = () => {
       const ws = new WebSocket(url);
@@ -200,6 +208,8 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
           });
         } else if (m.t === 'aide') {
           if (aideRef.current !== m.cle) { aideRef.current = m.cle; setAide(m.cle); setAideVue(false); }
+        } else if (m.t === 'onglet') {
+          setOnglet(m.ou);
         } else if (m.etat === 'ouvert') {
           setEtat('ouvert');
         } else {
@@ -239,7 +249,7 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
       socket.current = null;
       if (ws) ws.close(); // sans « fin » : un deuxième montage (mode strict de React) reprend la même page
     };
-  }, [wsUrl, token, texts.failed, texts.closed, creation, google]);
+  }, [wsUrl, token, texts.failed, texts.closed, creation, google, proton]);
 
   // Taille de l'écran disponible (le calque plein écran) : l'échelle en découle. Suivie quand la fenêtre change de taille.
   const plein = etat === 'ouverture' || etat === 'ouvert';
@@ -402,6 +412,16 @@ export default function LinkedInLive({ wsUrl, token, texts, onConnected, onRetry
   // Dans <body> directement : rien du site (en-tête, carte, animation d'un parent) ne peut le couper ni passer dessus.
   return createPortal(
     <div className="lk-live lk-plein" role="dialog" aria-modal="true" aria-label={texts.screen}>
+      {proton && (
+        <div className="lk-onglets" role="tablist">
+          {(['proton', 'linkedin'] as const).map((o) => (
+            <button key={o} type="button" role="tab" aria-selected={onglet === o} className={onglet === o ? 'lk-onglet lk-onglet-actif' : 'lk-onglet'}
+              onClick={() => { if (onglet === o) return; setOnglet(o); setChamp(null); envoyer({ t: 'aller', ou: o }); }}>
+              {o === 'proton' ? '1. Boîte Proton' : '2. Inscription LinkedIn'}
+            </button>
+          ))}
+        </div>
+      )}
       <div
         ref={cadre}
         className="lk-frame"
