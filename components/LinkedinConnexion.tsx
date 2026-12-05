@@ -10,7 +10,7 @@ import './LinkedinConnexion.css';
 // titre, phrase, « Connect my LinkedIn »), sans « Créer un compte avec Google » ni texte en dessous. Connectée : seulement
 // une coche animée façon LinkedIn, rien d'autre. Rien n'est gardé : un rechargement revient au début (la session reliée,
 // elle, continue de vivre à Paris).
-export default function LinkedinConnexion() {
+export default function LinkedinConnexion({ compte }: { compte?: string } = {}) {
   const [fait, setFait] = useState(false);
   // Remonter en haut quand la coche remplace la page (la fenêtre plein écran vient de se refermer).
   const reussi = () => { setFait(true); window.scrollTo(0, 0); };
@@ -32,7 +32,7 @@ export default function LinkedinConnexion() {
       <Orbit />
       <h1>Trouve de nouveaux étudiants avec&nbsp;LinkedIn</h1>
       <p className="lead">Connecte ton compte LinkedIn : il contacte pour toi des étudiants d’autres écoles et fait venir de nouvelles écoles.</p>
-      <AmbLinkedInConnect mode="start" icon fr creation={false} ouvrirAction={() => linkedinOuvrirAction()} onConnected={reussi} />
+      <AmbLinkedInConnect mode="start" icon fr creation={false} ouvrirAction={() => linkedinOuvrirAction(compte)} onConnected={reussi} />
     </>
   );
 }

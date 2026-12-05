@@ -10,7 +10,9 @@ import '@/components/private/LinkedInLive.css';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Connecte ton LinkedIn · The AI Certification', robots: { index: false, follow: false } };
 
-export default function Page() {
+// ?compte=amb-… (05/12) : reconnexion d'un compte précis par Pierre, depuis sa session d'admin (voir linkedinOuvrirAction).
+export default async function Page({ searchParams }: { searchParams: Promise<{ compte?: string | string[] }> }) {
+  const { compte } = await searchParams;
   return (
     <div lang="fr">
       <header className="site-header">
@@ -18,7 +20,7 @@ export default function Page() {
       </header>
       <main id="main" className="lk-gate">
         <div className="container lk-gate-box" id="linkedin">
-          <LinkedinConnexion />
+          <LinkedinConnexion compte={typeof compte === 'string' ? compte : undefined} />
         </div>
       </main>
     </div>

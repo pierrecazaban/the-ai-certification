@@ -233,7 +233,26 @@ async function ficheAReprendre(jeton: string | undefined) {
 }
 
 // `jeton` : rendu dès qu'une fiche vient d'être créée, même si la connexion ne s'ouvre pas (le cookie la retrouve à l'essai suivant).
-type PageOuverture = ({ ok: true; token: string; url: string } | { ok: false; error: 'deja' | 'stopping' | 'key' | 'ip' | 'trop' }) & { jeton?: string };
+type PageOuverture = ({ ok: true; token: string; url: string } | { ok: false; error: 'deja' | 'stopping' | 'key' | 'ip' | 'trop' | 'compte' }) & { jeton?: string };
+
+/**
+ * Reconnexion d'un compte précis, par Pierre (05/12) : /linkedin?compte=amb-… ouvert depuis sa session d'admin. Le même
+ * compte = le même profil Chrome à Paris = la même IP, quel que soit le navigateur (le cookie de la page n'y est pour
+ * rien : le 05/12, Amélie revenue sur la page sans lui a eu un nouveau compte, donc une autre IP). Seulement un compte en
+ * pause ou en cours de connexion : jamais un compte actif ni un compte en cours d'arrêt.
+ */
+export async function pageReprendreCompte(compte: string): Promise<PageOuverture> {
+  const m = /^amb-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(String(compte || '').trim());
+  if (!m) return { ok: false, error: 'compte' };
+  const [r] = await sql(
+    `select l.* from amb_links l join prospect_accounts a on a.id = 'amb-' || l.id::text
+      where l.id = $1::uuid and a.status in ('paused', 'connecting')`, [m[1].toLowerCase()]);
+  if (!r) return { ok: false, error: 'compte' };
+  const o = await ouvrir(r as Record<string, unknown>);
+  if (!o.ok) return { ok: false, error: o.error };
+  await log('compte', `${libelleDe(r as Record<string, unknown>)} : reconnexion du même compte (même IP) ouverte par Pierre`);
+  return { ok: true, token: o.token, url: o.url };
+}
 
 /**
  * Elle appuie sur « Connect my LinkedIn » (l'appui vaut accord, daté dans consent_at, comme dans l'espace ambassadeur) :
