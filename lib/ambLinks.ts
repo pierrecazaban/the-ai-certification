@@ -282,3 +282,19 @@ export async function pageOuvrir(jeton: string | undefined): Promise<PageOuvertu
   await log('compte', `${libelleDe(r!)} se connecte depuis la page /linkedin`);
   return { ok: true, token: o.token, url: o.url, ...j };
 }
+
+/**
+ * Ville d'une ambassadrice (05/12, Pierre pour Amélie : « oui, fais ça », écoles parisiennes). La page /linkedin ne demande
+ * pas la ville : sans elle, ses écoles sont prises au hasard partout en France. La ville donnée ici passe d'abord
+ * (assignedSchools), et ses écoles du moment sont libérées pour être choisies de nouveau au prochain passage.
+ */
+export async function villeDuCompte(compte: string, ville: string): Promise<{ ok: boolean; error?: string; liberees?: string[] }> {
+  const m = /^amb-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(String(compte || '').trim());
+  const v = propre(ville, 80);
+  if (!m || !v) return { ok: false, error: 'compte ou ville' };
+  const [r] = await sql(`update amb_links set ville = $2 where id = $1::uuid returning id`, [m[1].toLowerCase(), v]);
+  if (!r) return { ok: false, error: 'fiche introuvable' };
+  const liberees = (await sql(`update prospect_schools set assigned_to = null, assigned_at = null where assigned_to = $1 returning name`, [compte])).map((x) => String(x.name));
+  await log('compte', `${compte} : ville « ${v} »${liberees.length ? `, écoles libérées (${liberees.join(', ')})` : ''}`);
+  return { ok: true, liberees };
+}

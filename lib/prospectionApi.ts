@@ -6,7 +6,7 @@ import {
 } from './prospection';
 import { addProspects, firstAlert, log, prospects, type ProspectIn } from './outreach';
 import { sendOutreachAlert } from './email';
-import { ajouterListe } from './ambLinks';
+import { ajouterListe, villeDuCompte } from './ambLinks';
 
 // Routes du script de prospection et du service de Paris (26/11), à côté de celles d'avant (app/api/outreach/[action]).
 // Même clé (Authorization: Bearer CALLS_API_KEY), vérifiée par la route avant d'arriver ici. Rend null quand l'action
@@ -27,6 +27,7 @@ import { ajouterListe } from './ambLinks';
 //   POST schools {schools:[…], source}
 //   POST account {id, user_id, status, linkedin_url, name, reason}
 //   POST amb-links {texte}                    → liste d'ambassadrices collée (lib/ambLinks.ts, comme dans /admin)
+//   POST amb-ville {account, ville}           → ville d'une ambassadrice reliée par /linkedin : ses écoles d'abord là (05/12)
 
 export async function prospectionGet(action: string, req: NextRequest): Promise<NextResponse | null> {
   const q = req.nextUrl.searchParams;
@@ -97,6 +98,10 @@ export async function prospectionPost(action: string, body: Record<string, unkno
     return NextResponse.json({ added });
   }
   if (action === 'amb-links') return NextResponse.json(await ajouterListe(String(body.texte ?? '').slice(0, 400_000)));
+  if (action === 'amb-ville') {
+    const r = await villeDuCompte(String(body.account ?? ''), String(body.ville ?? ''));
+    return NextResponse.json(r, { status: r.ok ? 200 : 400 });
+  }
   if (action === 'account') {
     const r = await setAccountStatus(body);
     if (!r.ok) await log('compte', `Mise à jour refusée pour ${String(body.id ?? '?')} : ${r.error}`);
