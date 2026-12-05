@@ -177,7 +177,7 @@ The goal is the student's Snap, Insta or WhatsApp, so Pierre carries on there. E
     const remindInDays = nextStep === 'wait' ? Math.min(60, Math.max(1, Math.round(Number(out.remind_in_days) || 10))) : 0;
     // The one rule the code checks itself: an answer to a student who did not say no, gave no contact and is not busy
     // ends with the ask (or the booking link). Missing → Pierre's line is added.
-    if (reply && !needsHuman && !declined && !contact && nextStep !== 'wait' && (amb || !reply.includes(input.link)) && !hasAsk(reply)) {
+    if (reply && !needsHuman && !declined && !contact && nextStep !== 'wait' && (amb || !reply.includes(input.link)) && !hasAsk(reply) && !(amb && /(donne|laisse|file|envoie)[- ]moi|le tien\b/i.test(reply))) {
       reply = `${reply.replace(/\s+$/, '')} ${amb ? ASK_LINE_AMB : ASK_LINE}`;
       nextStep = 'ask_contact';
     }
