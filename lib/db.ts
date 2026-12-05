@@ -720,7 +720,11 @@ create table if not exists amb_links (
   opened_at timestamptz,
   skipped_at timestamptz,
   created_at timestamptz not null default now()
-)
+);
+-- Page publique /linkedin (05/12) : une personne y relie seulement son LinkedIn, sans boite mail d ecole ni compte sur le
+-- site. origine = liste (file de Pierre, sur place) ou page (venue par /linkedin, hors de la file, rang negatif).
+-- token = empreinte sha256 du jeton garde dans un cookie de son navigateur, pour revenir, se reconnecter ou tout arreter.
+alter table amb_links add column if not exists origine text not null default 'liste'
 `;
 
 /** Moves everything attached to school `from` onto school `into`, then deletes `from`. No-op once done. */

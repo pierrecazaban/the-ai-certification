@@ -40,6 +40,10 @@ const ERRORS_FR: Record<string, string> = {
   full: 'Toutes les places du pilote sont prises pour le moment. Réessaie dans quelques jours.',
   stopping: 'Ta connexion précédente est encore en train d’être effacée. Réessaie dans une minute.',
   key: 'Le service de connexion n’est pas prêt. Réessaie plus tard.',
+  // Page publique /linkedin (05/12).
+  ip: 'Toutes les places sont prises pour le moment. Réessaie dans quelques jours.',
+  trop: 'Beaucoup de connexions en ce moment. Réessaie dans une heure.',
+  deja: 'Ton LinkedIn est déjà connecté.',
 };
 
 export const TEXTS_FR = {
@@ -233,7 +237,8 @@ export function ProfilForm({ mode, fr, ecoles, busy, onSubmit, onBack }: {
   return (
     <form className="lk-profil" onSubmit={envoyer}>
       <h2 className="lk-profil-title">{T.title}</h2>
-      <p className="lk-profil-intro">{T.intro}</p>
+      {/* Sans école connue (page /linkedin, 05/12) : les champs sont vides, pas de « Tout est déjà rempli ». */}
+      <p className="lk-profil-intro">{ecoles.length ? T.intro : T.intro.replace(/^[^.]*?:[^.]*\.\s*/, '')}</p>
       <label className="lk-photo">
         <span className="lk-photo-rond" aria-hidden="true">
           {photo ? <img src={photo} alt="" /> : (
@@ -308,7 +313,13 @@ export function GoogleLogo() {
 // (consent_at) et ouvre tout de suite la connexion LinkedIn. L'admin s'en sert comme un ambassadeur (02/12 : plus d'aperçu).
 // `icon` (page plein écran, 29/11) : le logo LinkedIn dans le bouton, comme sur la maquette de Pierre. `fr` : textes en
 // français, sauf « Connect my LinkedIn ».
-export default function AmbLinkedInConnect({ mode, icon = false, fr = false }: { mode: 'start' | 'resume'; icon?: boolean; fr?: boolean }) {
+// Page publique /linkedin (05/12) : mêmes boutons et même connexion en direct, mais sans compte sur le site. `ouvrirAction`
+// et `infoAction` remplacent alors les actions de l'ambassadeur (lib/linkedinPageActions.ts) ; la photo reste ici.
+type Ouvrir = (m: Mode, profil?: Omit<ProfilCreation, 'photo'> | null) => Promise<{ ok: true; token: string; url: string } | { ok: false; error: string }>;
+
+export default function AmbLinkedInConnect({ mode, icon = false, fr = false, ouvrirAction, infoAction }: {
+  mode: 'start' | 'resume'; icon?: boolean; fr?: boolean; ouvrirAction?: Ouvrir; infoAction?: () => Promise<{ ecoles: { nom: string; ville: string }[] }>;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState<'' | Mode>('');
   const [error, setError] = useState('');
@@ -321,7 +332,7 @@ export default function AmbLinkedInConnect({ mode, icon = false, fr = false }: {
     setError('');
     if (ecoles === null) {
       setBusy(m);
-      try { setEcoles((await ambCreationInfoAction()).ecoles); } catch { setEcoles([]); }
+      try { setEcoles((await (infoAction ?? ambCreationInfoAction)()).ecoles); } catch { setEcoles([]); }
       setBusy('');
     }
     setForm(m);
@@ -331,7 +342,8 @@ export default function AmbLinkedInConnect({ mode, icon = false, fr = false }: {
     setError('');
     setBusy(m);
     try {
-      const r = await ambConnectAction(true);
+      const sansPhoto = profil ? (({ photo: _photo, ...p }) => p)(profil) : null;
+      const r = ouvrirAction ? await ouvrirAction(m, sansPhoto) : await ambConnectAction(true);
       if (r.ok) { setPass({ token: r.token, url: r.url, mode: m, profil }); setForm(null); }
       else setError((fr ? ERRORS_FR : ERRORS)[r.error] ?? (fr ? 'Un problème est survenu. Réessaie.' : 'Something went wrong. Try again.'));
     } catch {
