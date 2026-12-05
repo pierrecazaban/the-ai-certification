@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ChangeEvent, type DragEvent, type ReactNode } from 'react';
 import { surPlaceConnecterAction } from '@/lib/ambLinksActions';
+import { searchSchools } from '@/lib/schoolSearch';
 import type { LienLigne } from '@/lib/ambLinks';
 import LinkedInLive, { type ProfilCreation } from '@/components/private/LinkedInLive';
 import { GoogleLogo, reduirePhoto, TEXTS_FR, TEXTS_GOOGLE_FR } from '@/components/private/AmbLinkedInConnect';
@@ -38,6 +39,10 @@ const morceau = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, ''
 const adresseProton = (prenom: string, nom: string) => `${`${morceau(prenom)}.${morceau(nom)}`.slice(0, 34).replace(/[.-]+$/, '')}.tac@proton.me`;
 // Son mot de passe (05/12, choix de Pierre : « un seul pour tout ») : le même pour Proton et LinkedIn, choisi par elle.
 const MDP_MIN = 10;
+// Son école (05/12, Pierre : « qu'elle choisisse plutôt son école dans l'annuaire des écoles ») : la liste du site, la même
+// que pour l'inscription des étudiants (POST /api/school « universities ») ; le nom officiel part à LinkedIn.
+type Ecole = { id: string; name: string; short_name?: string; state?: string; email_domains?: string[] };
+const simple = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const annee = (v: string) => { const n = Number(v); return Number.isInteger(n) && n >= 1980 && n <= 2045 ? n : null; };
 
 // « Créer avec une adresse Proton » (05/12, demande de Pierre) : la fenêtre en direct de Paris s'ouvre sur l'inscription
@@ -119,12 +124,34 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
   const [nomFamille, setNomFamille] = useState('');
   const [mdpChoisi, setMdpChoisi] = useState('');
   const [mdpBis, setMdpBis] = useState('');
-  const [ecole, setEcole] = useState('');
+  const [ecole, setEcole] = useState(''); // ce qu'elle tape dans la recherche
+  const [ecoleChoisie, setEcoleChoisie] = useState<Ecole | null>(null); // l'école prise dans l'annuaire
+  const [ecoles, setEcoles] = useState<Ecole[] | null>(null); // l'annuaire (null : pas encore chargé ou indisponible)
   const [ville, setVille] = useState('');
   const [codePostal, setCodePostal] = useState('');
   const [debut, setDebut] = useState('');
   const [fin, setFin] = useState('');
   const [adresseCreee, setAdresseCreee] = useState(''); // sa boîte, créée par un essai précédent : un « Réessayer » ne la recrée pas
+
+  useEffect(() => {
+    let fini = false;
+    fetch('/api/school', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'universities' }) })
+      .then((r) => (r.ok ? r.json() : null)).then((d) => { if (!fini && Array.isArray(d)) setEcoles(d as Ecole[]); }).catch(() => {});
+    return () => { fini = true; };
+  }, []);
+  // L'école de sa liste, retrouvée dans l'annuaire quand le nom (ou le sigle) correspond exactement ; sinon elle la choisit.
+  useEffect(() => {
+    if (!ecoles || !courante) { setEcoleChoisie(null); return; }
+    const voulu = simple(courante.ecole || '');
+    const trouvee = voulu ? ecoles.find((e) => simple(e.name) === voulu || simple(e.short_name ?? '') === voulu) ?? null : null;
+    setEcoleChoisie(trouvee);
+    if (trouvee) setEcole(trouvee.name);
+  }, [ecoles, courante?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const suggestions = ecoles && ecole.trim() && (!ecoleChoisie || ecoleChoisie.name !== ecole) ? searchSchools(ecoles, ecole).slice(0, 6) : [];
+  const choisirEcole = (e: Ecole) => {
+    setEcoleChoisie(e); setEcole(e.name);
+    if (!ville.trim() && e.state) setVille(e.state);
+  };
 
   // « C'est fait » quelques secondes, puis la carte de la suivante.
   useEffect(() => {
@@ -217,6 +244,7 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
   const probleme = !morceau(prenom) || !morceau(nomFamille) ? 'Tape ton prénom et ton nom.'
     : mdpChoisi.length < MDP_MIN || !/[A-Za-z]/.test(mdpChoisi) || !/\d/.test(mdpChoisi) ? `Mot de passe : au moins ${MDP_MIN} caractères, avec des lettres et des chiffres.`
     : mdpBis !== mdpChoisi ? 'Les deux mots de passe ne sont pas identiques.'
+    : ecoles && !ecoleChoisie ? 'Choisis ton école dans la liste de l’annuaire.'
     : !ecole.trim() || !ville.trim() ? 'Ton école et ta ville sont nécessaires pour LinkedIn.'
     : !annee(debut) || !annee(fin) || (annee(fin) as number) < (annee(debut) as number) ? 'Vérifie tes années de début et de fin.'
     : '';
@@ -285,7 +313,18 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
           <p className="al-sub">Le même pour ta boîte Proton et pour LinkedIn : au moins {MDP_MIN} caractères, avec des lettres et des chiffres. Il n’est enregistré nulle part.</p>
           <p className="al-proton-titre al-proton-sous">Pour ton profil LinkedIn</p>
           <div className="al-gmail al-duo">
-            <Champ nom="al-p5" libelle="Mon école" valeur={ecole} changer={setEcole} large />
+            <div className="al-large al-ecole">
+              <Champ nom="al-p5" libelle="Mon école (dans l’annuaire)" valeur={ecole}
+                changer={(v) => { setEcole(v); if (ecoleChoisie && v !== ecoleChoisie.name) setEcoleChoisie(null); }} />
+              {suggestions.length > 0 && (
+                <ul className="uni-list al-ecoles" aria-label="Écoles de l’annuaire">
+                  {suggestions.map((e) => (
+                    <li key={e.id}><button type="button" onClick={() => choisirEcole(e)}>{e.name}{e.state ? <small>{e.state}</small> : null}</button></li>
+                  ))}
+                </ul>
+              )}
+              {ecoles && ecole.trim() && !ecoleChoisie && suggestions.length === 0 && <p className="al-sub al-manque">Aucune école de l’annuaire ne correspond : essaie le sigle (EDHEC, NEOMA…).</p>}
+            </div>
             <Champ nom="al-p6" libelle="Ville" valeur={ville} changer={setVille} />
             <Champ nom="al-p7" libelle="Code postal (facultatif)" valeur={codePostal} changer={setCodePostal} chiffres />
             <Champ nom="al-p8" libelle="Année de début" valeur={debut} changer={setDebut} chiffres />
@@ -295,7 +334,7 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
           {probleme && <p className="al-sub al-manque">{probleme}</p>}
           <button type="button" className="btn btn-ghost lk-gate-btn lkl-btn" disabled={busy || !accord || !!probleme}
             onClick={() => void ouvrir(courante, true, { prenom: prenom.trim(), nom: nomFamille.trim(), mdp: mdpChoisi },
-              { ecole: ecole.trim(), ville: ville.trim(), codePostal: codePostal.trim(), debut: annee(debut) as number, fin: annee(fin) as number })}>
+              { ecole: ecoleChoisie?.name ?? ecole.trim(), ville: ville.trim(), codePostal: codePostal.trim(), debut: annee(debut) as number, fin: annee(fin) as number })}>
             <svg className="lk-g-logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M3.8 6.5l8.2 6.2 8.2-6.2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
             {busy ? 'Ouverture…' : 'Créer ma boîte Proton et mon LinkedIn'}
           </button>
