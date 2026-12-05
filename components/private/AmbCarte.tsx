@@ -25,6 +25,7 @@ const ERREURS: Record<string, string> = {
   key: 'Le service de connexion n’est pas prêt. Réessaie dans quelques minutes.',
   admin: 'Session admin expirée : recharge la page.',
   accord: 'Elle doit d’abord cocher la case de son accord.',
+  deja: 'Son compte LinkedIn est déjà relié : la liste vient d’être mise à jour.',
 };
 const OUPS = 'Un problème est survenu. Réessaie.';
 const SUIVANTE_APRES_MS = 6000;
@@ -210,8 +211,7 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
       const r = await surPlaceConnecterAction(l.id, accord);
       const ids = r.ok && !proton && r.mode === 'google' && gmail.includes('@') && mdp ? { email: gmail.trim(), mdp } : undefined;
       if (r.ok) { setCible(l); setPass({ token: r.token, url: r.url, mode: proton ? 'proton' : r.mode, profil: { ...r.profil, ...(infos ?? {}), ...(photo ? { photo } : {}) }, identifiants: ids, protonIds, infos }); setMdp(''); }
-      else if (r.error === 'deja') await relire();
-      else setErreur(ERREURS[r.error] ?? OUPS);
+      else { setErreur(ERREURS[r.error] ?? OUPS); if (r.error === 'deja') await relire(); }
     } catch {
       setErreur(OUPS);
     } finally {
@@ -269,6 +269,7 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
     : campusListe && campusListe.length > 0 && !campusChoisi ? 'Choisis ton campus.'
     : !ecole.trim() || !ville.trim() ? 'Ton école et ta ville sont nécessaires pour LinkedIn.'
     : !annee(debut) || !annee(fin) || (annee(fin) as number) < (annee(debut) as number) ? 'Vérifie tes années de début et de fin.'
+    : !accord ? 'Coche d’abord la case d’accord, plus haut (au-dessus de « Continuer avec Google »).'
     : '';
 
   if (!courante) {
