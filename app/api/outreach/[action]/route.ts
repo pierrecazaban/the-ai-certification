@@ -99,7 +99,8 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   }
   // The plan's numbers, changed from the server script (22/11); getConfig clamps each one to its limit.
   if (action === 'limits' && body && typeof body === 'object') {
-    const keys = ['invitesPerDay', 'weeklyCap', 'perSchool', 'searchesPerDay', 'withdrawAfterDays'] as const;
+    // followUpAfterDays (05/12): the follow-up moved from day 4 to day 2, set from here too.
+    const keys = ['invitesPerDay', 'weeklyCap', 'perSchool', 'searchesPerDay', 'withdrawAfterDays', 'followUpAfterDays'] as const;
     const patch = Object.fromEntries(keys.filter((k) => Number.isFinite(body[k]) && body[k] >= 0).map((k) => [k, Math.round(body[k])]));
     if (!Object.keys(patch).length) return NextResponse.json({ error: 'nothing' }, { status: 400 });
     await saveConfig(patch);
