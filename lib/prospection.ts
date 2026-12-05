@@ -416,6 +416,23 @@ function ambassadorLimits(startedAt: string | null, linkedinCreatedAt: string | 
   return { invitesPerDay: days < 7 ? 5 : days < 14 ? 10 : 15, weeklyCap: 70, searchesPerDay: 10, messagesPerDay: 20, gentle: false };
 }
 
+/** Compte d'ambassadrice relié depuis le 05/12 : réponses automatiques qui ne font que demander le contact. */
+function demandeContacts(startedAt: string | null) {
+  return !!startedAt && new Date(startedAt).getTime() >= Date.parse('2026-12-05T00:00:00Z');
+}
+
+/** Pour une réponse automatique : qui écrit, quand le prospect appartient au compte d'une ambassadrice (05/12). */
+export async function senderOf(linkedin: string): Promise<{ firstName: string; school: string } | null> {
+  const [r] = await sql(
+    `select a.id, coalesce(nullif(a.linkedin_name, ''), a.name, '') as name, a.started_at,
+            (select l.ecole from amb_links l where 'amb-' || l.id::text = a.id) as ecole
+       from outreach_prospects p join prospect_accounts a on a.id = p.account
+      where p.linkedin = $1 and p.account like 'amb-%' limit 1`, [linkedin]);
+  if (!r) return null;
+  const firstName = String(r.name ?? '').trim().split(/\s+/)[0] || 'l’ambassadeur';
+  return { firstName, school: String(r.ecole ?? '') };
+}
+
 async function counts(account: string) {
   const [c] = await sql(`
     select
@@ -457,7 +474,10 @@ export async function accountPlan(accountId: unknown) {
     wantReady: lim.invitesPerDay * 3,
     schools,
     covered: coveredRows.map((s) => ({ id: String(s.id), name: String(s.name), key: String(s.key) })),
-    features: { reposts: !amb, autoReply: !amb, withdraw: true, inviteNote: !amb },
+    // autoReply (05/12, Pierre pour Amélie : « elle doit juste demander des contacts ») : un compte d'ambassadrice relié
+    // depuis le 05/12 répond tout seul, mais seulement pour demander le contact (draftReply avec sender, jamais l'Insta de
+    // Pierre ni un lien). Les comptes reliés avant (Jaspreet) ne changent pas.
+    features: { reposts: !amb, autoReply: !amb || demandeContacts(acc?.started_at ?? null), withdraw: true, inviteNote: !amb },
   };
 }
 
@@ -592,7 +612,8 @@ export async function adminSetAccount(id: string, action: 'pause' | 'resume') {
   return true;
 }
 
-/** Every account with what it did, for /admin › Prospection. */
+/** The accounts prospecting now, with what they did, for /admin › Prospection : only the active ones (05/12, asked by
+ *  Pierre ; connections never finished, paused and stopped accounts are left out), and Pierre's own account always. */
 export async function accountsOverview() {
   await ensurePierreAccount();
   return sql(`
@@ -610,7 +631,7 @@ export async function accountsOverview() {
       (select count(*)::int from prospect_contacts c where c.account = a.id and c.status in ('new', 'verify')) as contacts_todo,
       (select string_agg(s.name, ', ' order by s.name) from prospect_schools s where s.assigned_to = a.id) as schools
     from prospect_accounts a left join users u on u.id = a.user_id
-    where a.status <> 'stopped' or a.updated_at > now() - interval '30 days'
+    where a.status = 'active' or a.id = 'pierre'
     order by (a.id = 'pierre') desc, a.created_at`);
 }
 

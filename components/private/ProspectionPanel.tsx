@@ -37,7 +37,8 @@ function AccountAvatar({ a }: { a: AccountView }) {
   return <span className="pa-avatar pa-initial" aria-hidden="true">{(accountName(a)[0] ?? 'A').toUpperCase()}</span>;
 }
 
-/** « Comptes qui prospectent » (29/11 : tout en bas de l'onglet, juste au-dessus du tableau de bord, sans texte d'aide). */
+/** « Comptes qui prospectent » (29/11 : tout en bas de l'onglet, juste au-dessus du tableau de bord, sans texte d'aide).
+ *  05/12 : seulement les comptes actifs, chacun avec son nom complet et sa photo LinkedIn, relevés tout seuls. */
 export async function ProspectingAccounts({ params }: { params: Record<string, string | string[] | undefined> }) {
   const accounts = await accountsOverview();
   const picked = typeof params.compte === 'string' ? accounts.find((a) => a.id === params.compte) : undefined;

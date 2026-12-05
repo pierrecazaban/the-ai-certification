@@ -5,6 +5,7 @@ import { sendOutreachAlert } from '@/lib/email';
 import { draftReply } from '@/lib/outreachReply';
 import { siteUrl } from '@/lib/site';
 import { prospectionGet, prospectionPost } from '@/lib/prospectionApi';
+import { senderOf } from '@/lib/prospection';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,13 +49,22 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   }
   // A student answered the LinkedIn message: draft Pierre's reply (or hand it to him).
   if (action === 'reply' && Array.isArray(body?.history)) {
+    // essai (05/12) : la réponse rédigée seulement (aucun journal, aucun e-mail, aucun statut), pour vérifier le ton
+    // d'un compte d'ambassadrice avant de la laisser répondre (sender: {firstName, school}).
+    if (body.essai === true) {
+      const h = body.history.filter((t: { text?: unknown }) => t && typeof t.text === 'string').map((t: { from?: string; text: string }) => ({ from: t.from === 'pierre' ? 'pierre' as const : 'student' as const, text: t.text }));
+      const s = body.sender && typeof body.sender.firstName === 'string' ? { firstName: String(body.sender.firstName), school: String(body.sender.school ?? '') } : null;
+      return NextResponse.json(await draftReply({ firstName: String(body.firstName ?? ''), school: String(body.school ?? ''), link: `${siteUrl()}/call`, base: siteUrl(), history: h, mode: body.mode === 'nudge' || body.mode === 'remind' ? body.mode : 'reply', sender: s }));
+    }
     const history = body.history
       .filter((t: unknown) => t && typeof t === 'object' && typeof (t as { text?: unknown }).text === 'string')
       .map((t: { from?: string; text: string }) => ({ from: t.from === 'pierre' ? 'pierre' as const : 'student' as const, text: t.text }));
     // mode (03/12) : nudge = une ligne un jour après une demande restée sans réponse, remind = le rappel qu'un étudiant
     // occupé a demandé. Rien d'autre qu'un texte : ni statut, ni alerte (l'agent n'envoie rien si needsHuman).
     const mode = body.mode === 'nudge' || body.mode === 'remind' ? body.mode : 'reply';
-    const result = await draftReply({ firstName: String(body.firstName ?? ''), school: String(body.school ?? ''), link: String(body.link ?? `${siteUrl()}/call`), base: siteUrl(), history, mode });
+    // Prospect du compte d'une ambassadrice (05/12) : elle demande seulement le contact, jamais l'Insta de Pierre ni un lien.
+    const sender = typeof body.linkedin === 'string' ? await senderOf(body.linkedin) : null;
+    const result = await draftReply({ firstName: String(body.firstName ?? ''), school: String(body.school ?? ''), link: String(body.link ?? `${siteUrl()}/call`), base: siteUrl(), history, mode, sender });
     const who = `${body.name ?? ''} (${body.school ?? ''})`;
     if (mode !== 'reply') {
       await log(mode === 'nudge' ? 'relance auto' : 'rappel auto', `${who} : ${result.needsHuman ? 'rien envoyé' : `« ${result.reply.slice(0, 230)} »`}`);
