@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState, type ChangeEvent, type DragEvent, type ReactNode } from 'react';
-import { surPlaceConnecterAction } from '@/lib/ambLinksActions';
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from 'react';
+import { campusAction, surPlaceConnecterAction } from '@/lib/ambLinksActions';
+import type { Campus } from '@/lib/campus';
 import { searchSchools } from '@/lib/schoolSearch';
 import type { LienLigne } from '@/lib/ambLinks';
 import LinkedInLive, { type ProfilCreation } from '@/components/private/LinkedInLive';
@@ -127,6 +128,10 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
   const [ecole, setEcole] = useState(''); // ce qu'elle tape dans la recherche
   const [ecoleChoisie, setEcoleChoisie] = useState<Ecole | null>(null); // l'école prise dans l'annuaire
   const [ecoles, setEcoles] = useState<Ecole[] | null>(null); // l'annuaire (null : pas encore chargé ou indisponible)
+  // Son campus (05/12, Pierre : « fais que l'adresse corresponde à l'adresse du campus ») : la ville et le code postal de
+  // l'écran « Lieu » de LinkedIn. null : recherche en cours ou impossible ; [] : aucun campus trouvé (ville et code tapés).
+  const [campusListe, setCampusListe] = useState<Campus[] | null>(null);
+  const [campusChoisi, setCampusChoisi] = useState<Campus | null>(null);
   const [ville, setVille] = useState('');
   const [codePostal, setCodePostal] = useState('');
   const [debut, setDebut] = useState('');
@@ -148,10 +153,26 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
     if (trouvee) setEcole(trouvee.name);
   }, [ecoles, courante?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const suggestions = ecoles && ecole.trim() && (!ecoleChoisie || ecoleChoisie.name !== ecole) ? searchSchools(ecoles, ecole).slice(0, 6) : [];
-  const choisirEcole = (e: Ecole) => {
-    setEcoleChoisie(e); setEcole(e.name);
-    if (!ville.trim() && e.state) setVille(e.state);
-  };
+  const choisirEcole = (e: Ecole) => { setEcoleChoisie(e); setEcole(e.name); };
+  const campusRef = useRef<Campus | null>(null); // la ville et le code postal viennent-ils d'un campus ?
+  const choisirCampus = (c: Campus) => { campusRef.current = c; setCampusChoisi(c); setVille(c.ville); setCodePostal(c.codePostal); };
+  // Les campus de l'école choisie ; celui de la ville de sa liste (ou le seul) est pris d'office.
+  useEffect(() => {
+    setCampusListe(null); setCampusChoisi(null);
+    // Autre école : la ville et le code postal du campus d'avant ne valent plus.
+    if (campusRef.current) { setVille(''); setCodePostal(''); campusRef.current = null; }
+    if (!ecoleChoisie) return;
+    let fini = false;
+    campusAction(ecoleChoisie.name, ecoleChoisie.short_name ?? '', ecoleChoisie.state ?? '').then((liste) => {
+      if (fini) return;
+      const l = liste ?? [];
+      setCampusListe(l);
+      const voulu = simple(courante?.ville || '');
+      const pris = (voulu && l.find((c) => simple(c.ville) === voulu)) || (l.length === 1 ? l[0] : null);
+      if (pris) choisirCampus(pris);
+    }).catch(() => { if (!fini) setCampusListe([]); });
+    return () => { fini = true; };
+  }, [ecoleChoisie?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // « C'est fait » quelques secondes, puis la carte de la suivante.
   useEffect(() => {
@@ -245,6 +266,7 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
     : mdpChoisi.length < MDP_MIN || !/[A-Za-z]/.test(mdpChoisi) || !/\d/.test(mdpChoisi) ? `Mot de passe : au moins ${MDP_MIN} caractères, avec des lettres et des chiffres.`
     : mdpBis !== mdpChoisi ? 'Les deux mots de passe ne sont pas identiques.'
     : ecoles && !ecoleChoisie ? 'Choisis ton école dans la liste de l’annuaire.'
+    : campusListe && campusListe.length > 0 && !campusChoisi ? 'Choisis ton campus.'
     : !ecole.trim() || !ville.trim() ? 'Ton école et ta ville sont nécessaires pour LinkedIn.'
     : !annee(debut) || !annee(fin) || (annee(fin) as number) < (annee(debut) as number) ? 'Vérifie tes années de début et de fin.'
     : '';
@@ -325,8 +347,27 @@ export default function AmbCarte({ courante, restePassees, relire, bas }: {
               )}
               {ecoles && ecole.trim() && !ecoleChoisie && suggestions.length === 0 && <p className="al-sub al-manque">Aucune école de l’annuaire ne correspond : essaie le sigle (EDHEC, NEOMA…).</p>}
             </div>
+            {ecoleChoisie && (
+              <div className="al-large al-ecole">
+                <span className="al-champ-titre">Mon campus</span>
+                {campusListe === null ? <p className="al-sub">Recherche des campus…</p>
+                  : campusListe.length === 0 ? <p className="al-sub">Aucun campus trouvé : tape la ville et le code postal de ton campus.</p>
+                  : (
+                    <ul className="uni-list al-ecoles" aria-label="Campus de l’école">
+                      {campusListe.map((c) => (
+                        <li key={`${c.codePostal} ${c.ville} ${c.adresse}`}>
+                          <button type="button" aria-pressed={campusChoisi === c} onClick={() => choisirCampus(c)}>
+                            {c.ville}{c.codePostal ? ` (${c.codePostal})` : ''}
+                            <small>{c.adresse || (c.codePostal ? 'Ville de l’école dans l’annuaire' : 'Ville de l’école dans l’annuaire : tape le code postal')}{c.pays && c.pays !== 'France' ? ` · ${c.pays}` : ''}</small>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+              </div>
+            )}
             <Champ nom="al-p6" libelle="Ville" valeur={ville} changer={setVille} />
-            <Champ nom="al-p7" libelle="Code postal (facultatif)" valeur={codePostal} changer={setCodePostal} chiffres />
+            <Champ nom="al-p7" libelle="Code postal" valeur={codePostal} changer={setCodePostal} chiffres />
             <Champ nom="al-p8" libelle="Année de début" valeur={debut} changer={setDebut} chiffres />
             <Champ nom="al-p9" libelle="Année de fin (prévue)" valeur={fin} changer={setFin} chiffres />
           </div>

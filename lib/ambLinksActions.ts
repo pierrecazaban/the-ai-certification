@@ -4,6 +4,7 @@
 import { currentUser } from './auth';
 import { logAdmin } from './adminLog';
 import { ajouterListe, connecterSurPlace, ipParis, lignes, passer } from './ambLinks';
+import { campusDe } from './campus';
 
 async function estAdmin(action: string, detail = '') {
   const user = await currentUser();
@@ -11,7 +12,7 @@ async function estAdmin(action: string, detail = '') {
     await logAdmin(`REFUSÉ · ${action}`, detail, user);
     return false;
   }
-  if (action !== 'liensEtat') await logAdmin(action, detail, user);
+  if (action !== 'liensEtat' && action !== 'campus') await logAdmin(action, detail, user);
   return true;
 }
 
@@ -37,4 +38,10 @@ export async function liensAjouterAction(texte: string) {
 export async function surPlaceConnecterAction(id: string, accord: boolean) {
   if (!(await estAdmin('surPlaceConnecterAction', id))) return { ok: false as const, error: 'admin' as const };
   return connecterSurPlace(String(id), accord === true);
+}
+
+/** Les campus de son école (05/12) : ville et code postal de l'écran « Lieu » de LinkedIn (lib/campus.ts). */
+export async function campusAction(ecole: string, sigle: string, ville: string) {
+  if (!(await estAdmin('campus'))) return null;
+  try { return await campusDe(String(ecole ?? ''), String(sigle ?? ''), String(ville ?? '')); } catch { return []; }
 }

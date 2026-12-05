@@ -42,6 +42,7 @@
 .al-ecole { display: grid; gap: 0; }
 .al-ecoles { margin-top: 6px; max-height: 260px; background: #fff; }
 .al-ecoles button { min-height: 40px; padding: 9px 12px; font-size: 14.5px; }
+.al-champ-titre { font-size: 13.5px; font-weight: 600; color: var(--navy); }
 @media (max-width: 560px) { .al-duo { grid-template-columns: 1fr; } }
 .al-zone .lk-live { width: 100%; max-width: 520px; }
 .al-fait { justify-items: start; text-align: left; }
