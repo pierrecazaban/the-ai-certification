@@ -645,6 +645,12 @@ async function removeAmbassador(targetId: string): Promise<'amb_deleted' | 'amb_
     `select (exists (select 1 from commissions where user_id = $1 and status <> 'cancelled')
           or exists (select 1 from payouts where user_id = $1 and status in ('requested', 'paid'))) as yes`, [targetId]);
   if (money?.yes) return 'amb_refused';
+  // Compte LinkedIn de prospection (07/12, demande de Pierre : supprimer un ambassadeur sans arrêter sa prospection) :
+  // on le détache du compte avant toute suppression. Sans ça, prospect_accounts.user_id (on delete cascade) partirait avec
+  // la ligne users et la prospection s'arrêterait. Détaché (user_id null), il continue de tourner sur Paris, qui l'identifie
+  // par son id amb-… (accountsForServer : coalesce(user_id, substring(id))). Pour arrêter une prospection, c'est le bouton
+  // « arrêter » de l'admin Prospection, pas la suppression de l'ambassadeur.
+  await sql('update prospect_accounts set user_id = null where user_id = $1', [targetId]);
   await sql('update ambassadors set parent_user_id = $2 where parent_user_id = $1', [targetId, a.parent_user_id ?? null]);
   await sql('update ambassadors set master_by = null where master_by = $1', [targetId]);
   for (const t of ['school_claims', 'school_requests', 'commissions', 'payouts']) await sql(`delete from ${t} where user_id = $1`, [targetId]);
