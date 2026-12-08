@@ -11,6 +11,10 @@ import { setting } from './settings';
 const API = 'https://api.stripe.com/v1';
 const VERSION = '2024-06-20';
 export const STRIPE_APP = 'the-ai-certification';
+// 08/12 (Pierre : « Refuse tous les paiements maintenant sur le site. Bloque-les. ») : plus aucune page de paiement n'est
+// créée ni rouverte (lib/school.ts createCheckout), et expireOpenCheckouts ferme celles qui étaient déjà ouvertes.
+// Les paiements déjà faits restent lus et confirmés. Pour rouvrir : false, puis mise en ligne.
+export const PAIEMENTS_BLOQUES = true;
 /** Shown on the buyer's bank statement after the account prefix ("REETMA* AI CERTIF"). */
 const STATEMENT_SUFFIX = 'AI CERTIF';
 
@@ -60,6 +64,23 @@ async function call<T>(path: string, init: { method?: string; body?: Record<stri
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new StripeError(res.status, `Stripe ${path} failed: ${res.status} ${data?.error?.message ?? ''}`);
   return data as T;
+}
+
+/** Ferme les pages de paiement de ce site encore ouvertes chez Stripe (08/12, paiements bloqués) : plus personne ne peut y payer. */
+export async function expireOpenCheckouts() {
+  let fermees = 0, autres = 0;
+  let after = '';
+  for (let page = 0; page < 20; page++) {
+    const list = await call<{ data: StripeSession[]; has_more: boolean }>(`/checkout/sessions?status=open&limit=100${after ? `&starting_after=${encodeURIComponent(after)}` : ''}`);
+    for (const s of list.data) {
+      if (s.metadata?.app !== STRIPE_APP) { autres++; continue; } // une autre activité du même compte Stripe : pas touchée
+      await call<StripeSession>(`/checkout/sessions/${encodeURIComponent(s.id)}/expire`, { method: 'POST' });
+      fermees++;
+    }
+    if (!list.has_more || !list.data.length) break;
+    after = list.data[list.data.length - 1].id;
+  }
+  return { fermees, autres };
 }
 
 export async function stripeEnabled() {
@@ -116,6 +137,7 @@ export async function createStripeCheckout(input: {
   email?: string;
   locale?: string;
 }) {
+  if (PAIEMENTS_BLOQUES) throw new StripeError(0, 'Paiements bloqués sur le site');
   const metadata = { app: STRIPE_APP, registration_id: input.registrationId, reference: input.reference };
   const session = await call<StripeSession>('/checkout/sessions', {
     method: 'POST',

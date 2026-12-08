@@ -2,6 +2,7 @@ import 'server-only';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { sql } from './db';
 import { createPayment, getPayment, isCheckoutUrl, mockPaymentsEnabled, paymentsEnabled } from './payments';
+import { PAIEMENTS_BLOQUES } from './stripe';
 import { pricingFor } from './pricing';
 import { DEFAULT_LOCALE, isLocale, LOCALES, type Locale } from './locales';
 import { findOrCreateUser, setFirstPassword } from './auth';
@@ -269,6 +270,8 @@ export async function createCheckout(input: { registration_id?: string; client_t
       checkout_url: `/pay/mock?id=${r.id}&t=${encodeURIComponent(r.client_token)}&lang=${r.locale}`,
     };
   }
+  // Paiements bloqués (08/12, Pierre) : ni nouvelle page de paiement, ni celle d'avant rouverte.
+  if (PAIEMENTS_BLOQUES) return { result: 'payments_unavailable' as const };
   if (!(await paymentsEnabled())) return { result: 'payments_unavailable' as const };
   // Never take a payment the customer would get no confirmation or sign-in link for.
   if (!(await emailConfigured())) return { result: 'payments_unavailable' as const };

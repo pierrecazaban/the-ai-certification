@@ -7,6 +7,7 @@ import {
 import { addProspects, firstAlert, log, prospects, type ProspectIn } from './outreach';
 import { sendOutreachAlert } from './email';
 import { ajouterListe, villeDuCompte } from './ambLinks';
+import { expireOpenCheckouts, PAIEMENTS_BLOQUES } from './stripe';
 
 // Routes du script de prospection et du service de Paris (26/11), à côté de celles d'avant (app/api/outreach/[action]).
 // Même clé (Authorization: Bearer CALLS_API_KEY), vérifiée par la route avant d'arriver ici. Rend null quand l'action
@@ -98,6 +99,13 @@ export async function prospectionPost(action: string, body: Record<string, unkno
     return NextResponse.json({ added });
   }
   if (action === 'amb-links') return NextResponse.json(await ajouterListe(String(body.texte ?? '').slice(0, 400_000)));
+  // Paiements bloqués (08/12, Pierre) : ferme chez Stripe les pages de paiement de ce site encore ouvertes.
+  if (action === 'paiements-fermer') {
+    if (!PAIEMENTS_BLOQUES) return NextResponse.json({ error: 'paiements ouverts' }, { status: 409 });
+    const r = await expireOpenCheckouts();
+    await log('info', `Paiements bloqués : ${r.fermees} page(s) de paiement Stripe encore ouverte(s) fermée(s)`);
+    return NextResponse.json(r);
+  }
   if (action === 'amb-ville') {
     const r = await villeDuCompte(String(body.account ?? ''), String(body.ville ?? ''));
     return NextResponse.json(r, { status: r.ok ? 200 : 400 });
