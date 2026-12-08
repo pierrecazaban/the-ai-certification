@@ -42,6 +42,11 @@ const button = (href: string, label: string) =>
  * Sends an email through SMTP (SMTP_USER/SMTP_PASS, e.g. Gmail) or Resend (RESEND_API_KEY) when configured. Every email is also kept
  * in the `emails` table so the admin can see it; without a key it is only stored (and logged in development).
  */
+// 08/12 (Pierre : « je veux que tu bloques les mails. Plus aucun mail ne doit s'envoyer ») : plus aucun e-mail ne part
+// du site, quel qu'il soit (relances de paiement, confirmations, alertes, codes). Chaque e-mail est seulement gardé dans
+// la table emails, au statut « blocked ». Pour rouvrir les envois : false, puis mise en ligne.
+const MAILS_BLOQUES = true;
+
 async function send(input: { to: string; subject: string; html: string; kind: string; locale: Locale; registrationId?: string }) {
   const id = randomUUID();
   let status = 'stored';
@@ -49,7 +54,9 @@ async function send(input: { to: string; subject: string; html: string; kind: st
   let error: string | null = null;
   let resendKey: string | undefined;
 
-  if (process.env.SMTP_USER && process.env.SMTP_PASS) {
+  if (MAILS_BLOQUES) {
+    status = 'blocked';
+  } else if (process.env.SMTP_USER && process.env.SMTP_PASS) {
     // SMTP, e.g. Gmail with an app password: SMTP_USER=you@gmail.com.
     try {
       const nodemailer = (await import('nodemailer')).default;
