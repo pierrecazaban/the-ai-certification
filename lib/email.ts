@@ -45,7 +45,9 @@ const button = (href: string, label: string) =>
 // 08/12 (Pierre : « je veux que tu bloques les mails. Plus aucun mail ne doit s'envoyer ») : plus aucun e-mail ne part
 // du site, quel qu'il soit (relances de paiement, confirmations, alertes, codes). Chaque e-mail est seulement gardé dans
 // la table emails, au statut « blocked ». Pour rouvrir les envois : false, puis mise en ligne.
-const MAILS_BLOQUES = true;
+// Rouverts le 08/12 au soir avec les paiements (Pierre : « continue l'envoi d'email ce soir »). Les e-mails gardés
+// « blocked » entre-temps ne repartent pas d'eux-mêmes.
+const MAILS_BLOQUES = false;
 
 async function send(input: { to: string; subject: string; html: string; kind: string; locale: Locale; registrationId?: string }) {
   const id = randomUUID();
