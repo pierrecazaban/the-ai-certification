@@ -18,18 +18,13 @@ export default async function SupportPage({ searchParams }: Props) {
     return (
       <LegalPage locale="fr" title="Aide et contact" updated="Trouve une réponse rapide, ou ouvre une demande.">
         <img className="support-mascot" src="/assets/course/support.webp" alt="" width={160} height={160} />
-        {/* En libre-service d’abord : la plupart des demandes sont un mot de passe perdu ou une question de remboursement. */}
+        {/* En libre-service d’abord : la demande la plus fréquente est un mot de passe perdu. */}
         <h2>Réponses rapides</h2>
         <div className="help-shortcuts">
           <Link className="help-shortcut" href="/login?reset=1">
             <strong>Impossible de te connecter ?</strong>
             <span>Mot de passe oublié, ou jamais défini ? Reçois un lien pour en choisir un nouveau.</span>
             <span className="help-shortcut-cta">Réinitialiser mon mot de passe →</span>
-          </Link>
-          <Link className="help-shortcut" href="/refund-policy?lang=fr">
-            <strong>Tu penses à un remboursement ?</strong>
-            <span>Nos programmes sont des contenus numériques : les achats sont définitifs et non remboursables.</span>
-            <span className="help-shortcut-cta">Voir le détail →</span>
           </Link>
         </div>
 
@@ -45,18 +40,13 @@ export default async function SupportPage({ searchParams }: Props) {
   return (
     <LegalPage locale="en-us" title="Help and contact" updated="Find a quick answer, or open a request.">
       <img className="support-mascot" src="/assets/course/support.webp" alt="" width={160} height={160} />
-      {/* Self-service first: most requests are a lost password or a refund question. */}
+      {/* Self-service first: the most common request is a lost password. */}
       <h2>Quick answers</h2>
       <div className="help-shortcuts">
         <Link className="help-shortcut" href="/login?reset=1">
           <strong>Can’t sign in?</strong>
           <span>Forgot your password, or never set one? Get a link to choose a new one.</span>
           <span className="help-shortcut-cta">Reset my password →</span>
-        </Link>
-        <Link className="help-shortcut" href="/refund-policy">
-          <strong>Thinking about a refund?</strong>
-          <span>Our programs are digital content: purchases are final and non-refundable.</span>
-          <span className="help-shortcut-cta">See the details →</span>
         </Link>
       </div>
 

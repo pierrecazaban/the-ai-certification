@@ -991,6 +991,7 @@ body:has(.menu-scrim) main, body:has(.menu-scrim) footer { filter: blur(6px); tr
 .help-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .help-shortcut { display: grid; gap: 6px; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: #fff; text-decoration: none; color: var(--navy); }
 .help-shortcut:hover { border-color: var(--green-dark); }
+.help-shortcut:only-child { grid-column: 1 / -1; }
 .help-shortcut span { color: var(--muted); font-size: 15px; }
 .help-shortcut .help-shortcut-cta { color: var(--green-dark); font-weight: 700; margin-top: 4px; }
 @media (max-width: 640px) { .help-shortcuts { grid-template-columns: 1fr; } }
