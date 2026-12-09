@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { GradeIcon } from '@/components/private/GradeBadge';
-import { claimGiftAction } from '@/lib/privateActions';
 import type { Grade } from '@/lib/grades';
 
 // Barre d'XP de l'ambassadeur (03/12), dans l'en-tête, en haut. Version sobre du soir (demande de Pierre : « plus pro et
@@ -23,24 +22,13 @@ function Emblem({ grade, size = 34 }: { grade: Grade; size?: number }) {
   );
 }
 
-const GiftIcon = ({ size = 12 }: { size?: number }) => (
-  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
-    <path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5" />
-  </svg>
-);
-
-export default function XpBar({ grade, xp, from, to, steps, giftAt, gift, amount, preview, lines }: {
+export default function XpBar({ grade, xp, from, to, steps, lines }: {
   grade: Grade;
   xp: number;
   from: number;
   /** XP of the next grade, null at the top. */
   to: number | null;
   steps: Step[];
-  giftAt: number;
-  gift: 'locked' | 'ready' | 'claimed';
-  amount: string;
-  preview: boolean;
   lines: { label: string; each: number; count: number }[];
 }) {
   const [open, setOpen] = useState(false);
@@ -51,9 +39,6 @@ export default function XpBar({ grade, xp, from, to, steps, giftAt, gift, amount
   const next = steps.find((s) => s.at === to && to !== null);
   const span = to !== null ? to - from : 0;
   const pct = to !== null && span > 0 ? Math.min(1, Math.max(0, (xp - from) / span)) : 1;
-  // Le cadeau sur la barre, seulement s'il tombe entre le grade actuel et le suivant (et pas encore ajouté au solde).
-  const giftPos = gift !== 'claimed' && to !== null && giftAt > from && giftAt < to ? (giftAt - from) / span : null;
-  const short = amount.replace(/\.00$/, '');
 
   useEffect(() => {
     try {
@@ -82,16 +67,10 @@ export default function XpBar({ grade, xp, from, to, steps, giftAt, gift, amount
         <span className="xp-body">
           <span className="xp-row">
             <span className="xp-name">{label}</span>
-            {gift === 'ready' && <span className="xp-ready" title={`${short} welcome gift ready: open to add it to your balance`}><GiftIcon size={11} />{short}</span>}
             <span className="xp-val">{to !== null ? <>{n(xp)}<i> / {n(to)} XP</i></> : <>{n(xp)}<i> XP</i></>}</span>
           </span>
           <span className="xp-track" role="progressbar" aria-valuemin={from} aria-valuemax={to ?? xp} aria-valuenow={xp}>
             <span className="xp-fill" style={{ width: `${(pct * 100).toFixed(2)}%` }} />
-            {giftPos !== null && (
-              <span className={`xp-mark${gift === 'ready' ? ' is-on' : ''}`} style={{ left: `${(giftPos * 100).toFixed(2)}%` }} title={`${short} welcome gift at ${n(giftAt)} XP`}>
-                <GiftIcon size={9} />
-              </span>
-            )}
           </span>
         </span>
       </button>
@@ -106,30 +85,15 @@ export default function XpBar({ grade, xp, from, to, steps, giftAt, gift, amount
             </div>
           </div>
           <ol className="xp-ladder">
-            {steps.flatMap((s, i) => {
-              const after = steps[i + 1];
+            {steps.map((s) => {
               const state = RANK[s.grade] < RANK[grade] ? 'done' : s.grade === grade ? 'now' : 'todo';
-              const row = (
+              return (
                 <li key={s.grade} className={`is-${state}`}>
                   <Emblem grade={s.grade} size={26} />
                   <span>{s.label}</span>
                   <small>{state === 'now' ? 'You are here' : s.grade === 'master' ? `${n(s.at)} XP or named` : `${n(s.at)} XP`}</small>
                 </li>
               );
-              // Le cadeau à sa place dans l'échelle, entre les deux grades qui l'entourent.
-              const giftHere = giftAt >= s.at && (!after || giftAt < after.at);
-              if (!giftHere) return [row];
-              return [row, (
-                <li key="gift" className={`xp-gift-row is-${gift}`}>
-                  <span className="xp-gift-ic"><GiftIcon size={13} /></span>
-                  <span>{short} welcome gift</span>
-                  {gift === 'ready' ? (
-                    <form action={claimGiftAction}><button className="btn btn-green btn-sm" type="submit" disabled={preview}>Add to balance</button></form>
-                  ) : (
-                    <small>{gift === 'claimed' ? 'In your balance' : `${n(giftAt)} XP`}</small>
-                  )}
-                </li>
-              )];
             })}
           </ol>
           <div className="xp-earn">

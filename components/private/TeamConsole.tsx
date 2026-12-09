@@ -1,6 +1,6 @@
 import DeleteShortButton from '@/components/private/DeleteShortButton';
 import { GRADE_LABEL, GRADE_ORDER, GRADE_XP, gradeOf } from '@/lib/grades';
-import { ambassadorXp, GIFT_XP } from '@/lib/xp';
+import { ambassadorXp } from '@/lib/xp';
 import XpBar from '@/components/private/XpBar';
 import { AdminHeader, TeamHeader } from '@/components/private/ConsoleHeaders';
 import type { User } from '@/lib/auth';
@@ -14,9 +14,6 @@ import ShortInvite from '@/components/private/ShortInvite';
 import AmbProspection from '@/components/private/AmbProspection';
 import AmbLinkedInGate from '@/components/private/AmbLinkedInGate';
 import { linkedInGate } from '@/lib/prospection';
-import { giftStatus } from '@/lib/gift';
-import { giftAmount } from '@/components/private/GiftCard';
-import { GiftPopup } from '@/components/private/GiftClient';
 
 // Ambassador space, rendered by app/[locale]/page.tsx for signed-in ambassadors only. Server-rendered, no client code.
 type Params = Record<string, string | string[] | undefined>;
@@ -45,9 +42,6 @@ const MESSAGES: Record<string, string> = {
   short_deleted: 'Ambassador deleted everywhere.',
   short_pending: 'Ambassador removed from the site. Their Smart Mail account will be erased as soon as Smart Mail is updated.',
   master_refused: 'Only a Legend can make someone of their branch a Legend.',
-  gift_claimed: 'Welcome gift added to your balance.',
-  gift_locked: `Your welcome gift unlocks at ${GIFT_XP} XP.`,
-  gift_already: 'Your welcome gift is already in your balance.',
 };
 
 const money = (cents: number, currency: string) =>
@@ -66,12 +60,11 @@ export default async function TeamConsole({ user, params }: { user: User; params
   const [code, xp] = await Promise.all([inviteCodeOfDay(user.id), ambassadorXp(user.id)]);
   const inviteUrl = `${BASE()}/${code}`;
   // Barre d'XP (03/12, demande de Pierre) : en haut de l'espace, pour chaque ambassadeur ; l'admin voit la sienne. Le grade
-  // (qui vient de l'XP) au lieu d'un niveau ; le cadeau de 100 € à GIFT_XP, un repère sur la barre, réclamé depuis elle.
-  const gift = await giftStatus(user.id, xp.xp);
+  // (qui vient de l'XP) au lieu d'un niveau. Cadeau de bienvenue de 100 € retiré partout le 10/12 (demande de Pierre).
   const xpBar = (
-    <XpBar grade={xp.grade} xp={xp.xp} from={xp.from} to={xp.to} giftAt={GIFT_XP} amount={giftAmount()}
+    <XpBar grade={xp.grade} xp={xp.xp} from={xp.from} to={xp.to}
       steps={GRADE_ORDER.map((g) => ({ grade: g, label: GRADE_LABEL[g], at: GRADE_XP[g] }))}
-      gift={gift.claimedAt ? 'claimed' : gift.ready ? 'ready' : 'locked'} preview={user.role === 'admin'} lines={xp.lines} />
+      lines={xp.lines} />
   );
   // Page plein écran LinkedIn (26/11) : à chaque arrivée tant que le LinkedIn ne prospecte pas, sauf « Not now » (?ensuite=1).
   // Jamais au retour d'une action (?msg=…, virement, coordonnées bancaires…) : l'ambassadeur doit voir sa confirmation.
@@ -101,7 +94,7 @@ export default async function TeamConsole({ user, params }: { user: User; params
             « Payouts » depuis le 03/12 (à sa demande). */}
         <div id="earnings" className="cx-anchor">
           {msg && <p className="price-alert" role="status">{msg}</p>}
-          <Earnings userId={user.id} gift={gift} preview={user.role === 'admin'} />
+          <Earnings userId={user.id} />
         </div>
         <div id="network" className="cx-anchor">{tab === 'overview' && <Overview user={user} inviteUrl={inviteUrl} />}</div>
       </main>
@@ -213,7 +206,7 @@ async function Students({ userId }: { userId: string }) {
   );
 }
 
-async function Earnings({ userId, gift, preview }: { userId: string; gift: Awaited<ReturnType<typeof giftStatus>>; preview: boolean }) {
+async function Earnings({ userId }: { userId: string }) {
   // Balance per currency (22/11): earned minus payouts asked for or paid; the ambassador withdraws any amount of it.
   const balances = await payoutBalances(userId);
   // Zero is shown in the ambassador's own currency (a US school earns in dollars), euros when nothing yet.
@@ -228,10 +221,7 @@ async function Earnings({ userId, gift, preview }: { userId: string; gift: Await
         {/* Plus de tuile « Payout requested » (03/12, demande de Pierre : « enlève … payout requests ») : il n'y a plus de
             bouton de retrait dans l'espace. */}
         <div className="cx-kpi"><span>Paid to you</span><strong>{sum('paid')}</strong></div>
-        {/* Tuile et carte « Welcome gift » masquées (03/12, demande de Pierre) : le cadeau est sur la barre d'XP, en haut, et
-            s'ajoute au solde depuis elle. GiftCard reste dans le code pour la remettre au besoin. */}
       </div>
-      {!gift.claimedAt && !preview && <GiftPopup amount={giftAmount()} xp={gift.xp} need={GIFT_XP} />}
     </>
   );
 }

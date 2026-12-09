@@ -795,9 +795,6 @@ export async function signInFromSmartMail(t: string): Promise<'ambassador' | 'st
     await sql(
       `insert into ambassador_aliases (owner_id, target_id, alias) select owner_id, $1, alias from short_aliases where smartmail_id = $2
        on conflict (owner_id, target_id) do nothing`, [id, d.uid]);
-    // Cadeau de bienvenue (29/11) : le filleul est jugé dès sa première arrivée, avant que ses envois ne comptent.
-    // Import au moment voulu (30/11) : gift → conversion → guest → school → team ferait une boucle d'imports.
-    await import('./gift').then((g) => g.freezeInvitees(id)).catch((e) => console.error('[gift] freeze', e));
   }
   return (await startSession(id)) ? 'ambassador' : false;
 }
