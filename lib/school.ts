@@ -159,12 +159,17 @@ type StartInput = {
   email?: string;
   phone?: string;
   terms_accepted?: boolean;
+  /** Accès immédiat au contenu numérique et renonciation au droit de rétractation : case à part (10/12). */
+  waiver_accepted?: boolean;
   age_confirmed?: boolean;
   independence_acknowledged?: boolean;
   marketing_opt_in?: boolean;
   sms_opt_in?: boolean;
   utm?: Record<string, string>;
   locale?: string;
+  /** 'company' : achat au tarif entreprise (10/12), sans école, avec le nom de l'organisation. */
+  offer?: string;
+  organization?: string;
 };
 
 export async function startRegistration(input: StartInput) {
@@ -178,13 +183,24 @@ export async function startRegistration(input: StartInput) {
   if (!first) errors.first_name = 'Enter your first name.';
   if (!last) errors.last_name = 'Enter your last name.';
   if (!EMAIL_RE.test(email)) errors.email = 'Enter a valid email address.';
+  // Tarif entreprise (10/12) : le même programme, payé au tarif entreprise affiché sur la page de vente. Pas d'école à
+  // choisir ni de déclaration d'étudiant, mais le nom de l'entreprise. Le paiement et la confirmation sont les mêmes.
+  const company = input.offer === 'company';
+  const organization = company ? (input.organization ?? '').trim().slice(0, 200) : '';
   if (!input.terms_accepted) errors.terms_accepted = 'Accept the program terms to continue.';
-  if (!input.independence_acknowledged) errors.independence_acknowledged = 'Tick this box to continue.';
+  // Les cases sont vérifiées ici, pas seulement dans le navigateur (10/12) : rien n'est enregistré « coché » sans l'être.
+  if (!input.waiver_accepted) errors.waiver_accepted = 'Tick this box to continue.';
+  if (company) {
+    if (!organization) errors.organization = 'Enter the name of your company.';
+  } else {
+    if (!input.age_confirmed) errors.age_confirmed = 'Confirm that you are a student.';
+    if (!input.independence_acknowledged) errors.independence_acknowledged = 'Tick this box to continue.';
+  }
 
-  const [uni] = input.university_id
+  const [uni] = !company && input.university_id
     ? await sql('select * from universities where id = $1 and active', [input.university_id])
     : [];
-  if (!uni) errors.university_id = 'Select your university.';
+  if (!company && !uni) errors.university_id = 'Select your university.';
   if (Object.keys(errors).length) return { result: 'invalid' as const, errors };
 
   const intake = await publicIntake();
@@ -205,10 +221,11 @@ export async function startRegistration(input: StartInput) {
   );
 
   const domain = email.split('@')[1];
-  const domains: string[] = uni.email_domains ?? [];
-  const mismatch = domains.length > 0 && !domains.some((d) => domain === d || domain.endsWith(`.${d}`));
+  const domains: string[] = uni?.email_domains ?? [];
+  const mismatch = !company && domains.length > 0 && !domains.some((d) => domain === d || domain.endsWith(`.${d}`));
 
   const price = pricingFor(locale);
+  const amountCents = company ? price.corporateCents : price.priceCents;
   const id = randomUUID();
   const token = randomBytes(24).toString('base64url');
   const ref = reference();
@@ -218,12 +235,14 @@ export async function startRegistration(input: StartInput) {
     `insert into registrations (
        id, reference, client_token, intake_id, university_id, first_name, last_name, email, phone,
        email_domain_mismatch, terms_accepted, age_confirmed, independence_acknowledged,
-       marketing_opt_in, sms_opt_in, terms_version, currency, amount_cents, status, hold_expires_at, utm, locale, program
-     ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,true,true,true,$11,$12,$13,$14,$15,'held',$16,$17,$18,$19)`,
+       marketing_opt_in, sms_opt_in, terms_version, currency, amount_cents, status, hold_expires_at, utm, locale, program,
+       organization, waiver_accepted_at
+     ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,true,$20,$20,$11,$12,$13,$14,$15,'held',$16,$17,$18,$19,$21,now())`,
     [
-      id, ref, token, intake.intake_id, uni.id, first, last, email, phone,
+      id, ref, token, intake.intake_id, uni?.id ?? null, first, last, email, phone,
       mismatch, Boolean(input.marketing_opt_in), Boolean(input.sms_opt_in), TERMS_VERSION,
-      price.currency, price.priceCents, holdExpiresAt.toISOString(), JSON.stringify(input.utm ?? {}), locale, STUDENT_PROGRAM,
+      price.currency, amountCents, holdExpiresAt.toISOString(), JSON.stringify(input.utm ?? {}), locale, STUDENT_PROGRAM,
+      !company, organization,
     ],
   );
 
@@ -236,11 +255,12 @@ export async function startRegistration(input: StartInput) {
     summary: {
       name: `${first} ${last}`,
       email,
-      university: uni.name as string,
+      university: (uni?.name as string) ?? '',
+      organization,
       intake: intake.name,
       starts_at: intake.starts_at,
       currency: price.currency,
-      amount_cents: price.priceCents,
+      amount_cents: amountCents,
       corporate_cents: price.corporateCents,
     },
   };
@@ -291,7 +311,7 @@ export async function createCheckout(input: { registration_id?: string; client_t
     const payment = await createPayment({
       amountCents: r.amount_cents,
       currency: r.currency,
-      description: `The AI Certification ${programBySlug(r.program)?.title ?? (r.program === STUDENT_PROGRAM ? 'AI for students' : 'certification')} ${r.reference}`,
+      description: `The AI Certification ${programBySlug(r.program)?.title ?? (r.program === STUDENT_PROGRAM ? (r.organization ? 'AI at work, company rate' : 'AI for students') : 'certification')} ${r.reference}`,
       redirectUrl,
       // Giving up on the Stripe page: back to the confirmation page, which then offers to try again.
       cancelUrl: `${redirectUrl}&canceled=1`,
@@ -360,7 +380,7 @@ export async function registrationStatus(input: { registration_id?: string; clie
     status: holdOver ? 'expired' : (r.status as string),
     reference: r.reference as string,
     // Where "Try again" leads: the student offer, or the page of the certification bought.
-    retry_path: r.program && r.program !== STUDENT_PROGRAM ? `/certifications/${r.program}/enroll` : null,
+    retry_path: r.program && r.program !== STUDENT_PROGRAM ? `/certifications/${r.program}/enroll` : r.organization ? `/register?lang=${r.locale}&offer=company` : null,
     email_domain_mismatch: Boolean(r.email_domain_mismatch),
     // Paid and no password yet: the confirmation page lets the buyer choose one right away.
     needs_password: r.status === 'paid' && Boolean(buyer?.needs),
@@ -480,6 +500,7 @@ async function onPaid(registrationId: string) {
     reference: r.reference,
     university: r.university_name,
     certification: programBySlug(r.program)?.title ?? null,
+    organization: (r.organization as string) || null,
     startsAt: new Date(r.starts_at).toISOString(),
     amount,
     locale,
@@ -528,6 +549,7 @@ export async function startPurchase(input: {
   email?: string;
   organization?: string;
   terms_accepted?: boolean;
+  waiver_accepted?: boolean;
   age_confirmed?: boolean;
   marketing_opt_in?: boolean;
   utm?: Record<string, string>;
@@ -544,6 +566,7 @@ export async function startPurchase(input: {
   if (!last) errors.last_name = 'Enter your last name.';
   if (!EMAIL_RE.test(email)) errors.email = 'Enter a valid email address.';
   if (!input.terms_accepted) errors.terms_accepted = 'Accept the terms to continue.';
+  if (!input.waiver_accepted) errors.waiver_accepted = 'Tick this box to continue.';
   if (Object.keys(errors).length || !program) return { result: 'invalid' as const, errors };
 
   const intake = await publicIntake();
@@ -569,8 +592,8 @@ export async function startPurchase(input: {
        id, reference, client_token, intake_id, university_id, first_name, last_name, email, phone,
        email_domain_mismatch, terms_accepted, age_confirmed, independence_acknowledged,
        marketing_opt_in, sms_opt_in, terms_version, currency, amount_cents, status, hold_expires_at, utm, locale,
-       program, organization
-     ) values ($1,$2,$3,$4,null,$5,$6,$7,'',false,true,true,false,$8,false,$9,$10,$11,'held',$12,$13,'en-us',$14,$15)`,
+       program, organization, waiver_accepted_at
+     ) values ($1,$2,$3,$4,null,$5,$6,$7,'',false,true,true,false,$8,false,$9,$10,$11,'held',$12,$13,'en-us',$14,$15,now())`,
     [
       id, ref, token, intake.intake_id, first, last, email, Boolean(input.marketing_opt_in), TERMS_VERSION,
       PROGRAM_CURRENCY, PROGRAM_PRICE_CENTS, holdExpiresAt.toISOString(), JSON.stringify(input.utm ?? {}),

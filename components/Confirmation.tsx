@@ -39,7 +39,7 @@ export default function Confirmation({ locale, studentModules = 0 }: { locale: L
       // Payment confirmation can take a few seconds to reach us.
       if (res?.status === 'held' && !canceled && tries++ < 20) timer = setTimeout(check, 3000);
       if (res?.status === 'paid') {
-        try { sessionStorage.removeItem('theaicert_reservation'); } catch {}
+        try { sessionStorage.removeItem('theaicert_reservation'); sessionStorage.removeItem('theaicert_reservation_company'); } catch {}
       }
     }
     check();

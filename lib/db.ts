@@ -125,6 +125,9 @@ create unique index if not exists users_username on users (username) where usern
 alter table registrations alter column university_id drop not null;
 alter table registrations add column if not exists program text not null default 'student-ai';
 alter table registrations add column if not exists organization text not null default '';
+-- Renonciation au droit de rétractation (10/12, audit juridique) : case à part des conditions de vente, vérifiée par le
+-- serveur. La date et l'heure où elle a été cochée sont gardées ici (vide pour les inscriptions d'avant).
+alter table registrations add column if not exists waiver_accepted_at timestamptz;
 -- Set when the payment created the buyer's account (15/11): only then may the confirmation page set its first password.
 alter table registrations add column if not exists created_account boolean not null default false;
 -- A paid sale in another currency, in euro cents as Stripe credited it (19/11): the admin counts all revenue in euros.

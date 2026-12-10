@@ -9,12 +9,11 @@ type Props = {
   funding: string;
   taxLabel: string;
   status: 'open' | 'closed' | 'full' | null;
-  closesOn: string | null; // formatted date, only when registration is open
 };
 
 const svg = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
 
-export default function PriceCard({ locale, price, fullPrice, funding, taxLabel, status, closesOn }: Props) {
+export default function PriceCard({ locale, price, fullPrice, funding, taxLabel, status }: Props) {
   const t = dict(locale).price;
   const open = status === 'open';
   return (
@@ -24,6 +23,8 @@ export default function PriceCard({ locale, price, fullPrice, funding, taxLabel,
         <s className="pc-old">{fullPrice}</s>
         <span className="pc-std-note">{t.standardNote}</span>
       </div>
+      {/* Le tarif entreprise est un vrai tarif (10/12) : une entreprise peut le payer ici, par le même paiement. */}
+      {open && <p className="pc-company"><Link href={`${registerPath(locale)}&offer=company`}>{t.companyCta}</Link></p>}
 
       <div className="pc-fund">
         <span className="pc-gift">
@@ -52,7 +53,6 @@ export default function PriceCard({ locale, price, fullPrice, funding, taxLabel,
         {open ? t.ctaSeat : status === 'full' ? t.ctaFull : t.ctaClosed}
         <svg {...svg} width={20} height={20}><path d="M5 12h14M13 6l6 6-6 6" /></svg>
       </Link>
-      {open && closesOn && <p className="pc-left">{t.closesLine} {closesOn}</p>}
 
       <hr className="pc-rule" />
 

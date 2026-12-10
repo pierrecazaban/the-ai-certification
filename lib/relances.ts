@@ -31,6 +31,8 @@ export async function unfinishedRegistrations() {
        join intakes i on i.id = r.intake_id
        left join universities u on u.id = r.university_id
       where r.program = 'student-ai'
+        -- Achat au tarif entreprise (10/12) : pas de rappel étudiant, son lien ramènerait au formulaire des étudiants.
+        and r.organization = ''
         and r.status not in ('paid', 'refunded')
         and r.created_at > now() - interval '10 days'
         -- Remboursé (18/11) : comme un acheteur, on ne le relance jamais.

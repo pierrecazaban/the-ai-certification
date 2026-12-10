@@ -142,7 +142,8 @@ export async function simulatePassedExamAction(formData: FormData) {
 }
 
 /**
- * The Trustpilot screen of the certificate page (shown after a 5-star rating only): notes that it was seen, or that its
+ * The Trustpilot invitation of the certificate page (10/12: shown to every learner who left a review, whatever the
+ * rating, and never a condition of the certificate): notes that it was seen, or that its
  * button was clicked (23/11). Called from the browser, changes nothing else and never redirects. A click says the
  * learner opened Trustpilot, not that a review was posted there.
  */
@@ -154,38 +155,38 @@ export async function trustpilotEventAction(formData: FormData) {
   if (event === 'click') {
     await sql(
       `update certificates set tp_clicks = tp_clicks + 1, tp_clicked_at = coalesce(tp_clicked_at, now()), tp_shown_at = coalesce(tp_shown_at, now())
-        where user_id = $1 and program = $2 and rating = 5`,
+        where user_id = $1 and program = $2 and rating is not null`,
       [user.id, program],
     );
   } else if (event === 'shown') {
-    await sql(`update certificates set tp_shown_at = coalesce(tp_shown_at, now()) where user_id = $1 and program = $2 and rating = 5`, [user.id, program]);
+    await sql(`update certificates set tp_shown_at = coalesce(tp_shown_at, now()) where user_id = $1 and program = $2 and rating is not null`, [user.id, program]);
   } else if (event === 'done') {
     // End of the countdown (24/11): the step is passed even if the note of the click itself was lost. Not one more click.
     await sql(
       `update certificates set tp_clicked_at = coalesce(tp_clicked_at, now()), tp_shown_at = coalesce(tp_shown_at, now())
-        where user_id = $1 and program = $2 and rating = 5`,
+        where user_id = $1 and program = $2 and rating is not null`,
       [user.id, program],
     );
   }
 }
 
 /**
- * The learner rates the course before the certificate is shown (24/11, it used to open only the LinkedIn block):
+ * The learner may rate the course, under the certificate (10/12: optional, the certificate no longer waits for it):
  * 1 to 5 stars and a review of at least 25 characters.
  */
 export async function rateCertificateAction(formData: FormData) {
   const { user, progress, program, base } = await learner(formData);
   if (!progress.certificate) redirect(base);
   const rating = Number(formData.get('rating'));
-  if (!Number.isInteger(rating) || rating < 1 || rating > 5) redirect(`${base}/certificate?rate=missing#etape`);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) redirect(`${base}/certificate?rate=missing#avis`);
   const comment = String(formData.get('comment') ?? '').trim().slice(0, 2000);
   // Counted without the padding: 25 spaces are not a review.
-  if (comment.replace(/\s+/g, ' ').length < RATING_COMMENT_MIN) redirect(`${base}/certificate?rate=short#etape`);
+  if (comment.replace(/\s+/g, ' ').length < RATING_COMMENT_MIN) redirect(`${base}/certificate?rate=short#avis`);
   await sql(
     `update certificates set rating = $3, rating_comment = $4, rated_at = now() where user_id = $1 and program = $2`,
     [user.id, program, rating, comment],
   );
-  redirect(`${base}/certificate?rated=1#etape`);
+  redirect(`${base}/certificate?rated=1#avis`);
 }
 
 /**
@@ -197,7 +198,6 @@ export async function ambassadorAnswerAction(formData: FormData) {
   const cert = progress.certificate;
   if (!cert) redirect(base);
   const back = `${base}/certificate`;
-  if (cert.rating == null) redirect(back);
   const interested = formData.get('answer') === 'yes';
   const field = (k: string, max: number) => String(formData.get(k) ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
   const network = field('network', 20);
@@ -216,7 +216,7 @@ export async function ambassadorAnswerAction(formData: FormData) {
         `${cert.holder_name} (${user.email}) vient d’obtenir son certificat et veut devenir ambassadeur.`,
         `${leadNetworkLabel(network)} : ${handle}${link && link !== handle ? `\n${link}` : ''}`,
         schools ? `Écoles citées : ${schools}` : '',
-        `Note donnée à la formation : ${cert.rating}/5`,
+        cert.rating != null ? `Note donnée à la formation : ${cert.rating}/5` : '',
         'À retrouver dans l’admin, onglet Prospection, tableau « Certifiés intéressés ».',
       ].filter(Boolean),
       linkedin: network === 'linkedin' && link ? link : undefined,

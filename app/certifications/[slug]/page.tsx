@@ -17,7 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${p.title} certification | The AI Certification`, description: p.description, alternates: { canonical: `/certifications/${p.slug}` } };
 }
 
-const date = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 
 export default async function CertificationPage({ params }: Props) {
   const p = programBySlug((await params).slug);
@@ -59,11 +58,6 @@ export default async function CertificationPage({ params }: Props) {
                 <li>Final exam and verifiable certificate</li>
                 <li>6 months of access</li>
               </ul>
-              {available && intake && open && (
-                <dl className="pass-dates">
-                  <div><dt>Registration closes</dt><dd>{date(intake.registration_deadline)}</dd></div>
-                </dl>
-              )}
               {!available ? (
                 <>
                   <p className="pass-closed">We are finishing this certification. Leave your email and we will tell you when it opens.</p>

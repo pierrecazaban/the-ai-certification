@@ -2,8 +2,8 @@ import { rateCertificateAction } from '@/lib/learnActions';
 import type { LearnDict } from '@/lib/i18n/learn';
 import { RATING_COMMENT_MIN } from '@/lib/rating';
 
-// Asked before the "add to LinkedIn" block: a 1-5 star rating and a review of at least 25 characters, both required
-// (23/11: the comment could stay empty, and most did).
+// Asked under the certificate, and optional (10/12: the certificate no longer waits for it). When the learner does
+// rate: 1-5 stars and a review of at least 25 characters, both required (23/11: the comment could stay empty).
 // The stars are radio buttons: listed 5 → 1 and shown reversed, so CSS can light up a star and those before it.
 export default function RateCertificate({ program, l, missing, short }: { program: string; l: LearnDict; missing: boolean; short: boolean }) {
   return (

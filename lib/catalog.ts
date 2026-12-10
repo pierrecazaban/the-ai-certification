@@ -29,13 +29,15 @@ export const PROGRAMS: Program[] = [
   {
     slug: 'ai-at-work', title: 'AI for students', area: 'Students', group: 'Artificial intelligence',
     text: 'Build an AI agent that does a real job for you, and earn a certificate employers can check.',
-    tags: ['3 modules', 'About 2 hours', 'No code', 'Student rate'],
+    tags: ['4 modules', 'About 3 hours', 'No code', 'Student rate'],
     description: 'Learn how AI is really used at work and build your own AI agent that performs a real task you define, without writing code.',
-    outcomes: ['Know what AI can and cannot do at work', 'Write prompts that produce useful results', 'Connect AI to your documents and daily workflows', 'Build, test and fix a working AI agent'],
+    outcomes: ['Know what an AI model can and cannot do, and why', 'Get reliable, structured answers grounded in your documents', 'Build an automated workflow with tool calls', 'Design, build and document an agent workflow for a real task'],
+    // 10/12 : aligné sur le cours livré en anglais et en français (version 2, 4 modules).
     modules: [
-      { title: 'Foundations', lessons: ['What AI can and can’t do at work', 'Prompts that actually deliver', 'Picking the right tool'] },
-      { title: 'Automation', lessons: ['Plugging AI into your documents and data', 'Building your first agent', 'Giving your agent a real job'] },
-      { title: 'Refine and ship', lessons: ['Testing your agent', 'Troubleshooting', 'Guided project walkthrough'] },
+      { title: 'How an AI model really works', lessons: ['From text to numbers: tokens and vectors', 'Weights, training and predicting the next word', 'Context, attention and limits'] },
+      { title: 'Making a model work reliably', lessons: ['Instructions and structured outputs', 'Connecting the model to your documents: RAG'] },
+      { title: 'Agents and automated workflows', lessons: ['Workflow, agent and tool calling', 'Building a workflow with Make', 'Security, personal data and costs'] },
+      { title: 'Job project: your agent workflow', lessons: ['Choosing your project and designing it well'] },
     ],
     kind: 'ai', color: '#17274C', logo: 'ai-tools.png', wide: true, href: '/school',
   },

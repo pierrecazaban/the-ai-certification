@@ -10,12 +10,15 @@ import { localeFromSearch } from '@/lib/requestLocale';
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  return { title: dict(await localeFromSearch(searchParams)).register.pageTitle };
+  const t = dict(await localeFromSearch(searchParams)).register;
+  return { title: (await searchParams).offer === 'company' ? t.companyPageTitle : t.pageTitle };
 }
 
 export default async function RegisterPage({ searchParams }: Props) {
   const locale = await localeFromSearch(searchParams);
   const sp = await searchParams;
+  // Tarif entreprise (10/12) : /register?offer=company, lié depuis la carte de prix de la page de vente.
+  const company = sp.offer === 'company';
   const [universities, intake, pre] = await Promise.all([
     listUniversities(),
     publicIntake().catch(() => null),
@@ -31,7 +34,7 @@ export default async function RegisterPage({ searchParams }: Props) {
       <Header locale={locale} minimal />
       <main id="main" className="register hero-bands">
         <div className="container">
-          <RegisterFlow locale={locale} initialUniversities={universities as University[]} initialIntake={initialIntake} prefill={pre && !pre.paidUrl ? pre.fields : null} />
+          <RegisterFlow locale={locale} initialUniversities={universities as University[]} initialIntake={initialIntake} prefill={pre && !pre.paidUrl ? pre.fields : null} company={company} />
         </div>
       </main>
     </div>

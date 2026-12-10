@@ -20,9 +20,10 @@ export const metadata: Metadata = { title: 'The AI Certification', robots: { ind
 const base = () => siteUrl();
 
 // The learner's certificate: printable, with a one-click "add to LinkedIn" and the fields to copy.
-// Since 24/11 it comes at the end of a short path, one step on screen at a time, decided here on the server:
-// rate the course (stars and a review) → Trustpilot (5 stars only, until its button was clicked) → "become an
-// ambassador?" (asked once per learner) → the certificate and LinkedIn. Nothing of the certificate is sent before.
+// 10/12 (audit juridique) : le certificat est délivré dès la réussite de l'examen, sans condition d'avis. Avant, il
+// n'apparaissait qu'après une note et un avis, et seuls les 5 étoiles étaient envoyés sur Trustpilot (avis triés =
+// pratique trompeuse). Désormais : la question « devenir ambassadeur ? » (une fois, un clic pour refuser), puis le
+// certificat. L'avis est demandé sous le certificat, facultatif, et Trustpilot est proposé à tous, quelle que soit la note.
 type Props = { params: Promise<{ program: string }>; searchParams: Promise<{ rate?: string; rated?: string; amb?: string }> };
 
 export default async function CertificatePage({ params, searchParams }: Props) {
@@ -36,11 +37,7 @@ export default async function CertificatePage({ params, searchParams }: Props) {
 
   // An ambassador is not asked whether they want to become one; an admin is, to test the path.
   const asked = user.role !== 'ambassador';
-  const step: 'rate' | 'trustpilot' | 'ambassador' | 'certificate' =
-    cert.rating == null ? 'rate'
-    : Number(cert.rating) === 5 && !cert.tp_clicked_at ? 'trustpilot'
-    : asked && !(await getLead(user.id)) ? 'ambassador'
-    : 'certificate';
+  const step: 'ambassador' | 'certificate' = asked && !(await getLead(user.id)) ? 'ambassador' : 'certificate';
 
   const header = (title: string, lead: string) => (
     <>
@@ -64,31 +61,13 @@ export default async function CertificatePage({ params, searchParams }: Props) {
           <div className="container" style={{ maxWidth: 900 }}>
             {header(l.certLockedTitle, l.certLockedLead)}
             <div id="etape" className="cert-step">
-              {step === 'rate' ? (
-                <div className="space-module">
-                  <p>{l.rateLead}</p>
-                  <RateCertificate program={program} l={l} missing={query.rate === 'missing'} short={query.rate === 'short'} />
-                </div>
-              ) : (
-                <>
-                  {query.rated === '1' && <p className="help" role="status">{l.rateThanks}</p>}
-                  {/* Étape Trustpilot seulement pour une note de 5/5 (23/11, choix de l'owner informé des modalités). */}
-                  {step === 'trustpilot' ? (
-                    <CertifyFinish
-                      t={{ title: l.trustpilotTitle, button: l.trustpilotButton, copyBtn: l.trustpilotCopyBtn, copied: l.trustpilotCopied, thanks: l.trustpilotThanks, next: l.rateSubmit }}
-                      domain={SITE_DOMAIN} comment={cert.rating_comment ?? ''} program={program}
-                    />
-                  ) : (
-                    <AmbassadorAsk
-                      t={{
-                        title: l.ambTitle, pitch: l.ambPitch, offer: l.ambOffer(rate), yes: l.ambYes, no: l.ambNo, network: l.ambNetwork, handle: l.ambHandle,
-                        handlePlaceholder: l.ambHandlePlaceholder, schools: l.ambSchools, submit: l.ambSubmit, missing: l.ambMissing, note: l.ambNote,
-                      }}
-                      program={program} missing={query.amb === 'missing'}
-                    />
-                  )}
-                </>
-              )}
+              <AmbassadorAsk
+                t={{
+                  title: l.ambTitle, pitch: l.ambPitch, offer: l.ambOffer(rate), yes: l.ambYes, no: l.ambNo, network: l.ambNetwork, handle: l.ambHandle,
+                  handlePlaceholder: l.ambHandlePlaceholder, schools: l.ambSchools, submit: l.ambSubmit, missing: l.ambMissing, note: l.ambNote,
+                }}
+                program={program} missing={query.amb === 'missing'}
+              />
             </div>
           </div>
         </main>
@@ -141,6 +120,27 @@ export default async function CertificatePage({ params, searchParams }: Props) {
               </dl>
             </div>
             <p className="help">{l.linkedinPost}</p>
+          </section>
+
+          {/* Avis facultatif, après le certificat. Trustpilot : même invitation pour tous ceux qui ont laissé un avis. */}
+          <section id="avis" className="space-module no-print">
+            <h2>{l.reviewTitle}</h2>
+            {cert.rating == null ? (
+              <>
+                <p>{l.rateLead}</p>
+                <RateCertificate program={program} l={l} missing={query.rate === 'missing'} short={query.rate === 'short'} />
+              </>
+            ) : (
+              <>
+                <p className="help" role="status">{l.rateThanks}</p>
+                {!cert.tp_clicked_at && (
+                  <CertifyFinish
+                    t={{ title: l.trustpilotTitle, button: l.trustpilotButton, copyBtn: l.trustpilotCopyBtn, copied: l.trustpilotCopied, thanks: l.trustpilotThanks }}
+                    domain={SITE_DOMAIN} comment={cert.rating_comment ?? ''} program={program}
+                  />
+                )}
+              </>
+            )}
           </section>
         </div>
       </main>

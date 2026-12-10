@@ -2053,6 +2053,9 @@ main > section.section-dark + section::before, main > section + section.section-
 .pc-std { display: flex; align-items: center; gap: 16px; margin-top: 6px; }
 .pc-old { font-size: clamp(46px, 9vw, 64px); font-weight: 800; letter-spacing: -2px; line-height: 1.05; color: var(--pc-gray); text-decoration: line-through; text-decoration-thickness: 3px; }
 .pc-std-note { font-size: 15px; line-height: 1.35; color: var(--pc-gray); max-width: 15ch; }
+/* Lien « payer le tarif entreprise » sous le tarif (10/12). */
+.pc-company { margin: 8px 0 0; font-size: 14px; line-height: 1.35; }
+.pc-company a { color: var(--pc-navy); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .pc-fund { display: flex; align-items: center; gap: 14px; margin-top: 22px; padding: 16px 18px; background: #E8ECF4; border-radius: 14px; }
 .pc-gift { flex: 0 0 48px; height: 48px; border-radius: 50%; background: #fff; display: grid; place-items: center; color: var(--pc-navy); }
 .pc-fund-text { flex: 1; display: grid; gap: 4px; min-width: 0; }

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/lib/client';
 import { dict } from '@/lib/i18n';
-import { formatDate, formatMoney, homePath, LOCALES, type Locale } from '@/lib/locales';
+import { formatMoney, homePath, registerPath, type Locale } from '@/lib/locales';
 import WaitlistForm from './WaitlistForm';
 import Spinner from '@/components/Spinner';
 
@@ -22,6 +22,7 @@ type Summary = {
   name: string;
   email: string;
   university: string;
+  organization?: string;
   intake: string;
   starts_at: string;
   currency: string;
@@ -39,6 +40,8 @@ type Reservation = {
 type FieldError = keyof ReturnType<typeof dict>['register']['errors'];
 
 const STORE = 'theaicert_reservation';
+// Achat au tarif entreprise (10/12) : sa réservation en cours est gardée à part de celle d'un étudiant.
+const STORE_COMPANY = 'theaicert_reservation_company';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function utmParams() {
@@ -53,10 +56,13 @@ function utmParams() {
 // The page loads the schools and the cohort on the server, so the first step shows complete at once.
 type Prefill = { first_name: string; last_name: string; email: string; phone: string; university_id: string };
 
-export default function RegisterFlow({ locale, initialUniversities, initialIntake, prefill = null }: { locale: Locale; initialUniversities: University[]; initialIntake: Intake | null; prefill?: Prefill | null }) {
+// `company` (10/12) : le même parcours au tarif entreprise affiché sur la page de vente. L'étape 1 demande le nom de
+// l'entreprise au lieu de l'école, et les cases « je suis étudiant » et « indépendant de mon école » ne sont pas posées.
+export default function RegisterFlow({ locale, initialUniversities, initialIntake, prefill = null, company = false }: { locale: Locale; initialUniversities: University[]; initialIntake: Intake | null; prefill?: Prefill | null; company?: boolean }) {
   const t = dict(locale).register;
+  const store = company ? STORE_COMPANY : STORE;
   // Back from a reminder: the details step, already filled in (school, name, email, phone).
-  const known = prefill && initialUniversities.some((u) => u.id === prefill.university_id) ? prefill : null;
+  const known = !company && prefill && initialUniversities.some((u) => u.id === prefill.university_id) ? prefill : null;
   const [step, setStep] = useState(known ? 2 : 1);
   // Each step is an entry in the browser history (?step=2…), so the back button and the iPhone back swipe
   // return to the previous step instead of leaving the form. Each step also starts at the top of the page.
@@ -99,8 +105,11 @@ export default function RegisterFlow({ locale, initialUniversities, initialIntak
   const [uniId, setUniId] = useState(known?.university_id ?? '');
   const [notListed, setNotListed] = useState(false);
   const [form, setForm] = useState({ first_name: known?.first_name ?? '', last_name: known?.last_name ?? '', email: known?.email ?? '', phone: known?.phone ?? '' });
+  const [organization, setOrganization] = useState('');
   const [checks, setChecks] = useState({
     terms_accepted: false,
+    // Accès immédiat et renonciation au droit de rétractation : case à part des conditions de vente (10/12).
+    waiver_accepted: false,
     age_confirmed: false,
     independence_acknowledged: false,
     marketing_opt_in: false,
@@ -114,13 +123,13 @@ export default function RegisterFlow({ locale, initialUniversities, initialIntak
 
   useEffect(() => {
     try {
-      const saved = JSON.parse(sessionStorage.getItem(STORE) ?? 'null') as Reservation | null;
+      const saved = JSON.parse(sessionStorage.getItem(store) ?? 'null') as Reservation | null;
       if (saved && saved.locale === locale && new Date(saved.hold_expires_at) > new Date()) {
         setReservation(saved);
         setStep(4);
       }
     } catch {}
-  }, [locale]);
+  }, [locale, store]);
 
   const uni = universities.find((u) => u.id === uniId);
   // Email in two parts when the school's domain is known: the student types the start, the domain stays fixed
@@ -182,12 +191,15 @@ export default function RegisterFlow({ locale, initialUniversities, initialIntak
     setErrors({});
     setBanner('');
     setBusy(true);
-    const res = await api('start_registration', { ...form, ...checks, university_id: uniId, utm: utmParams(), locale }).catch(() => null);
+    const res = await api('start_registration', {
+      ...form, ...checks, utm: utmParams(), locale,
+      ...(company ? { offer: 'company', organization: organization.trim() } : { university_id: uniId }),
+    }).catch(() => null);
     setBusy(false);
     if (!res) return setBanner(t.errors.couldNotSave);
     if (res.result === 'ok') {
       const r: Reservation = { ...res, locale };
-      try { sessionStorage.setItem(STORE, JSON.stringify(r)); } catch {}
+      try { sessionStorage.setItem(store, JSON.stringify(r)); } catch {}
       setReservation(r);
       setStep(4);
     } else if (res.result === 'invalid') {
@@ -196,7 +208,7 @@ export default function RegisterFlow({ locale, initialUniversities, initialIntak
       setErrors(e);
       setBanner(t.errors.check);
       if (e.first_name || e.last_name || e.email) setStep(2);
-      else if (e.university_id) setStep(1);
+      else if (e.university_id || e.organization) setStep(1);
     } else if (res.result === 'already_registered') setOutcome('already');
     else if (res.result === 'full') setOutcome('full');
     else if (res.result === 'closed') setOutcome('closed');
@@ -205,7 +217,7 @@ export default function RegisterFlow({ locale, initialUniversities, initialIntak
   }
 
   function restart() {
-    try { sessionStorage.removeItem(STORE); } catch {}
+    try { sessionStorage.removeItem(store); } catch {}
     setReservation(null);
     setStep(3);
   }
@@ -236,6 +248,7 @@ export default function RegisterFlow({ locale, initialUniversities, initialIntak
   const tax = intake.pricing.vatExempt ? dict(locale).tax.exempt : dict(locale).tax.included;
   const price = money(intake.pricing.priceCents);
   const q = `?lang=${locale}`;
+  const canPay = checks.terms_accepted && checks.waiver_accepted && (company || (checks.age_confirmed && checks.independence_acknowledged));
 
   return (
     <div className="register-card">
@@ -244,7 +257,25 @@ export default function RegisterFlow({ locale, initialUniversities, initialIntak
       </ol>
       {banner && <p className="alert" role="alert">{banner}</p>}
 
-      {step === 1 && (
+      {step === 1 && company && (
+        <div className="form">
+          <p style={{ margin: 0 }}><Link className="linklike" href={homePath(locale)}>← {t.back}</Link></p>
+          <span className="eyebrow">{t.stepOf(1)}</span>
+          <h1>{t.companyTitle}</h1>
+          <p className="help">{t.companyHelp}</p>
+          <div className="field">
+            <label htmlFor="organization">{t.organization}</label>
+            <input id="organization" autoComplete="organization" maxLength={200} value={organization} onChange={(e) => setOrganization(e.target.value)} aria-invalid={!!errors.organization} />
+            {err('organization')}
+          </div>
+          <div className="row-actions">
+            <Link className="linklike" href={registerPath(locale)}>{t.studentLink}</Link>
+            <button type="button" className="btn btn-green" disabled={!organization.trim()} onClick={() => setStep(2)}>{t.continue}</button>
+          </div>
+        </div>
+      )}
+
+      {step === 1 && !company && (
         <div className="form">
           <p style={{ margin: 0 }}><Link className="linklike" href={homePath(locale)}>← {t.back}</Link></p>
           <span className="eyebrow">{t.stepOf(1)}</span>
@@ -311,7 +342,7 @@ export default function RegisterFlow({ locale, initialUniversities, initialIntak
             </div>
           </div>
           <div className="field">
-            <label htmlFor="email">{t.email}</label>
+            <label htmlFor="email">{company ? t.companyEmail : t.email}</label>
             {splitEmail ? (
               <div className={`email-split${errors.email ? ' is-invalid' : ''}`}>
                 <input id="email" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" placeholder={t.emailLocal} value={emailLocal} onChange={(e) => typeLocal(e.target.value)} aria-invalid={!!errors.email} aria-describedby="email-help" />
@@ -334,7 +365,7 @@ export default function RegisterFlow({ locale, initialUniversities, initialIntak
               <input id="email" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="email" value={form.email} onChange={set('email')} aria-invalid={!!errors.email} aria-describedby="email-help" />
             )}
             <p className="help" id="email-help">
-              {uni?.email_domains.length
+              {company ? t.companyEmailHelp : uni?.email_domains.length
                 ? t.emailHelpDomains(uni.short_name || uni.name, uni.email_domains.map((d) => `@${d}`).join(', '))
                 : t.emailHelp}
               {splitEmail && <> <button type="button" className="linklike email-other" onClick={() => { setCustomEmail(true); setForm((f) => ({ ...f, email: '' })); }}>{t.emailOther}</button></>}
@@ -357,10 +388,10 @@ export default function RegisterFlow({ locale, initialUniversities, initialIntak
           <span className="eyebrow">{t.stepOf(3)}</span>
           <h1>{t.confirmTitle}</h1>
           <div className="summary">
-            <span className="badge">{t.badge}</span>{' '}
-            <strong style={{ color: 'var(--navy)' }}>{t.fundedBy}</strong>
+            <span className="badge">{company ? t.companyBadge : t.badge}</span>
+            {!company && <>{' '}<strong style={{ color: 'var(--navy)' }}>{t.fundedBy}</strong></>}
             <p style={{ margin: '12px 0 0', fontSize: 15, color: 'var(--muted)' }}>
-              {t.fundingText(money(intake.pricing.corporateCents), money(intake.pricing.fundingCents), price, tax)}
+              {company ? t.companyText(money(intake.pricing.corporateCents), tax) : t.fundingText(money(intake.pricing.corporateCents), money(intake.pricing.fundingCents), price, tax)}
             </p>
           </div>
           <label className="check">
@@ -374,16 +405,26 @@ export default function RegisterFlow({ locale, initialUniversities, initialIntak
             </span>
           </label>
           {err('terms_accepted')}
+          {/* Renonciation au droit de rétractation : une case à elle seule, que le serveur vérifie et date (10/12). */}
           <label className="check">
-            <input type="checkbox" checked={checks.age_confirmed} onChange={tick('age_confirmed')} />
-            <span>{t.age(uni?.name ?? t.myUniversity)}</span>
+            <input type="checkbox" checked={checks.waiver_accepted} onChange={tick('waiver_accepted')} />
+            <span>{t.waiver}</span>
           </label>
-          {err('age_confirmed')}
-          <label className="check">
-            <input type="checkbox" checked={checks.independence_acknowledged} onChange={tick('independence_acknowledged')} />
-            <span>{t.independence}</span>
-          </label>
-          {err('independence_acknowledged')}
+          {err('waiver_accepted')}
+          {!company && (
+            <>
+              <label className="check">
+                <input type="checkbox" checked={checks.age_confirmed} onChange={tick('age_confirmed')} />
+                <span>{t.age(uni?.name ?? t.myUniversity)}</span>
+              </label>
+              {err('age_confirmed')}
+              <label className="check">
+                <input type="checkbox" checked={checks.independence_acknowledged} onChange={tick('independence_acknowledged')} />
+                <span>{t.independence}</span>
+              </label>
+              {err('independence_acknowledged')}
+            </>
+          )}
           <label className="check">
             <input type="checkbox" checked={checks.marketing_opt_in} onChange={tick('marketing_opt_in')} />
             <span>{t.marketing}</span>
@@ -397,7 +438,7 @@ export default function RegisterFlow({ locale, initialUniversities, initialIntak
             <button
               type="button"
               className="btn btn-green"
-              disabled={busy || !checks.terms_accepted || !checks.age_confirmed || !checks.independence_acknowledged}
+              disabled={busy || !canPay}
               onClick={submit}
             >
               {busy ? <><Spinner />{t.reserving}</> : t.reserve}
@@ -406,12 +447,12 @@ export default function RegisterFlow({ locale, initialUniversities, initialIntak
         </div>
       )}
 
-      {step === 4 && reservation && <Payment locale={locale} reservation={reservation} tax={tax} onBack={restart} />}
+      {step === 4 && reservation && <Payment locale={locale} reservation={reservation} tax={tax} onBack={restart} company={company} />}
     </div>
   );
 }
 
-function Payment({ locale, reservation, tax, onBack }: { locale: Locale; reservation: Reservation; tax: string; onBack: () => void }) {
+function Payment({ locale, reservation, tax, onBack, company }: { locale: Locale; reservation: Reservation; tax: string; onBack: () => void; company: boolean }) {
   const t = dict(locale).register;
   const expires = useMemo(() => new Date(reservation.hold_expires_at), [reservation.hold_expires_at]);
   const [now, setNow] = useState(Date.now());
@@ -455,26 +496,30 @@ function Payment({ locale, reservation, tax, onBack }: { locale: Locale; reserva
   }
 
   const amount = money(s.amount_cents);
-  const time = expires.toLocaleTimeString(LOCALES[locale].intl, { hour: 'numeric', minute: '2-digit' });
-  const remaining = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   return (
     <div className="form">
       <span className="eyebrow">{t.stepOf(4)}</span>
       <h1>{t.payTitle}</h1>
       <div className="summary">
-        <span className="badge">{t.badge}</span>{' '}
-        <strong style={{ color: 'var(--navy)' }}>{t.fundedBy}</strong>
+        <span className="badge">{company ? t.companyBadge : t.badge}</span>
+        {!company && <>{' '}<strong style={{ color: 'var(--navy)' }}>{t.fundedBy}</strong></>}
         <p style={{ margin: '14px 0 0', fontWeight: 700 }}>{t.summary}</p>
         <dl>
           <div><dt>{t.name}</dt><dd>{s.name}</dd></div>
           <div><dt>Email</dt><dd>{s.email}</dd></div>
-          <div><dt>{t.university}</dt><dd>{s.university}</dd></div>
-          <div><dt>{t.programPrice}</dt><dd>{money(s.corporate_cents)}</dd></div>
-          <div><dt>{t.fundedBy}</dt><dd style={{ color: 'var(--green-dark)' }}>− {money(s.corporate_cents - s.amount_cents)}</dd></div>
+          {company ? (
+            <div><dt>{t.organization}</dt><dd>{s.organization}</dd></div>
+          ) : (
+            <>
+              <div><dt>{t.university}</dt><dd>{s.university}</dd></div>
+              <div><dt>{t.programPrice}</dt><dd>{money(s.corporate_cents)}</dd></div>
+              <div><dt>{t.fundedBy}</dt><dd style={{ color: 'var(--green-dark)' }}>− {money(s.corporate_cents - s.amount_cents)}</dd></div>
+            </>
+          )}
           <div><dt>{t.youPay}</dt><dd>{amount} · {tax}</dd></div>
         </dl>
       </div>
-      <p className="price-alert" role="timer" aria-live="off">{t.heldUntil(time, remaining)}</p>
+      {/* 10/12 (audit juridique) : plus de compte à rebours « place réservée jusqu'à… ». Aucune place n'était en jeu. */}
       {error && <p className="alert" role="alert">{error}</p>}
       <button type="button" className="btn btn-green" style={{ width: '100%' }} disabled={busy} onClick={pay}>
         {busy ? <><Spinner />{t.opening}</> : t.pay(amount)}

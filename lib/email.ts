@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from './db';
 import { company } from './company';
 import { member } from './i18n/member';
+import { dict } from './i18n';
 import { setting } from './settings';
 import { formatDate, LOCALES, type Locale } from './locales';
 import { siteUrl } from '@/lib/site';
@@ -162,12 +163,23 @@ export function sendConfirmationEmail(input: {
   reference: string;
   university?: string | null;
   certification?: string | null;
+  organization?: string | null;
   startsAt: string;
   amount: string;
   locale: Locale;
   registrationId: string;
 }) {
   const t = member(input.locale).email;
+  // 10/12 (audit juridique) : la confirmation rappelle, sur un support que l'acheteur garde, ce qu'il a acheté, qu'il a
+  // demandé l'accès immédiat et renoncé à son droit de rétractation (sans ce rappel écrit, la renonciation ne tient pas),
+  // où lire les conditions, et qui est le vendeur (nom, forme, SIREN, adresse, mention de TVA).
+  const course = input.certification ? '' : getCourse(STUDENT_PROGRAM, input.locale)?.title ?? '';
+  const vat = company.vatExempt ? ` ${dict(input.locale).tax.exempt}.` : '';
+  const legal = `<div style="border-top:1px solid #E1E5EC;margin:18px 0 0;padding:14px 0 0;font-size:12px;line-height:1.5;color:#4A5370">
+<p style="margin:0 0 8px">${esc(t.waiverRecall)}</p>
+<p style="margin:0 0 8px"><a href="${esc(`${base()}/terms?lang=${input.locale}`)}" style="color:#1F3A75">${esc(t.termsLink)}</a> · <a href="${esc(`${base()}/refund-policy?lang=${input.locale}`)}" style="color:#1F3A75">${esc(t.refundLink)}</a></p>
+<p style="margin:0">${esc(t.seller(company.name, company.legalForm, company.siren, company.address))}${esc(vat)}</p>
+</div>`;
   const row = (k: string, v: string, last = false) =>
     `<tr><td style="padding:10px 0;color:#4A5370;${last ? '' : 'border-bottom:1px solid #E1E5EC'}">${esc(k)}</td><td style="padding:10px 0;text-align:right;font-weight:700;${last ? '' : 'border-bottom:1px solid #E1E5EC'}">${esc(v)}</td></tr>`;
   const html = layout(
@@ -175,10 +187,10 @@ export function sendConfirmationEmail(input: {
     `<p style="margin:0 0 12px"><span style="display:inline-block;background:#EAEFF8;color:#1F3A75;font-weight:700;font-size:13px;padding:6px 12px;border-radius:999px">&#10003; ${esc(t.confirmBadge)}</span></p>
 <p style="font-size:24px;line-height:1.25;font-weight:800;margin:0 0 20px">${esc(t.confirmIntro(input.name))}</p>
 <div style="background:#F7F8FA;border-radius:14px;padding:6px 18px">
-<table style="width:100%;border-collapse:collapse;font-size:14px">${row(t.reference, input.reference)}${input.certification ? row('Certification', input.certification) : ''}${input.university ? row(t.university, input.university) : ''}${row(t.paid, input.amount, true)}</table>
+<table style="width:100%;border-collapse:collapse;font-size:14px">${row(t.reference, input.reference)}${input.certification ? row('Certification', input.certification) : ''}${course ? row(t.course, course) : ''}${input.university ? row(t.university, input.university) : ''}${input.organization ? row(t.organization, input.organization) : ''}${row(t.paid, input.amount, true)}</table>
 </div>
 ${input.certification ? '' : planHtml(input.locale)}<p style="font-size:15px;line-height:1.5;margin:22px 0 0">${esc(t.confirmNext)}</p>${button(`${base()}/login?lang=${input.locale}`, t.spaceButton)}
-<p style="font-size:12px;color:#4A5370;margin:0;text-align:center">${esc(t.receipt)}</p>`,
+<p style="font-size:12px;color:#4A5370;margin:0;text-align:center">${esc(t.receipt)}</p>${legal}`,
   );
   return send({ to: input.to, subject: t.confirmSubject(input.reference), html, kind: 'confirmation', locale: input.locale, registrationId: input.registrationId });
 }
@@ -271,51 +283,48 @@ export async function sendFinishNudgeEmail(input: { to: string; firstName: strin
 }
 
 // Rappel de paiement (23/11) : une inscription commencée, pas payée. Remplace les relances que Smart Mail envoyait depuis
-// la boîte de l'ambassadeur. Étape 1 : il ne manque que le paiement. Étape 2 : la veille de la clôture.
-type PayText = { subject: [string, string]; hello: (name: string) => string; line: [string, string]; body: [string, string]; closes: (day: string) => string; button: string; stop: string };
+// la boîte de l'ambassadeur. Un seul rappel par personne : il ne manque que le paiement.
+// 10/12 (audit juridique) : le rappel ne parle plus de date de fermeture des inscriptions. Cette date glissait chaque
+// jour, donc elle n'existait pas : l'annoncer était une fausse urgence. L'ancienne étape 2 (« ferment demain ») est retirée.
+type PayText = { subject: [string, string]; hello: (name: string) => string; line: [string, string]; body: [string, string]; button: string; stop: string };
 export const PAY_REMINDER_TEXT: Record<'fr' | 'en' | 'es' | 'it' | 'de', PayText> = {
   fr: {
-    subject: ['Ton inscription n’est pas terminée', 'Dernier rappel : les inscriptions ferment demain'],
+    subject: ['Ton inscription n’est pas terminée', 'Rappel : ton inscription n’est pas terminée'],
     hello: (n) => (n ? `Bonjour ${n},` : 'Bonjour,'),
-    line: ['Ta place n’est pas encore confirmée : il ne manque que le paiement.', 'Les inscriptions ferment demain soir : ta place n’est pas encore confirmée.'],
+    line: ['Ton inscription n’est pas encore confirmée : il ne manque que le paiement.', 'Ton inscription n’est pas encore confirmée : il ne manque que le paiement.'],
     body: ['Tes informations sont déjà remplies, il reste 2 minutes pour finaliser ton inscription à The AI Certification.', 'Il ne manque que le paiement. Tes informations sont déjà remplies, ça prend 2 minutes.'],
-    closes: (d) => `Les inscriptions ferment ${d}.`,
     button: 'Finaliser mon inscription',
     stop: 'Ne plus recevoir de rappel',
   },
   en: {
-    subject: ['Your registration isn’t finished', 'Last reminder: registration closes tomorrow'],
+    subject: ['Your registration isn’t finished', 'Reminder: your registration isn’t finished'],
     hello: (n) => (n ? `Hi ${n},` : 'Hi,'),
-    line: ['Your place isn’t confirmed yet: only the payment is missing.', 'Registration closes tomorrow night: your place isn’t confirmed yet.'],
+    line: ['Your registration isn’t confirmed yet: only the payment is missing.', 'Your registration isn’t confirmed yet: only the payment is missing.'],
     body: ['Your details are already filled in. It takes 2 minutes to finish registering for The AI Certification.', 'Only the payment is missing. Your details are already filled in, it takes 2 minutes.'],
-    closes: (d) => `Registration closes on ${d}.`,
     button: 'Finish my registration',
     stop: 'Stop reminders',
   },
   es: {
-    subject: ['Tu inscripción no está terminada', 'Último aviso: las inscripciones cierran mañana'],
+    subject: ['Tu inscripción no está terminada', 'Recordatorio: tu inscripción no está terminada'],
     hello: (n) => (n ? `Hola ${n}:` : 'Hola:'),
-    line: ['Tu plaza aún no está confirmada: solo falta el pago.', 'Las inscripciones cierran mañana por la noche: tu plaza aún no está confirmada.'],
+    line: ['Tu inscripción aún no está confirmada: solo falta el pago.', 'Tu inscripción aún no está confirmada: solo falta el pago.'],
     body: ['Tus datos ya están rellenados. Terminar tu inscripción en The AI Certification lleva 2 minutos.', 'Solo falta el pago. Tus datos ya están rellenados, son 2 minutos.'],
-    closes: (d) => `Las inscripciones cierran el ${d}.`,
     button: 'Terminar mi inscripción',
     stop: 'No recibir más recordatorios',
   },
   it: {
-    subject: ['La tua iscrizione non è completa', 'Ultimo promemoria: le iscrizioni chiudono domani'],
+    subject: ['La tua iscrizione non è completa', 'Promemoria: la tua iscrizione non è completa'],
     hello: (n) => (n ? `Ciao ${n},` : 'Ciao,'),
-    line: ['Il tuo posto non è ancora confermato: manca solo il pagamento.', 'Le iscrizioni chiudono domani sera: il tuo posto non è ancora confermato.'],
+    line: ['La tua iscrizione non è ancora confermata: manca solo il pagamento.', 'La tua iscrizione non è ancora confermata: manca solo il pagamento.'],
     body: ['I tuoi dati sono già compilati. Bastano 2 minuti per completare l’iscrizione a The AI Certification.', 'Manca solo il pagamento. I tuoi dati sono già compilati, bastano 2 minuti.'],
-    closes: (d) => `Le iscrizioni chiudono ${d}.`,
     button: 'Completa l’iscrizione',
     stop: 'Non ricevere più promemoria',
   },
   de: {
-    subject: ['Deine Anmeldung ist noch nicht abgeschlossen', 'Letzte Erinnerung: Die Anmeldung schließt morgen'],
+    subject: ['Deine Anmeldung ist noch nicht abgeschlossen', 'Erinnerung: Deine Anmeldung ist noch nicht abgeschlossen'],
     hello: (n) => (n ? `Hallo ${n},` : 'Hallo,'),
-    line: ['Dein Platz ist noch nicht bestätigt: Es fehlt nur die Zahlung.', 'Die Anmeldung schließt morgen Abend: Dein Platz ist noch nicht bestätigt.'],
+    line: ['Deine Anmeldung ist noch nicht bestätigt: Es fehlt nur die Zahlung.', 'Deine Anmeldung ist noch nicht bestätigt: Es fehlt nur die Zahlung.'],
     body: ['Deine Angaben sind schon ausgefüllt. Der Abschluss deiner Anmeldung bei The AI Certification dauert 2 Minuten.', 'Es fehlt nur die Zahlung. Deine Angaben sind schon ausgefüllt, es dauert 2 Minuten.'],
-    closes: (d) => `Die Anmeldung schließt am ${d}.`,
     button: 'Anmeldung abschließen',
     stop: 'Keine Erinnerungen mehr erhalten',
   },
@@ -331,7 +340,7 @@ export async function sendPayReminderEmail(input: { to: string; firstName: strin
     input.locale,
     `<p style="font-size:16px;margin:0 0 12px">${esc(t.hello(input.firstName))}</p>
 <p style="font-size:22px;line-height:1.3;font-weight:800;margin:0 0 12px">${esc(t.line[i])}</p>
-<p style="font-size:15px;line-height:1.5;margin:0">${esc(t.body[i])}${input.step === 1 ? ` ${esc(t.closes(formatDate(input.deadline, input.locale)))}` : ''}</p>${button(input.link, t.button)}
+<p style="font-size:15px;line-height:1.5;margin:0">${esc(t.body[i])}</p>${button(input.link, t.button)}
 <p style="font-size:12px;margin:0;text-align:center"><a href="${esc(input.link.replace('/finish?', '/stop?'))}" style="color:#4A5370">${esc(t.stop)}</a></p>`,
   );
   return send({ to: input.to, subject: t.subject[i], html, kind: `pay_reminder_${input.step}`, locale: input.locale, registrationId: input.registrationId });

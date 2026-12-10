@@ -20,7 +20,7 @@ const ERRORS: Record<string, string> = {
 /** Purchase of a catalogue certification: details, then payment. */
 export default function EnrollFlow({ program, title }: { program: string; title: string }) {
   const [form, setForm] = useState({ first_name: '', last_name: '', email: '', organization: '' });
-  const [checks, setChecks] = useState({ terms_accepted: false, age_confirmed: true, marketing_opt_in: false });
+  const [checks, setChecks] = useState({ terms_accepted: false, waiver_accepted: false, age_confirmed: true, marketing_opt_in: false });
   const [errors, setErrors] = useState<Record<string, true>>({});
   const [banner, setBanner] = useState('');
   const [busy, setBusy] = useState(false);
@@ -79,15 +79,19 @@ export default function EnrollFlow({ program, title }: { program: string; title:
       </div>
       <label className="check">
         <input type="checkbox" checked={checks.terms_accepted} onChange={tick('terms_accepted')} />
-        <span>I have read and accept the <Link href="/terms" target="_blank">terms of sale</Link> and the <Link href="/refund-policy" target="_blank">refund policy</Link>. I ask for access to the digital content as soon as my payment is confirmed and I expressly waive my right of withdrawal: the purchase is non-refundable.</span>
+        <span>I have read and accept the <Link href="/terms" target="_blank">terms of sale</Link> and the <Link href="/refund-policy" target="_blank">refund policy</Link>.</span>
       </label>
       {err('terms_accepted')}
+      <label className="check">
+        <input type="checkbox" checked={checks.waiver_accepted} onChange={tick('waiver_accepted')} />
+        <span>I ask for immediate access to the digital content as soon as my payment is confirmed, and I acknowledge that I lose my right of withdrawal: the purchase is non-refundable.</span>
+      </label>
       <label className="check">
         <input type="checkbox" checked={checks.marketing_opt_in} onChange={tick('marketing_opt_in')} />
         <span>Email me about new The AI Certification certifications (optional).</span>
       </label>
       <div>
-        <button className="btn btn-green" type="submit" disabled={busy || !checks.terms_accepted}>
+        <button className="btn btn-green" type="submit" disabled={busy || !checks.terms_accepted || !checks.waiver_accepted}>
           {busy ? <><Spinner />Reserving…</> : 'Continue to payment'}
         </button>
       </div>
@@ -123,7 +127,7 @@ function Payment({ reservation, onBack }: { reservation: Reservation; onBack: ()
   if (left === 0) {
     return (
       <div className="form">
-        <p className="lead">Your place is no longer held. Confirm your details again to get a new one.</p>
+        <p className="lead">This payment page has expired: for security, a registration that was started is only kept for a few minutes. Confirm your details again to continue.</p>
         <div><button type="button" className="btn" onClick={onBack}>Try again</button></div>
       </div>
     );
@@ -142,9 +146,6 @@ function Payment({ reservation, onBack }: { reservation: Reservation; onBack: ()
           <div><dt>Total</dt><dd>{amount} · VAT not applicable (art. 293 B CGI)</dd></div>
         </dl>
       </div>
-      <p className="price-alert" role="timer" aria-live="off">
-        Place held for {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
-      </p>
       {error && <p className="alert" role="alert">{error}</p>}
       <button type="button" className="btn btn-green" style={{ width: '100%' }} disabled={busy} onClick={pay}>
         {busy ? <><Spinner />Opening secure payment…</> : `Pay ${amount} securely`}

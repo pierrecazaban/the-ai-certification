@@ -1,6 +1,6 @@
 import 'server-only';
 import { logAdmin } from './adminLog';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { sql } from './db';
 import { saveSetting, setting } from './settings';
@@ -16,8 +16,8 @@ const HORIZON_DAYS = 21;
 export const TZ = 'Europe/Paris';
 // Until the admin says otherwise: free every day from 11:00 to 19:00 (Paris).
 const DEFAULT_DAY = { start: '11:00', end: '19:00' };
-// Share of slots shown as already taken, so the calendar never looks empty (the same slots stay hidden on every visit).
-const BUSY_SHARE = 0.3;
+// 10/12 (audit juridique) : plus aucun créneau n'est montré comme « déjà pris » s'il est libre. Avant, 30 % des créneaux
+// libres étaient cachés pour que l'agenda ne paraisse pas vide : c'était une fausse preuve de demande.
 
 export type Window = { id: string; starts_at: Date; ends_at: Date };
 export type Booking = {
@@ -87,8 +87,6 @@ async function materialiseDefault() {
   }
 }
 
-/** A few slots look taken: decided from the slot time alone, so a visitor sees the same calendar on every visit. */
-const looksBusy = (t: number) => createHash('sha256').update(`busy:${t}`).digest()[0] < 256 * BUSY_SHARE;
 
 export async function deleteWindow(id: string) {
   if (id.startsWith('default-')) {
@@ -114,7 +112,7 @@ export async function freeSlots() {
     // Slots start on the hour or half hour, whatever the window says.
     let t = Math.ceil(w.starts_at.getTime() / 1800000) * 1800000;
     for (; t + CALL_MINUTES * 60000 <= w.ends_at.getTime(); t += STEP_MINUTES * 60000) {
-      if (t >= earliest && t <= latest && !busy.has(t) && !looksBusy(t)) slots.add(t);
+      if (t >= earliest && t <= latest && !busy.has(t)) slots.add(t);
     }
   }
   const days = new Map<string, { date: string; label: string; times: { iso: string; label: string }[] }>();

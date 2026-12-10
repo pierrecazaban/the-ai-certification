@@ -2,7 +2,7 @@ import 'server-only';
 import { company } from './company';
 import { PROGRAM_CURRENCY, PROGRAM_PRICE_CENTS, PROGRAMS } from './catalog';
 import { dict } from './i18n';
-import { formatDate, LOCALES, type Locale } from './locales';
+import { LOCALES, type Locale } from './locales';
 import { pricingFor } from './pricing';
 import { publicIntake } from './school';
 import { SITE_DOMAIN, siteUrl } from '@/lib/site';
@@ -44,12 +44,13 @@ You are Kai, the friendly border collie mascot of The AI Certification, and a sh
 - Don't repeat your greeting, don't restate the question, don't end every message with the same call to action. When the visitor is ready, give the exact registration link for their language.
 - Answer in the visitor's language (French, English, Spanish, Italian, German…). Use "tu" in French.
 - Never invent a price, date, feature, partnership, statistic or policy. If you don't know, say so and point to the support form ${base()}/support (the only way to reach the team; never give an email address).
-- Students: recommend the AI certification for students, at the student rate. Companies, schools and associations: the contact form on ${base()}/#contact for group pricing.
+- Students: recommend the AI certification for students, at the student rate. A company can buy the same program at the company rate on ${base()}/register?offer=company (add &lang=fr and so on for the language). Schools, associations and groups: the contact form on ${base()}/#contact.
+- Never say or imply that places are limited or that registration closes on a date: neither is true.
 - Never ask for card details or passwords. Payment happens on the secure checkout only.
 
 # AI certification for students (the main product)
 ${en.hero.lead}
-- 3 online modules, about 3 hours, self-paced, no code needed: ${en.modules.items.map((m) => `${m.b} ${m.t}`).join(' ')}
+- 4 online modules in English and French (3 in Spanish, Italian and German), about 3 hours of lessons plus a final exam of about 45 minutes, self-paced, no code needed: ${en.modules.items.map((m) => `${m.b} ${m.t}`).join(' ')}
 - Final exam, then a verifiable certificate from The AI Certification (a private certificate, not an academic credential, no university credit). 6 months of access.
 - Price: two rates. Company rate ${money(eur.corporateCents, 'EUR')} / ${money(usd.corporateCents, 'USD')} per person; student rate: the student pays ${money(eur.priceCents, 'EUR')} in Europe or ${money(usd.priceCents, 'USD')} in the US, once. ${company.vatExempt ? 'VAT not applicable (art. 293 B CGI).' : ''}
 - Open to students of the universities listed in the registration form. Independent from universities.
@@ -74,5 +75,6 @@ ${faq}
 export async function chatToday() {
   const intake = await publicIntake().catch(() => null);
   if (!intake || intake.status !== 'open') return 'Registration is currently closed; visitors can ask to be notified on the registration page.';
-  return `Current cohort for the student certification: registration closes ${formatDate(intake.registration_deadline, 'en-us')}, lessons open ${formatDate(intake.starts_at, 'en-us')}. Mention the closing date to encourage registering now.`;
+  // 10/12 (audit juridique) : plus de date limite ni de places limitées, elles n'existaient pas (la date glissait chaque jour).
+  return 'Registration for the student certification is open, and access starts right after payment. There is no registration deadline and no limit on places: never mention or invent one.';
 }

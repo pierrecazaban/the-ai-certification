@@ -9,9 +9,9 @@ import NavProgress from '@/components/NavProgress';
 import { siteUrl } from '@/lib/site';
 
 export const metadata: Metadata = {
-  title: 'The AI Certification | Learn to master AI, get certified in 2 hours',
+  title: 'The AI Certification | Learn to master AI, get certified in 3 hours',
   description:
-    'The AI certification for students: build an agent that does a real job for you and earn a certificate employers can check. 3 modules, about 2 hours, no code.',
+    'The AI certification for students: build an agent that does a real job for you and earn a certificate employers can check. 4 modules, about 3 hours of lessons plus the final exam, no code.',
   icons: { icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }, { url: '/icon-192.png', sizes: '192x192', type: 'image/png' }], apple: '/apple-touch-icon.png' },
   appleWebApp: { title: 'The AI Certification', capable: true, statusBarStyle: 'default' },
   // Static file (not app/manifest.ts) so a page can declare its own, like the admin's.

@@ -97,7 +97,6 @@ export default async function Landing({ locale }: { locale: Locale }) {
               funding={funding}
               taxLabel={tax}
               status={intake?.status ?? null}
-              closesOn={intake?.status === 'open' ? formatDate(intake.registration_deadline, locale) : null}
             />
           </div>
         </section>
