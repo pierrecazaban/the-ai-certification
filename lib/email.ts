@@ -48,7 +48,8 @@ const button = (href: string, label: string) =>
 // la table emails, au statut « blocked ». Pour rouvrir les envois : false, puis mise en ligne.
 // Rouverts le 08/12 au soir avec les paiements (Pierre : « continue l'envoi d'email ce soir »). Les e-mails gardés
 // « blocked » entre-temps ne repartent pas d'eux-mêmes.
-const MAILS_BLOQUES = false;
+// Rebloqués le 11/12 au soir (Pierre : « Arrête tout »).
+const MAILS_BLOQUES = true;
 
 async function send(input: { to: string; subject: string; html: string; kind: string; locale: Locale; registrationId?: string }) {
   const id = randomUUID();

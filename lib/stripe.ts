@@ -15,7 +15,8 @@ export const STRIPE_APP = 'the-ai-certification';
 // créée ni rouverte (lib/school.ts createCheckout), et expireOpenCheckouts ferme celles qui étaient déjà ouvertes.
 // Les paiements déjà faits restent lus et confirmés. Pour rouvrir : false, puis mise en ligne.
 // Rouverts le 08/12 au soir (Pierre : « relance les payments stripe »).
-export const PAIEMENTS_BLOQUES = false;
+// Rebloqués le 11/12 au soir (Pierre : « Arrête tout »).
+export const PAIEMENTS_BLOQUES = true;
 /** Shown on the buyer's bank statement after the account prefix ("REETMA* AI CERTIF"). */
 const STATEMENT_SUFFIX = 'AI CERTIF';
 
