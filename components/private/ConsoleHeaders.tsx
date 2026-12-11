@@ -71,7 +71,7 @@ export function AdminHeader({ admin, tab, view = 'pro', actions, xp }: { admin: 
         <div className="cx-band">
           <nav className="container cx-tabs" aria-label="Sections">
             {ADMIN_TABS.map((t) => (
-              <Link key={t.id} href={`${pro}?tab=${t.id}`} prefetch={false} data-admin-tab={t.id} aria-current={tab === t.id ? 'page' : undefined}>{t.label}{t.id === 'tickets' && <OpenTicketsBadge />}{t.id === 'prospection' && <ToContactBadge />}</Link>
+              <Link key={t.id} href={`${pro}?tab=${t.id}`} prefetch={false} data-admin-tab={t.id} aria-current={tab === t.id ? 'page' : undefined}>{t.label}{t.id === 'prospection' && <ToContactBadge />}</Link>
             ))}
           </nav>
         </div>
